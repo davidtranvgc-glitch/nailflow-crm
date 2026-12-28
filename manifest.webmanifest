@@ -1,0 +1,17 @@
+{
+  "name": "Simple CRM — Cold Call & Auto-Routing",
+  "short_name": "Simple CRM",
+  "description": "Hệ thống Cold Call, Phân công Sale Take Care (Leon & Sully) và Auto-Routing Pipeline trên Máy tính & Điện thoại.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#1476D2",
+  "icons": [
+    {
+      "src": "assets/logo.webp",
+      "sizes": "512x512",
+      "type": "image/webp",
+      "purpose": "any maskable"
+    }
+  ]
+}

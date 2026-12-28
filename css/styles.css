@@ -114,13 +114,34 @@ button, input, select, textarea {
   max-width: 420px;
   width: 90%;
 }
+.boot-logo-wrap {
+  width: 58px;
+  height: 58px;
+  margin: 0 auto 12px;
+  border-radius: 15px;
+  background: #FFFFFF;
+  border: 1.5px solid #BFDBFE;
+  box-shadow: 0 4px 14px rgba(20, 118, 210, 0.16);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.boot-logo-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transform: scale(1.82);
+  mix-blend-mode: multiply;
+  display: block;
+}
 .boot-spinner {
-  width: 38px;
-  height: 38px;
-  margin: 0 auto 14px;
+  width: 34px;
+  height: 34px;
+  margin: 0 auto 12px;
   border-radius: 50%;
   border: 3.5px solid #E2E8F0;
-  border-top-color: #F97316;
+  border-top-color: #1476D2;
   border-right-color: #10B981;
   animation: spin 0.75s linear infinite;
 }
@@ -175,15 +196,25 @@ button, input, select, textarea {
   gap: 11px;
 }
 .brand-logo {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  background: linear-gradient(135deg, #FFF0F3 0%, #FFF1E6 55%, #E6FAF2 100%);
-  border: 1px solid #FED7AA;
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+  background: #FFFFFF;
+  border: 1.5px solid #BFDBFE;
+  box-shadow: 0 2px 8px rgba(20, 118, 210, 0.14);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  overflow: hidden;
+}
+.brand-logo-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transform: scale(1.82);
+  mix-blend-mode: multiply;
+  display: block;
 }
 .brand-title-row {
   display: flex;
@@ -765,6 +796,12 @@ button, input, select, textarea {
   background: #FFFFFF;
   border-color: #38BDF8;
   box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.16);
+}
+.search-clear[hidden],
+.btn-reset-filter[hidden],
+.filter-select[hidden],
+.btn[hidden] {
+  display: none !important;
 }
 .search-clear {
   position: absolute;
@@ -2981,5 +3018,511 @@ button, input, select, textarea {
 @media (max-width: 960px) {
   .sf-kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ================= TỐI ƯU GIAO DIỆN ĐIỆN THOẠI (MOBILE CARD VIEW & 1-TOUCH UX) ================= */
+@media (max-width: 768px) {
+  html, body {
+    overflow-x: clip;
+  }
+
+  /* 1. Sticky Topbar gọn gàng & Thanh nút vuốt ngang mượt mà */
+  .topbar-inner {
+    padding: 8px 12px;
+    gap: 7px;
+  }
+  .brand-group {
+    gap: 9px;
+    width: 100%;
+  }
+  .brand-logo {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+  }
+  .brand-title {
+    font-size: 16px;
+  }
+  .brand-title-row {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .brand-subtitle {
+    display: none;
+  }
+  .db-pill, .rep-pill {
+    font-size: 10.5px;
+    padding: 2px 7px;
+  }
+  .us-clocks-bar {
+    display: flex !important;
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 5px;
+  }
+  .us-clocks-bar::-webkit-scrollbar,
+  .header-actions::-webkit-scrollbar,
+  .sf-rep-cards::-webkit-scrollbar,
+  .sf-subtabs::-webkit-scrollbar,
+  .filter-controls::-webkit-scrollbar {
+    display: none;
+  }
+  .clock-chip {
+    padding: 3px 8px;
+    font-size: 11px;
+    flex-shrink: 0;
+  }
+  .header-actions {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    flex-wrap: nowrap;
+    gap: 6px;
+    padding-bottom: 2px;
+  }
+  .header-actions .btn {
+    padding: 6px 10px;
+    font-size: 12px;
+    border-radius: 9px;
+    flex-shrink: 0;
+  }
+
+  /* 2. Container & Mini Dashboard 2x2 tiết kiệm chiều dọc */
+  .app-container {
+    padding: 10px 10px 28px;
+  }
+  .mini-dashboard {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .kpi-card {
+    padding: 8px 10px;
+    gap: 4px;
+  }
+  .kpi-label {
+    font-size: 11px;
+  }
+  .kpi-value {
+    font-size: 18px;
+  }
+  .kpi-icon {
+    width: 28px;
+    height: 28px;
+    font-size: 13.5px;
+    border-radius: 8px;
+  }
+  .kpi-foot {
+    font-size: 10.5px;
+    flex-wrap: wrap;
+    gap: 2px;
+  }
+
+  .demo-banner {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 9px 11px;
+    gap: 8px;
+    margin-bottom: 10px;
+    font-size: 12px;
+  }
+  .demo-banner-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  /* 3. Thanh 8 Trang Pipeline 2x4 gọn thoáng (Thấy đủ 8 trang không cần cuộn ngang) */
+  .pipeline-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+  .pipe-tab {
+    padding: 8px 10px;
+    border-radius: 10px;
+    gap: 2px;
+  }
+  .pipe-step, .pipe-desc {
+    display: none;
+  }
+  .pipe-name {
+    font-size: 12.5px;
+  }
+  .pipe-count {
+    font-size: 11px;
+    padding: 1.5px 6px;
+  }
+
+  /* 4. Thanh Ngữ cảnh, Khu vực Sale Follow & Bộ lọc trên Điện thoại */
+  .stage-context-bar {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  .stage-context-hint {
+    display: none;
+  }
+  .stage-context-right {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+  }
+  .stage-context-right .btn {
+    width: 100%;
+    padding: 8px 6px;
+    font-size: 11.5px;
+  }
+  .stage-context-right:has(#btnQuickOpenFollowMy[hidden]) #btnStartPowerCall {
+    grid-column: 1 / -1;
+  }
+
+  .sale-follow-hub {
+    padding: 11px 12px;
+    gap: 10px;
+  }
+  .sf-rep-cards {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+  .sf-rep-card {
+    min-width: 150px;
+    flex-shrink: 0;
+    padding: 8px 11px;
+  }
+  .sf-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .sf-kpi-box {
+    padding: 8px 10px;
+  }
+  .sf-kpi-val {
+    font-size: 18px;
+  }
+  .sf-subtabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+  .sf-sub-btn {
+    flex-shrink: 0;
+    white-space: nowrap;
+    padding: 6px 11px;
+  }
+
+  .filter-toolbar {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  .search-box {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  .search-box input {
+    font-size: 16px;
+    padding: 9px 34px 9px 36px;
+  }
+  .filter-controls {
+    width: 100%;
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 6px;
+    padding-bottom: 2px;
+  }
+  .filter-select {
+    max-width: 175px;
+    width: auto;
+    flex-shrink: 0;
+    font-size: 12.5px;
+    padding: 7px 9px;
+  }
+  .filter-chip-btn, .btn-reset-filter {
+    justify-content: center;
+    width: auto;
+    flex-shrink: 0;
+    white-space: nowrap;
+    padding: 7px 10px;
+  }
+
+  /* 5. Biến Bảng 7 Cột thành Thẻ Khách Hàng Di Động (Mobile Lead Cards - 0 Cuộn Ngang!) */
+  .table-responsive {
+    overflow-x: visible;
+    background: #F1F5F9;
+  }
+  .crm-table {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    table-layout: auto;
+  }
+  .crm-table thead {
+    display: none;
+  }
+  .crm-table tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 10px;
+  }
+  .crm-table tbody tr {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    background: #FFFFFF;
+    border: 1.5px solid var(--border-light);
+    border-radius: 14px;
+    padding: 12px;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+    position: relative;
+  }
+  .crm-table tbody tr.is-due-today {
+    border-color: #F59E0B;
+    box-shadow: 0 2px 10px rgba(245, 158, 11, 0.14);
+  }
+  .crm-table tbody tr.is-overdue {
+    border-color: #FB7185;
+    box-shadow: 0 2px 10px rgba(244, 63, 94, 0.14);
+  }
+  .crm-table td {
+    display: block;
+    width: 100%;
+    padding: 0;
+    border: none;
+  }
+
+  /* Cột 1: STT góc phải trên thẻ */
+  .crm-table td:nth-child(1) {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    width: auto;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .demo-mini-badge {
+    margin-top: 0;
+  }
+
+  /* Cột 2: SĐT lớn + Cụm nút Gọi / Copy / SMS vừa tay cái */
+  .phone-main-line {
+    padding-right: 72px;
+  }
+  .phone-formatted {
+    font-size: 17.5px;
+  }
+  .one-touch-btns {
+    display: grid;
+    grid-template-columns: 1.3fr 1fr 0.65fr 0.95fr;
+    gap: 6px;
+    margin-top: 3px;
+  }
+  .ot-btn {
+    justify-content: center;
+    padding: 7.5px 6px;
+    font-size: 12.5px;
+    border-radius: 9px;
+    min-height: 36px;
+  }
+
+  /* Cột 3: Tên tiệm • Chủ tiệm • Email */
+  .salon-cell {
+    background: #F8FAFC;
+    border: 1px solid #EDF2F7;
+    border-radius: 10px;
+    padding: 7px 10px;
+    gap: 3px;
+  }
+  .inline-edit-trigger {
+    margin-left: 0;
+    padding: 2px 0;
+    width: 100%;
+  }
+  .inline-input {
+    font-size: 16px;
+    padding: 6px 8px;
+  }
+
+  /* Cột 4: Tiểu bang & Giờ Mỹ */
+  .region-cell {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .region-top {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  /* Cột 6: Sale Take Care (Leon / Sully) */
+  .rep-cell {
+    flex-direction: row;
+    align-items: center;
+    gap: 7px;
+    padding-top: 7px;
+    border-top: 1px dashed #E2E8F0;
+  }
+  .rep-assign-select {
+    flex: 1;
+    min-height: 38px;
+    font-size: 13.5px;
+    padding: 7px 9px;
+  }
+  .btn-claim-lead {
+    width: auto;
+    flex-shrink: 0;
+    min-height: 38px;
+    padding: 6px 11px;
+    font-size: 12px;
+  }
+
+  /* Cột 7: Auto-Route Stage & Nút mở Ghi chú */
+  .routing-cell {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+  }
+  .stage-select {
+    min-height: 39px;
+    font-size: 13px;
+    padding: 7px 8px;
+  }
+  .btn-open-cockpit {
+    min-height: 39px;
+    font-size: 12.5px;
+    padding: 7px 8px;
+  }
+
+  /* 6. Phân trang Mobile */
+  .pagination-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 9px;
+    padding: 12px;
+    text-align: center;
+  }
+  .page-controls {
+    justify-content: center;
+    gap: 8px;
+  }
+  .pg-btn {
+    min-width: 35px;
+    height: 35px;
+  }
+
+  /* 7. Call Cockpit Drawer Full-Screen trên Điện thoại + Chống Auto-Zoom iOS (16px) */
+  .call-drawer {
+    width: 100vw;
+    max-width: 100vw;
+    border-left: none;
+  }
+  .drawer-header {
+    padding: 10px 12px;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .auto-next-toggle span {
+    font-size: 11px;
+  }
+  .drawer-body {
+    padding: 12px 12px calc(22px + env(safe-area-inset-bottom));
+    gap: 11px;
+  }
+  .drawer-formatted-phone {
+    font-size: 22px;
+  }
+  .drawer-one-touch-bar {
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+  }
+  .btn-big-call, .btn-big-copy, .btn-big-sms {
+    min-height: 42px;
+    font-size: 13.5px;
+  }
+  .drawer-form-grid input,
+  .drawer-form-grid select,
+  #drawerNoteInput,
+  .followup-input-row input[type="datetime-local"] {
+    font-size: 16px;
+    padding: 9px 11px;
+  }
+  .followup-input-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .followup-input-row .btn {
+    width: 100%;
+    min-height: 42px;
+    font-size: 14px;
+  }
+  .dstage-btn {
+    min-height: 42px;
+    font-size: 13px;
+  }
+
+  /* 8. Modals, Toast Hoàn tác 5s & Thẻ Thông báo đẩy trên Mobile */
+  .modal-backdrop {
+    padding: 8px;
+    align-items: flex-end;
+  }
+  .modal-card {
+    max-height: 92dvh;
+    border-radius: 16px;
+  }
+  .modal-header {
+    padding: 13px 15px;
+  }
+  .modal-body, .modal-form {
+    padding: 14px 15px;
+  }
+  .modal-form input,
+  .modal-form select,
+  .modal-form textarea,
+  .add-rep-bar input,
+  .cloud-config-row input,
+  .share-copy-row input {
+    font-size: 16px;
+  }
+  .share-copy-row, .add-rep-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .team-roster-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .team-roster-table {
+    min-width: 520px;
+  }
+  .toast-container {
+    left: 10px;
+    right: 10px;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    max-width: none;
+  }
+  .crm-toast {
+    padding: 11px 12px 14px;
+  }
+  .push-alert-stack {
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    width: auto;
+    max-width: none;
   }
 }

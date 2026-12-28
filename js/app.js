@@ -2494,7 +2494,7 @@
       csvLines.push(line);
     }
     const blob = new Blob(["\uFEFF" + csvLines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
-    triggerDownload(blob, `NailFlow_CRM_Backup_${getLocalTodayDateStr()}.csv`);
+    triggerDownload(blob, `Simple_CRM_Backup_${getLocalTodayDateStr()}.csv`);
     el.exportModalBackdrop.hidden = true;
     showSimpleToast(`✓ Đã xuất ${rows.length.toLocaleString("vi-VN")} khách hàng ra file CSV!`);
   }
@@ -2549,7 +2549,7 @@
     wsTeam["!cols"] = [{ wch: 22 }, { wch: 20 }, { wch: 20 }, { wch: 18 }, { wch: 18 }, { wch: 18 }, { wch: 20 }];
     window.XLSX.utils.book_append_sheet(wb, wsTeam, "Thong_Ke_Doi_Sale");
 
-    window.XLSX.writeFile(wb, `NailFlow_CRM_Backup_${getLocalTodayDateStr()}.xlsx`);
+    window.XLSX.writeFile(wb, `Simple_CRM_Backup_${getLocalTodayDateStr()}.xlsx`);
     el.exportModalBackdrop.hidden = true;
     showSimpleToast(`✓ Đã xuất ${rows.length.toLocaleString("vi-VN")} khách hàng ra file Excel (.xlsx)!`);
   }

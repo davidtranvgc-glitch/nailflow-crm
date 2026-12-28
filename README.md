@@ -1,4 +1,4 @@
-# 💅 NailFlow CRM Online — Hệ Thống Cold Call Chủ Tiệm Nail Mỹ (7.445+ Data)
+# 💼 Simple CRM — Hệ Thống Cold Call & Quản Lý Khách Hàng Online (7.445+ Data)
 
 Ứng dụng Web CRM Online chuyên dụng cho đội ngũ Telesales / Cold Call chào hàng tới danh sách **7.445 số điện thoại chủ tiệm Nail tại Mỹ** (tích hợp sẵn 100% dữ liệu từ `SDT_My_10_So.xlsx`).
 
@@ -32,4 +32,4 @@
    - Thêm trường **✉️ Email khách hàng** trong bảng thông tin & ghi chú cuộc gọi (tự động lưu tức thì + nút **Copy Email** & **Gửi Email `mailto:`** 1 chạm).
    - Hỗ trợ sửa nhanh Email ngay trên bảng chính, tìm kiếm tức thì theo Email, và tự động nhận diện / xuất cột Email khi **Import / Export CSV & Excel (`.xlsx`)**.
 3. **Định Danh Người Gọi (`👤 Tên Sale`):**
-   - Mỗi người truy cập đường link chia sẻ có thể đặt tên riêng (VD: `Sale Lan`, `Sale Tuấn`) để dòng thời gian lịch sử cuộc gọi ghi rõ ai đã chăm sóc khách hàng nào.
+   - Mỗi người truy cập đường link chia sẻ có thể chọn nhanh nhân viên Sale Take Care (**Leon** hoặc **Sully**) để phân công và theo dõi xuyên suốt trong chuyên mục **🎯 Sale Xem Lại & Follow**.

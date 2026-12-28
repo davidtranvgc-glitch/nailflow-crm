@@ -137,7 +137,9 @@
     }
     const options = {
       body: body,
-      tag: tagKey || `nailflow_${leadId}_${Date.now()}`,
+      icon: "assets/logo.webp",
+      badge: "assets/logo.webp",
+      tag: tagKey || `simplecrm_${leadId}_${Date.now()}`,
       renotify: true,
       requireInteraction: true,
       data: { leadId: leadId }
@@ -296,7 +298,7 @@
     renderInAppPushCard({ lead: fakeLead, kind: "due", dueTimeLabel: `Test ${hhmm}` });
     await dispatchOSNotification(
       `🔔 [TEST] ĐẾN GIỜ GỌI LẠI: ${fakeLead.salonName || fakeLead._formattedPhone}`,
-      `SĐT: ${fakeLead._formattedPhone || fakeLead.phone} • Hệ thống Thông báo đẩy NailFlow CRM đã sẵn sàng!`,
+      `SĐT: ${fakeLead._formattedPhone || fakeLead.phone} • Hệ thống Thông báo đẩy Simple CRM đã sẵn sàng!`,
       fakeLead.id,
       `test_${Date.now()}`
     );
