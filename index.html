@@ -75,8 +75,12 @@
         </div>
       </div>
 
-      <!-- Cụm nút Thao tác: Thông báo đẩy, Chia sẻ Link Online & Quản lý Data -->
+      <!-- Cụm nút Thao tác: Đội Sale, Thông báo đẩy, Chia sẻ Link Online & Quản lý Data -->
       <div class="header-actions">
+        <button type="button" class="btn btn-team-manage" id="btnOpenTeamModal" title="Thêm nhân viên Sale mới, xem hiệu suất & chia data hàng loạt">
+          👥 <span>Đội Sale</span>
+        </button>
+
         <button type="button" class="btn btn-push-toggle" id="btnOpenPushModal" title="Cài đặt & Bật Thông báo đẩy nhắc giờ gọi lại khách hàng">
           <span class="bell-icon" id="pushBellIcon">🔔</span>
           <span id="pushBtnLabel">Thông báo đẩy</span>
@@ -269,6 +273,18 @@
         </div>
         <span class="pipe-desc">Từ chối thẳng / Sai số</span>
       </button>
+
+      <!-- MỤC CHUYÊN BIỆT ĐỂ NHÂN VIÊN SALE VÀO XEM LẠI & FOLLOW KHÁCH CỦA MÌNH -->
+      <button type="button" class="pipe-tab theme-follow" data-tab="follow">
+        <span class="pipe-step">Góc Nhân Viên Sale</span>
+        <div class="pipe-main">
+          <span class="pipe-icon">🎯</span>
+          <span class="pipe-name">Sale Xem Lại &amp; Follow</span>
+          <span class="pipe-count" id="count-follow">0</span>
+        </div>
+        <span class="pipe-desc"> Theo dõi &amp; CSKH theo từng Sale</span>
+        <span class="pipe-due-dot" id="dueDot-follow" hidden title="Có khách của Sale đến hẹn gọi lại hôm nay!"></span>
+      </button>
     </nav>
 
     <!-- KHỐI BẢNG DỮ LIỆU CHÍNH + BỘ LỌC TỨC THÌ -->
@@ -281,9 +297,61 @@
           </span>
         </div>
         <div class="stage-context-right">
+          <button type="button" class="btn btn-ghost" id="btnQuickOpenFollowMy" title="Mở nhanh danh sách khách hàng do bạn đang Take Care & Follow">
+            🎯 Khách Của Tôi (<span id="myFollowQuickCount">0</span>)
+          </button>
           <button type="button" class="btn btn-power-call" id="btnStartPowerCall" title="Mở Bảng Tác Nghiệp Gọi Liên Tiếp từ khách đầu tiên của danh sách hiện tại">
             <span>🎧 Bắt đầu Gọi Liên Tiếp</span>
           </button>
+        </div>
+      </div>
+
+      <!-- KHU VỰC CHUYÊN BIỆT: SALE XEM LẠI & FOLLOW KHÁCH HÀNG (Chỉ hiển thị khi ở mục Sale Xem Lại & Follow) -->
+      <div id="saleFollowHub" class="sale-follow-hub" hidden>
+        <div class="sf-top-row">
+          <div class="sf-title-block">
+            <strong>👩‍💼 Chọn Nhân Viên Sale để xem lại &amp; Follow danh sách khách đang Take Care:</strong>
+            <span>Mỗi Sale bấm vào tên mình để theo dõi lịch hẹn hôm nay, khách Hot/Warm chờ chốt và lịch sử chăm sóc.</span>
+          </div>
+          <button type="button" class="btn btn-soft-blue btn-xs" id="btnFollowManageTeam">➕ Thêm Sale / Chia Data</button>
+        </div>
+
+        <!-- Danh sách thẻ chọn nhanh Nhân viên Sale -->
+        <div class="sf-rep-cards" id="followRepCards"></div>
+
+        <!-- 4 Chỉ số Follow-up cá nhân của Sale đang chọn -->
+        <div class="sf-kpi-grid">
+          <div class="sf-kpi-box sf-kpi-indigo" data-fsub="active">
+            <span class="sf-kpi-lbl">📦 Khách đang Take Care</span>
+            <strong class="sf-kpi-val" id="sfTotalActive">0</strong>
+            <small id="sfTotalSub">0 chưa gọi • 0 đang chăm</small>
+          </div>
+          <div class="sf-kpi-box sf-kpi-amber" data-fsub="due_today">
+            <span class="sf-kpi-lbl">⏰ Cần gọi lại Hôm nay / Quá hẹn</span>
+            <strong class="sf-kpi-val" id="sfDueToday">0</strong>
+            <small>Được ưu tiên đẩy lên đầu bảng</small>
+          </div>
+          <div class="sf-kpi-box sf-kpi-peach" data-fsub="hot_warm">
+            <span class="sf-kpi-lbl">🔥 Khách Nóng &amp; Vừa (Hot + Warm)</span>
+            <strong class="sf-kpi-val" id="sfHotWarm">0</strong>
+            <small>Cần bám sát gửi báo giá &amp; chốt</small>
+          </div>
+          <div class="sf-kpi-box sf-kpi-mint" data-fsub="won">
+            <span class="sf-kpi-lbl">🎉 Đã Chốt Thành Công</span>
+            <strong class="sf-kpi-val" id="sfWonDeals">0</strong>
+            <small id="sfWonRevenueSub">Doanh số: $0</small>
+          </div>
+        </div>
+
+        <!-- Các nút lọc con trong chế độ Sale Follow -->
+        <div class="sf-subtabs" id="followSubTabs">
+          <button type="button" class="sf-sub-btn active" data-fsub="active">📋 Đang Follow (Tất cả đang chăm)</button>
+          <button type="button" class="sf-sub-btn" data-fsub="due_today">⏰ Hẹn gọi hôm nay</button>
+          <button type="button" class="sf-sub-btn" data-fsub="hot_warm">🔥 Nóng &amp; Vừa (Hot + Warm)</button>
+          <button type="button" class="sf-sub-btn" data-fsub="callback_low">📞 Gọi lại &amp; Chăm sau</button>
+          <button type="button" class="sf-sub-btn" data-fsub="raw_assigned">🧊 Mới giao (Chưa gọi)</button>
+          <button type="button" class="sf-sub-btn" data-fsub="won">🎉 Đã chốt đơn</button>
+          <button type="button" class="sf-sub-btn" data-fsub="lost">🗂️ Lưu trữ / Đã loại</button>
         </div>
       </div>
 
@@ -303,6 +371,10 @@
         </div>
 
         <div class="filter-controls">
+          <select id="filterAssignee" class="filter-select filter-select-rep" title="Lọc theo Nhân viên Sale Take Care">
+            <option value="">👩‍💼 Tất cả Sale Take Care</option>
+          </select>
+
           <select id="filterState" class="filter-select" title="Lọc theo Tiểu bang / Khu vực Mỹ">
             <option value="">🌎 Tất cả Khu vực / Bang</option>
           </select>
@@ -349,6 +421,7 @@
               <th class="col-salon">Tiệm Nail • Chủ Tiệm • Email</th>
               <th class="col-region">Khu Vực &amp; Giờ Mỹ</th>
               <th class="col-notes">Lịch Sử Gọi • Quick Tags • Nhắc Hẹn</th>
+              <th class="col-rep">👩‍💼 Sale Take Care</th>
               <th class="col-routing">Mức Độ Tiềm Năng (Auto-Route)</th>
             </tr>
           </thead>
@@ -468,6 +541,17 @@
               </div>
             </div>
             <input type="email" id="drawerEmail" placeholder="VD: luxurynails.usa@gmail.com..." autocomplete="off" />
+          </div>
+
+          <div class="form-field form-field-full">
+            <div class="field-label-row">
+              <label for="drawerAssignedTo">👩‍💼 Nhân viên Sale Take Care (Phụ trách &amp; Follow)</label>
+              <div class="email-quick-actions">
+                <button type="button" class="btn-mini-email" id="btnAssignToMeDrawer" title="Gán khách hàng này cho tôi phụ trách">🙋 Tôi nhận</button>
+                <button type="button" class="btn-mini-email" id="btnAddRepFromDrawer" title="Thêm tên nhân viên Sale mới vào danh sách">+ Thêm Sale</button>
+              </div>
+            </div>
+            <select id="drawerAssignedTo"></select>
           </div>
 
           <div class="form-field form-field-full">
@@ -800,6 +884,10 @@
               <label for="mapColNote">Cột Ghi chú ban đầu (Tùy chọn)</label>
               <select id="mapColNote"></select>
             </div>
+            <div class="form-field">
+              <label for="mapColAssignee">Cột Sale Take Care (Tùy chọn)</label>
+              <select id="mapColAssignee"></select>
+            </div>
             <div class="form-field form-field-full">
               <label for="importDuplicateMode">Khi gặp SĐT đã tồn tại</label>
               <select id="importDuplicateMode">
@@ -903,9 +991,15 @@
             <input type="text" id="newLeadOwner" placeholder="VD: Chị Lan" />
           </div>
         </div>
-        <div class="form-field">
-          <label for="newLeadEmail">✉️ Email khách hàng</label>
-          <input type="email" id="newLeadEmail" placeholder="VD: bolsaluxurynails@gmail.com" />
+        <div class="form-row-2">
+          <div class="form-field">
+            <label for="newLeadEmail">✉️ Email khách hàng</label>
+            <input type="email" id="newLeadEmail" placeholder="VD: bolsaluxurynails@gmail.com" />
+          </div>
+          <div class="form-field">
+            <label for="newLeadAssignee">👩‍💼 Nhân viên Sale Take Care</label>
+            <select id="newLeadAssignee"></select>
+          </div>
         </div>
         <div class="form-field">
           <label for="newLeadNote">Ghi chú ban đầu</label>
@@ -916,6 +1010,63 @@
           <button type="submit" class="btn btn-primary-save">➕ Lưu Khách Hàng</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- MODAL QUẢN LÝ ĐỘI NGŨ SALE & CHIA DATA TAKE CARE HÀNG LOẠT -->
+  <div id="teamModalBackdrop" class="modal-backdrop" hidden>
+    <div class="modal-card modal-lg" role="dialog" aria-modal="true" aria-labelledby="teamModalTitle">
+      <div class="modal-header">
+        <div>
+          <h2 id="teamModalTitle">👥 Quản Lý Đội Ngũ Sale &amp; Phân Bổ Data Take Care</h2>
+          <p class="modal-sub">Thêm nhân viên Sale mới, theo dõi số lượng khách từng Sale đang chăm sóc và chia nhanh SĐT từ Kho Data Mới.</p>
+        </div>
+        <button type="button" class="drawer-close" id="btnCloseTeamModal">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <!-- Thêm nhân viên Sale mới -->
+        <form id="addRepForm" class="add-rep-bar">
+          <input type="text" id="newRepNameInput" placeholder="Nhập tên nhân viên Sale mới (VD: Sale Lan, Sale Ngọc, Anh Đức...)" required />
+          <button type="submit" class="btn btn-primary-save">➕ Thêm Nhân Viên Sale</button>
+        </form>
+
+        <!-- Bảng danh sách nhân viên Sale & thống kê trực tiếp -->
+        <div class="team-roster-wrap">
+          <table class="team-roster-table">
+            <thead>
+              <tr>
+                <th>Nhân Viên Sale</th>
+                <th>Tổng Phụ Trách</th>
+                <th>⏰ Hẹn Hôm Nay</th>
+                <th>🔥 Hot / Warm</th>
+                <th>🎉 Đã Chốt</th>
+                <th>Thao Tác</th>
+              </tr>
+            </thead>
+            <tbody id="teamRosterTableBody"></tbody>
+          </table>
+        </div>
+
+        <!-- Công cụ Chia / Giao Data Hàng Loạt từ Kho Data Mới -->
+        <div class="bulk-assign-box">
+          <div class="bulk-assign-title">
+            📦 <strong>Chia nhanh Data chưa có người phụ trách</strong>
+            <span>(Đang còn <strong id="unassignedRawCountText">0</strong> SĐT chưa gán Sale tại Kho Data Mới)</span>
+          </div>
+          <div class="bulk-assign-controls">
+            <span>Giao</span>
+            <input type="number" id="bulkAssignQty" value="50" min="1" max="7500" style="width: 82px;" />
+            <span>khách chưa có Sale cho:</span>
+            <select id="bulkAssignRepSelect"></select>
+            <button type="button" class="btn btn-soft-emerald" id="btnExecuteBulkAssign">✅ Giao Data Ngay</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" id="btnDoneTeamModal">Đóng</button>
+      </div>
     </div>
   </div>
 

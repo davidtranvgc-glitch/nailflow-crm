@@ -64,6 +64,14 @@
       shortName: "Lưu Trữ / Sai Số",
       icon: "🗂️",
       hint: "Khách từ chối thẳng, đã sang tiệm nghỉ nghề hoặc số điện thoại không tồn tại — tách riêng để làm sạch danh sách gọi."
+    },
+    follow: {
+      key: "follow",
+      step: "Góc Nhân Viên Sale",
+      name: "Sale Xem Lại & Follow",
+      shortName: "Sale Xem Lại & Follow",
+      icon: "🎯",
+      hint: "Không gian làm việc riêng của từng nhân viên Sale: Xem lại toàn bộ khách đang Take Care, ưu tiên lịch hẹn hôm nay và bám sát khách Hot/Warm chờ chốt."
     }
   };
 
@@ -86,13 +94,17 @@
     allLeads: [],
     leadMap: new Map(),
     phoneMap: new Map(),
+    salesTeam: [],
     activeTab: "raw",
     searchQuery: "",
+    filterAssignee: "",
     filterState: "",
     filterTimezone: "",
     filterTag: "",
     onlyDueToday: false,
     sortBy: "default",
+    followSelectedRep: "",
+    followSubFilter: "active",
     pageSize: 50,
     currentPage: 1,
     filteredLeads: [],
@@ -111,6 +123,7 @@
     const ids = [
       "bootLoader", "bootStatus", "bootProgressBar", "dbStatusBadge",
       "pushAlertStack", "btnRepName", "repNameText",
+      "btnOpenTeamModal",
       "btnOpenPushModal", "pushBellIcon", "pushBtnLabel", "pushStatusDot",
       "btnOpenShareModal",
       "clockET", "clockCT", "clockPT",
@@ -120,8 +133,11 @@
       "kpiCallbackLeads", "kpiWonCount", "kpiWonRevenue", "kpiAvgDeal",
       "kpiConversionRate", "kpiInterestRate",
       "demoBanner", "demoCountText", "btnRemoveDemoQuick", "btnHideDemoBanner",
-      "pipelineTabs", "activeStageBadge", "activeStageHint", "btnStartPowerCall",
-      "searchInput", "btnClearSearch", "filterState", "filterTimezone",
+      "pipelineTabs", "activeStageBadge", "activeStageHint",
+      "btnQuickOpenFollowMy", "myFollowQuickCount", "btnStartPowerCall",
+      "saleFollowHub", "btnFollowManageTeam", "followRepCards",
+      "sfTotalActive", "sfTotalSub", "sfDueToday", "sfHotWarm", "sfWonDeals", "sfWonRevenueSub", "followSubTabs",
+      "searchInput", "btnClearSearch", "filterAssignee", "filterState", "filterTimezone",
       "filterTag", "btnFilterDueToday", "filterDueCount", "sortSelect", "btnResetFilters",
       "leadsTableBody", "emptyState", "emptyTitle", "emptyDesc", "btnEmptyAction",
       "paginationBar", "pageRangeText", "pageTotalText", "searchPerfText",
@@ -131,7 +147,9 @@
       "drawerFormattedPhone", "drawerRegionInfo", "drawerCurrentStageBadge",
       "drawerCallLink", "btnDrawerCopy10", "btnDrawerCopyPlus1", "drawerSmsLink",
       "drawerSalonName", "drawerOwnerName", "drawerEmail", "drawerEmailActions",
-      "btnCopyDrawerEmail", "btnSendDrawerEmail", "drawerRegionInput", "drawerAutosaveHint",
+      "btnCopyDrawerEmail", "btnSendDrawerEmail",
+      "drawerAssignedTo", "btnAssignToMeDrawer", "btnAddRepFromDrawer",
+      "drawerRegionInput", "drawerAutosaveHint",
       "drawerDealBox", "drawerDealValueText", "drawerDealPkgText", "btnEditWonDeal",
       "drawerQuickTags", "drawerNoteInput", "drawerFollowUpInput", "btnSaveCallLog",
       "drawerStageGrid", "drawerLogCountText", "drawerTimeline",
@@ -147,13 +165,16 @@
       "wonNoteInput", "btnCancelWon",
       "importModalBackdrop", "btnCloseImport", "importDropzone", "importFileInput",
       "btnTriggerFileSelect", "importPreviewArea", "importFileSummary",
-      "mapColPhone", "mapColSalon", "mapColOwner", "mapColEmail", "mapColRegion", "mapColNote",
+      "mapColPhone", "mapColSalon", "mapColOwner", "mapColEmail", "mapColRegion", "mapColNote", "mapColAssignee",
       "importDuplicateMode", "importSampleTableWrap", "btnCancelImport", "btnConfirmImport",
       "exportModalBackdrop", "btnCloseExport", "exportAllCount", "exportTabName",
       "exportTabCount", "exportContactedCount", "btnCancelExport", "btnDoExportCSV", "btnDoExportXLSX",
       "addLeadModalBackdrop", "btnCloseAddLead", "addLeadForm", "newLeadPhone",
-      "newLeadAreaPreview", "newLeadStage", "newLeadSalon", "newLeadOwner", "newLeadEmail",
+      "newLeadAreaPreview", "newLeadStage", "newLeadSalon", "newLeadOwner", "newLeadEmail", "newLeadAssignee",
       "newLeadNote", "btnCancelAddLead",
+      "teamModalBackdrop", "btnCloseTeamModal", "addRepForm", "newRepNameInput",
+      "teamRosterTableBody", "unassignedRawCountText", "bulkAssignQty", "bulkAssignRepSelect",
+      "btnExecuteBulkAssign", "btnDoneTeamModal",
       "dataToolsModalBackdrop", "btnCloseDataTools", "btnToolClearDemo",
       "btnToolRestoreDemo", "btnToolFactoryReset", "btnDoneDataTools",
       "toastContainer"
@@ -239,13 +260,181 @@
     if (!lead.stateCode) lead.stateCode = area.stateCode;
     if (!lead.region) lead.region = area.regionName;
     if (lead.email === undefined) lead.email = "";
+    if (lead.assignedTo === undefined) lead.assignedTo = "";
 
     const latestLog = lead.callLogs && lead.callLogs.length > 0 ? lead.callLogs[0].note : "";
     const tagsStr = Array.isArray(lead.tags) ? lead.tags.join(" ") : "";
-    const rawCombined = `${lead.phone} ${lead._formattedPhone} ${lead.salonName || ""} ${lead.ownerName || ""} ${lead.email || ""} ${lead.region || ""} ${lead.stateCode || ""} ${tagsStr} ${lead.dealPackage || ""} ${latestLog}`;
+    const rawCombined = `${lead.phone} ${lead._formattedPhone} ${lead.salonName || ""} ${lead.ownerName || ""} ${lead.email || ""} ${lead.assignedTo || ""} ${lead.region || ""} ${lead.stateCode || ""} ${tagsStr} ${lead.dealPackage || ""} ${latestLog}`;
     lead._searchRaw = rawCombined.toLowerCase();
     lead._searchNorm = removeVietnameseTones(rawCombined);
     return lead;
+  }
+
+  // ==================== ĐỘI NGŨ SALE TAKE CARE & PHÂN BỔ DATA ====================
+  function getMergedSalesTeam() {
+    const curRep = window.NailCRMDB.getRepName();
+    const saved = window.NailCRMDB.getSalesTeam ? window.NailCRMDB.getSalesTeam() : [];
+    const set = new Set();
+    if (curRep) set.add(curRep);
+    for (const r of saved) {
+      if (r && r.trim()) set.add(r.trim());
+    }
+    for (let i = 0; i < state.allLeads.length; i++) {
+      const a = state.allLeads[i].assignedTo;
+      if (a && a.trim()) set.add(a.trim());
+    }
+    state.salesTeam = Array.from(set);
+    return state.salesTeam;
+  }
+
+  async function ensureRepInTeam(repName) {
+    const clean = (repName || "").trim();
+    if (!clean) return "";
+    const current = window.NailCRMDB.getSalesTeam ? window.NailCRMDB.getSalesTeam() : [];
+    if (!current.includes(clean)) {
+      await window.NailCRMDB.saveSalesTeam([...current, clean]);
+    }
+    getMergedSalesTeam();
+    return clean;
+  }
+
+  function computeSalesTeamMetrics(nowDate) {
+    const now = nowDate || new Date();
+    const team = getMergedSalesTeam();
+    const makeEmptyStat = () => ({
+      totalAssigned: 0,
+      active: 0,
+      rawAssigned: 0,
+      nurturing: 0,
+      dueToday: 0,
+      hotWarm: 0,
+      callbackLow: 0,
+      won: 0,
+      wonRevenue: 0,
+      lost: 0
+    });
+
+    const byRep = {};
+    for (const rep of team) {
+      byRep[rep] = makeEmptyStat();
+    }
+    const allAssigned = makeEmptyStat();
+    let unassignedTotal = 0;
+    let unassignedRaw = 0;
+
+    for (let i = 0; i < state.allLeads.length; i++) {
+      const l = state.allLeads[i];
+      const rep = (l.assignedTo || "").trim();
+      if (!rep) {
+        unassignedTotal++;
+        if (l.status === "raw") unassignedRaw++;
+        continue;
+      }
+      if (!byRep[rep]) byRep[rep] = makeEmptyStat();
+      const st = byRep[rep];
+      const stLead = l.status || "raw";
+
+      st.totalAssigned++;
+      allAssigned.totalAssigned++;
+
+      if (stLead === "won") {
+        const rev = Number(l.dealValue) || 0;
+        st.won++;
+        st.wonRevenue += rev;
+        allAssigned.won++;
+        allAssigned.wonRevenue += rev;
+      } else if (stLead === "lost") {
+        st.lost++;
+        allAssigned.lost++;
+      } else {
+        st.active++;
+        allAssigned.active++;
+        if (stLead === "raw") {
+          st.rawAssigned++;
+          allAssigned.rawAssigned++;
+        } else {
+          st.nurturing++;
+          allAssigned.nurturing++;
+        }
+        if (stLead === "hot" || stLead === "warm") {
+          st.hotWarm++;
+          allAssigned.hotWarm++;
+        }
+        if (stLead === "callback" || stLead === "low") {
+          st.callbackLow++;
+          allAssigned.callbackLow++;
+        }
+        if (l.followUpAt) {
+          const fInfo = formatShortFollowUp(l.followUpAt, now);
+          if (fInfo.isDueTodayOrOverdue) {
+            st.dueToday++;
+            allAssigned.dueToday++;
+          }
+        }
+      }
+    }
+
+    return { team, byRep, allAssigned, unassignedTotal, unassignedRaw };
+  }
+
+  function doesLeadMatchFollowSubFilter(lead, subFilter, followUpStatus) {
+    const st = lead.status || "raw";
+    if (subFilter === "active") return st !== "won" && st !== "lost";
+    if (subFilter === "due_today") return st !== "won" && st !== "lost" && Boolean(followUpStatus && followUpStatus.isDueTodayOrOverdue);
+    if (subFilter === "hot_warm") return st === "hot" || st === "warm";
+    if (subFilter === "callback_low") return st === "callback" || st === "low";
+    if (subFilter === "raw_assigned") return st === "raw";
+    if (subFilter === "won") return st === "won";
+    if (subFilter === "lost") return st === "lost";
+    return st !== "won" && st !== "lost";
+  }
+
+  async function assignLeadToRep(leadId, nextRepValue) {
+    const lead = state.leadMap.get(leadId);
+    if (!lead) return;
+
+    let cleanRep = (nextRepValue || "").trim();
+    if (cleanRep === "__ADD_NEW_REP__") {
+      const entered = window.prompt("Nhập tên Nhân viên Sale mới để gán phụ trách khách hàng này (VD: Sale Lan, Sale Ngọc...):");
+      if (!entered || !entered.trim()) {
+        renderTablePage();
+        if (state.activeDrawerLeadId === lead.id) renderDrawerContent();
+        return;
+      }
+      cleanRep = await ensureRepInTeam(entered.trim());
+    } else if (cleanRep) {
+      await ensureRepInTeam(cleanRep);
+    }
+
+    if ((lead.assignedTo || "") === cleanRep) return;
+
+    lead.assignedTo = cleanRep;
+    lead.updatedAt = new Date().toISOString();
+    lead.updatedBy = window.NailCRMDB.getRepName();
+    enrichLeadRuntime(lead);
+    await window.NailCRMDB.putLead(lead);
+
+    refreshDashboardAndTabs(["follow"]);
+    populateDynamicFilterOptions();
+    applyFiltersAndRender();
+    if (state.activeDrawerLeadId === lead.id) {
+      renderDrawerContent();
+    }
+
+    const label = lead.salonName ? `${lead.salonName} (${lead._formattedPhone})` : lead._formattedPhone;
+    if (cleanRep) {
+      showSimpleToast(`👩‍💼 Đã gán ${label} cho ${cleanRep} Take Care & Follow!`);
+    } else {
+      showSimpleToast(`⚪ Đã bỏ gán Sale Take Care cho ${label}.`);
+    }
+  }
+
+  function openFollowWorkspaceForRep(repName, subFilter) {
+    state.activeTab = "follow";
+    state.followSelectedRep = repName || window.NailCRMDB.getRepName();
+    state.followSubFilter = subFilter || "active";
+    state.currentPage = 1;
+    applyFiltersAndRender();
   }
 
   function cloneLeadClean(lead) {
@@ -294,11 +483,15 @@
     const todayStr = getLocalTodayDateStr(now);
 
     const counts = { raw: 0, callback: 0, low: 0, warm: 0, hot: 0, won: 0, lost: 0 };
+    const curRep = window.NailCRMDB.getRepName();
     let callsToday = 0;
     let totalContacted = 0;
     let wonRevenue = 0;
     let dueTodayTotal = 0;
     let dueTodayInCallback = 0;
+    let assignedFollowActiveTotal = 0;
+    let assignedFollowDueToday = 0;
+    let myActiveFollowCount = 0;
     let demoCount = 0;
 
     for (let i = 0; i < state.allLeads.length; i++) {
@@ -313,6 +506,13 @@
 
       if (st === "won") {
         wonRevenue += Number(l.dealValue) || 0;
+      }
+
+      if (l.assignedTo && st !== "won" && st !== "lost") {
+        assignedFollowActiveTotal++;
+        if (l.assignedTo === curRep) {
+          myActiveFollowCount++;
+        }
       }
 
       if (Array.isArray(l.callLogs)) {
@@ -332,6 +532,7 @@
         if (fInfo.isDueTodayOrOverdue) {
           dueTodayTotal++;
           if (st === "callback") dueTodayInCallback++;
+          if (l.assignedTo) assignedFollowDueToday++;
         }
       }
     }
@@ -346,6 +547,21 @@
           badge.classList.add("bump");
         }
       }
+    }
+
+    const followBadge = document.getElementById("count-follow");
+    if (followBadge) {
+      followBadge.textContent = assignedFollowActiveTotal.toLocaleString("vi-VN");
+      if (bumpStages && bumpStages.includes("follow")) {
+        followBadge.classList.remove("bump");
+        void followBadge.offsetWidth;
+        followBadge.classList.add("bump");
+      }
+    }
+    const followDot = document.getElementById("dueDot-follow");
+    if (followDot) followDot.hidden = assignedFollowDueToday === 0;
+    if (el.myFollowQuickCount) {
+      el.myFollowQuickCount.textContent = myActiveFollowCount.toLocaleString("vi-VN");
     }
 
     const cbDot = document.getElementById("dueDot-callback");
@@ -417,6 +633,150 @@
     }
     el.filterTag.innerHTML = tagHtml;
     el.filterTag.value = prevTag;
+
+    populateSalesRepSelects();
+  }
+
+  function populateSalesRepSelects() {
+    const curRep = window.NailCRMDB.getRepName();
+    const metrics = computeSalesTeamMetrics();
+    const { team, byRep, unassignedTotal } = metrics;
+
+    if (el.filterAssignee) {
+      const prevAssignee = state.filterAssignee;
+      let repFilterHtml = `<option value="">👩‍💼 Tất cả Sale Take Care</option>`;
+      repFilterHtml += `<option value="__UNASSIGNED__">⚪ Chưa gán Sale (${unassignedTotal.toLocaleString("vi-VN")})</option>`;
+      for (const rep of team) {
+        const cnt = byRep[rep] ? byRep[rep].totalAssigned : 0;
+        const meTag = rep === curRep ? " (Tôi)" : "";
+        repFilterHtml += `<option value="${escapeHtml(rep)}">👩‍💼 ${escapeHtml(rep)}${meTag} (${cnt.toLocaleString("vi-VN")})</option>`;
+      }
+      el.filterAssignee.innerHTML = repFilterHtml;
+      if (prevAssignee === "__UNASSIGNED__" || team.includes(prevAssignee)) {
+        el.filterAssignee.value = prevAssignee;
+      } else {
+        state.filterAssignee = "";
+        el.filterAssignee.value = "";
+      }
+    }
+
+    let plainRepOpts = `<option value="">⚪ Chưa gán nhân viên Sale</option>`;
+    for (const rep of team) {
+      const meTag = rep === curRep ? " (Tôi)" : "";
+      plainRepOpts += `<option value="${escapeHtml(rep)}">👩‍💼 ${escapeHtml(rep)}${meTag}</option>`;
+    }
+
+    if (el.drawerAssignedTo) {
+      const activeLead = state.activeDrawerLeadId ? state.leadMap.get(state.activeDrawerLeadId) : null;
+      el.drawerAssignedTo.innerHTML = plainRepOpts;
+      if (activeLead) el.drawerAssignedTo.value = activeLead.assignedTo || "";
+    }
+
+    if (el.newLeadAssignee) {
+      const prevNew = el.newLeadAssignee.value;
+      el.newLeadAssignee.innerHTML = plainRepOpts;
+      el.newLeadAssignee.value = team.includes(prevNew) ? prevNew : curRep;
+    }
+
+    if (el.bulkAssignRepSelect) {
+      const prevBulk = el.bulkAssignRepSelect.value;
+      let bulkHtml = "";
+      for (const rep of team) {
+        const meTag = rep === curRep ? " (Tôi)" : "";
+        bulkHtml += `<option value="${escapeHtml(rep)}">👩‍💼 ${escapeHtml(rep)}${meTag}</option>`;
+      }
+      el.bulkAssignRepSelect.innerHTML = bulkHtml;
+      el.bulkAssignRepSelect.value = team.includes(prevBulk) ? prevBulk : curRep;
+    }
+  }
+
+  function renderSaleFollowHub(nowDate) {
+    if (!el.saleFollowHub) return;
+    const isFollowTab = state.activeTab === "follow";
+    el.saleFollowHub.hidden = !isFollowTab;
+    if (el.filterAssignee) {
+      el.filterAssignee.hidden = isFollowTab;
+    }
+    if (el.btnQuickOpenFollowMy) {
+      el.btnQuickOpenFollowMy.hidden = isFollowTab;
+    }
+    if (!isFollowTab) return;
+
+    const curRep = window.NailCRMDB.getRepName();
+    const metrics = computeSalesTeamMetrics(nowDate);
+    const { team, byRep, allAssigned } = metrics;
+
+    if (!state.followSelectedRep || (state.followSelectedRep !== "__ALL_ASSIGNED__" && !team.includes(state.followSelectedRep))) {
+      state.followSelectedRep = team.includes(curRep) ? curRep : (team[0] || "__ALL_ASSIGNED__");
+    }
+
+    const cardsHtml = [];
+    const orderedTeam = [...team].sort((a, b) => {
+      if (a === curRep) return -1;
+      if (b === curRep) return 1;
+      return (byRep[b]?.active || 0) - (byRep[a]?.active || 0);
+    });
+
+    for (const rep of orderedTeam) {
+      const st = byRep[rep] || { active: 0, dueToday: 0, hotWarm: 0, won: 0 };
+      const isAct = state.followSelectedRep === rep;
+      const subLeadInfo = st.dueToday > 0
+        ? `<span class="sf-due-tag">⏰ ${st.dueToday} hẹn hôm nay</span>`
+        : `<span>🔥 ${st.hotWarm} Hot/Warm</span>`;
+      cardsHtml.push(`
+        <button type="button" class="sf-rep-card ${isAct ? "active" : ""}" data-frep="${escapeHtml(rep)}">
+          <div class="sf-rep-top">
+            <span class="sf-rep-name">👩‍💼 ${escapeHtml(rep)}${rep === curRep ? " (Tôi)" : ""}</span>
+            <span class="sf-rep-total">${st.active.toLocaleString("vi-VN")} chăm</span>
+          </div>
+          <div class="sf-rep-sub">
+            ${subLeadInfo}
+            <span>• 🎉 ${st.won} chốt</span>
+          </div>
+        </button>
+      `);
+    }
+
+    const isAllAct = state.followSelectedRep === "__ALL_ASSIGNED__";
+    cardsHtml.push(`
+      <button type="button" class="sf-rep-card ${isAllAct ? "active" : ""}" data-frep="__ALL_ASSIGNED__">
+        <div class="sf-rep-top">
+          <span class="sf-rep-name">👥 Tất cả Đội Sale</span>
+          <span class="sf-rep-total">${allAssigned.active.toLocaleString("vi-VN")} chăm</span>
+        </div>
+        <div class="sf-rep-sub">
+          <span class="${allAssigned.dueToday > 0 ? "sf-due-tag" : ""}">⏰ ${allAssigned.dueToday} hẹn</span>
+          <span>• 🔥 ${allAssigned.hotWarm} Hot/Warm</span>
+        </div>
+      </button>
+    `);
+    el.followRepCards.innerHTML = cardsHtml.join("");
+
+    const activeStat = state.followSelectedRep === "__ALL_ASSIGNED__"
+      ? allAssigned
+      : (byRep[state.followSelectedRep] || { active: 0, rawAssigned: 0, nurturing: 0, dueToday: 0, hotWarm: 0, callbackLow: 0, won: 0, wonRevenue: 0, lost: 0 });
+
+    el.sfTotalActive.textContent = activeStat.active.toLocaleString("vi-VN");
+    el.sfTotalSub.textContent = `${activeStat.rawAssigned.toLocaleString("vi-VN")} mới giao • ${activeStat.nurturing.toLocaleString("vi-VN")} đang follow`;
+    el.sfDueToday.textContent = activeStat.dueToday.toLocaleString("vi-VN");
+    el.sfHotWarm.textContent = activeStat.hotWarm.toLocaleString("vi-VN");
+    el.sfWonDeals.textContent = activeStat.won.toLocaleString("vi-VN");
+    el.sfWonRevenueSub.textContent = `Doanh số: ${formatCurrencyUSD(activeStat.wonRevenue)}`;
+
+    const subLabels = {
+      active: `📋 Đang Follow (${activeStat.active.toLocaleString("vi-VN")})`,
+      due_today: `⏰ Hẹn gọi hôm nay (${activeStat.dueToday.toLocaleString("vi-VN")})`,
+      hot_warm: `🔥 Nóng & Vừa (${activeStat.hotWarm.toLocaleString("vi-VN")})`,
+      callback_low: `📞 Gọi lại & Chăm sau (${activeStat.callbackLow.toLocaleString("vi-VN")})`,
+      raw_assigned: `🧊 Mới giao - Chưa gọi (${activeStat.rawAssigned.toLocaleString("vi-VN")})`,
+      won: `🎉 Đã chốt đơn (${activeStat.won.toLocaleString("vi-VN")})`,
+      lost: `🗂️ Lưu trữ / Đã loại (${activeStat.lost.toLocaleString("vi-VN")})`
+    };
+    el.followSubTabs.querySelectorAll(".sf-sub-btn").forEach((btn) => {
+      const key = btn.dataset.fsub;
+      if (subLabels[key]) btn.textContent = subLabels[key];
+      btn.classList.toggle("active", key === state.followSubFilter);
+    });
   }
 
   // ==================== FILTERING, SORTING & PAGINATION ====================
@@ -430,16 +790,43 @@
     const qDigits = rawQ.replace(/\D/g, "");
     const isPhoneQuery = qDigits.length >= 3 && /^[\d\s()+-]+$/.test(rawQ);
 
+    const fAssignee = state.filterAssignee;
     const fState = state.filterState;
     const fTz = state.filterTimezone;
     const fTag = state.filterTag;
     const onlyDue = state.onlyDueToday;
+    const isFollowMode = tab === "follow";
+
+    renderSaleFollowHub(now);
 
     const matched = [];
 
     for (let i = 0; i < state.allLeads.length; i++) {
       const l = state.allLeads[i];
-      if (l.status !== tab) continue;
+
+      const fStatus = l.followUpAt && l.status !== "won" && l.status !== "lost"
+        ? formatShortFollowUp(l.followUpAt, now)
+        : { type: "none", isDueTodayOrOverdue: false, label: "" };
+      l._followUpStatus = fStatus;
+
+      if (isFollowMode) {
+        const rep = (l.assignedTo || "").trim();
+        if (!rep) continue;
+        if (state.followSelectedRep && state.followSelectedRep !== "__ALL_ASSIGNED__" && rep !== state.followSelectedRep) {
+          continue;
+        }
+        if (!doesLeadMatchFollowSubFilter(l, state.followSubFilter, fStatus)) {
+          continue;
+        }
+      } else {
+        if (l.status !== tab) continue;
+        if (fAssignee === "__UNASSIGNED__") {
+          if (l.assignedTo) continue;
+        } else if (fAssignee && l.assignedTo !== fAssignee) {
+          continue;
+        }
+      }
+
       if (fState && l.stateCode !== fState) continue;
 
       if (fTz) {
@@ -456,11 +843,6 @@
       }
 
       if (fTag && (!Array.isArray(l.tags) || !l.tags.includes(fTag))) continue;
-
-      const fStatus = l.followUpAt && tab !== "won" && tab !== "lost"
-        ? formatShortFollowUp(l.followUpAt, now)
-        : { type: "none", isDueTodayOrOverdue: false, label: "" };
-      l._followUpStatus = fStatus;
 
       if (onlyDue && !fStatus.isDueTodayOrOverdue) continue;
 
@@ -480,6 +862,7 @@
     }
 
     const sortMode = state.sortBy;
+    const followStagePriority = { hot: 6, warm: 5, callback: 4, low: 3, raw: 2, won: 1, lost: 0 };
     matched.sort((a, b) => {
       const aDue = a._followUpStatus && a._followUpStatus.isDueTodayOrOverdue ? 1 : 0;
       const bDue = b._followUpStatus && b._followUpStatus.isDueTodayOrOverdue ? 1 : 0;
@@ -502,6 +885,13 @@
         if (diff !== 0) return diff;
       }
 
+      if (isFollowMode) {
+        const pDiff = (followStagePriority[b.status] || 0) - (followStagePriority[a.status] || 0);
+        if (pDiff !== 0) return pDiff;
+        const uDiff = (b.updatedAt || "").localeCompare(a.updatedAt || "");
+        if (uDiff !== 0) return uDiff;
+      }
+
       return (a.orderIndex || 0) - (b.orderIndex || 0);
     });
 
@@ -521,6 +911,7 @@
   function updateFilterResetVisibility() {
     const hasFilter = Boolean(
       state.searchQuery.trim() ||
+      (state.activeTab !== "follow" && state.filterAssignee) ||
       state.filterState ||
       state.filterTimezone ||
       state.filterTag ||
@@ -533,8 +924,16 @@
 
   function renderStageHeader() {
     const cfg = STAGES[state.activeTab] || STAGES.raw;
-    el.activeStageBadge.textContent = `${cfg.step} • ${cfg.name}`;
-    el.activeStageBadge.className = `stage-pill-badge stage-badge st-${cfg.key}`;
+    if (state.activeTab === "follow") {
+      const who = state.followSelectedRep === "__ALL_ASSIGNED__"
+        ? "Toàn Bộ Đội Sale"
+        : (state.followSelectedRep || window.NailCRMDB.getRepName());
+      el.activeStageBadge.textContent = `🎯 Sale Follow • ${who}`;
+      el.activeStageBadge.className = `stage-pill-badge stage-badge st-follow`;
+    } else {
+      el.activeStageBadge.textContent = `${cfg.step} • ${cfg.name}`;
+      el.activeStageBadge.className = `stage-pill-badge stage-badge st-${cfg.key}`;
+    }
     el.activeStageHint.textContent = cfg.hint;
 
     const tabBtns = el.pipelineTabs.querySelectorAll(".pipe-tab");
@@ -556,6 +955,11 @@
         el.emptyTitle.textContent = "Không tìm thấy khách hàng khớp với bộ lọc hiện tại";
         el.emptyDesc.textContent = "Bạn có thể xóa từ khóa hoặc bộ lọc để xem toàn bộ khách hàng trong trang này.";
         el.btnEmptyAction.hidden = false;
+      } else if (state.activeTab === "follow") {
+        const who = state.followSelectedRep === "__ALL_ASSIGNED__" ? "Đội Sale" : state.followSelectedRep;
+        el.emptyTitle.textContent = `Chưa có khách hàng nào trong mục lọc này của ${who}`;
+        el.emptyDesc.textContent = "Bạn có thể gán Sale Take Care ngay trên từng dòng khách hàng hoặc bấm '➕ Thêm Sale / Chia Data' để giao SĐT mới.";
+        el.btnEmptyAction.hidden = true;
       } else {
         const cfg = STAGES[state.activeTab];
         el.emptyTitle.textContent = `Chưa có khách hàng nào ở ${cfg.name}`;
@@ -569,6 +973,8 @@
     const startIdx = (state.currentPage - 1) * state.pageSize;
     const endIdx = Math.min(total, startIdx + state.pageSize);
     const pageItems = list.slice(startIdx, endIdx);
+    const curRep = window.NailCRMDB.getRepName();
+    const teamList = getMergedSalesTeam();
 
     const rowsHtml = [];
     for (let i = 0; i < pageItems.length; i++) {
@@ -606,6 +1012,10 @@
       const regionText = l.region || area.regionName;
 
       let metaBadges = "";
+      if (state.activeTab === "follow") {
+        const stInfo = STAGES[l.status] || STAGES.raw;
+        metaBadges += `<span class="inline-stage-tag stage-badge st-${stInfo.key}">${stInfo.icon} ${escapeHtml(stInfo.shortName)}</span>`;
+      }
       if (fStatus.type !== "none") {
         metaBadges += `<span class="due-badge ${fStatus.type}">${escapeHtml(fStatus.label)}</span>`;
       }
@@ -634,6 +1044,23 @@
       } else {
         notePreview = `<div class="no-note-hint">Chưa có ghi chú cuộc gọi</div>`;
       }
+
+      let repOptionsHtml = `<option value="" ${!l.assignedTo ? "selected" : ""}>⚪ Chưa gán Sale</option>`;
+      for (const rep of teamList) {
+        const isSel = l.assignedTo === rep ? "selected" : "";
+        repOptionsHtml += `<option value="${escapeHtml(rep)}" ${isSel}>👩‍💼 ${escapeHtml(rep)}</option>`;
+      }
+      repOptionsHtml += `<option value="__ADD_NEW_REP__">➕ Thêm Sale mới...</option>`;
+
+      const repSelectClass = !l.assignedTo
+        ? "rep-assign-select"
+        : (l.assignedTo === curRep ? "rep-assign-select has-rep is-me" : "rep-assign-select has-rep");
+
+      const repQuickBtnHtml = !l.assignedTo
+        ? `<button type="button" class="btn-claim-lead" data-action="claim-lead" data-id="${escapeHtml(l.id)}" title="Nhận Take Care & Follow khách hàng này">🙋 Tôi nhận</button>`
+        : (state.activeTab !== "follow"
+          ? `<button type="button" class="btn-claim-lead" data-action="jump-rep-follow" data-rep="${escapeHtml(l.assignedTo)}" title="Mở danh sách khách hàng Follow của ${escapeHtml(l.assignedTo)}">🎯 Xem Follow →</button>`
+          : "");
 
       let stageOptions = "";
       for (const sk of STAGE_ORDER) {
@@ -700,6 +1127,14 @@
               ${dealBanner}
               <div class="notes-meta-row">${metaBadges}</div>
               ${notePreview}
+            </div>
+          </td>
+          <td>
+            <div class="rep-cell">
+              <select class="${repSelectClass}" data-action="assign-rep" data-id="${escapeHtml(l.id)}" aria-label="Chọn nhân viên Sale Take Care">
+                ${repOptionsHtml}
+              </select>
+              ${repQuickBtnHtml}
             </div>
           </td>
           <td>
@@ -902,6 +1337,9 @@
     }
 
     lead.status = newStage;
+    if (!lead.assignedTo && newStage !== "raw") {
+      lead.assignedTo = repName;
+    }
     lead.updatedAt = nowIso;
     lead.updatedBy = repName;
 
@@ -935,26 +1373,33 @@
       window.NailPushReminder.scanScheduledCallbacks();
     }
 
+    const fAfter = lead.followUpAt && newStage !== "won" && newStage !== "lost"
+      ? formatShortFollowUp(lead.followUpAt, new Date())
+      : { type: "none", isDueTodayOrOverdue: false, label: "" };
+    const willLeaveView = state.activeTab !== "follow"
+      ? oldStage !== newStage
+      : !doesLeadMatchFollowSubFilter(lead, state.followSubFilter, fAfter);
+
     const rowEl = el.leadsTableBody.querySelector(`tr[data-id="${CSS.escape(lead.id)}"]`);
-    if (rowEl && oldStage !== newStage) {
+    if (rowEl && willLeaveView) {
       rowEl.classList.add("routing-out");
     }
 
-    refreshDashboardAndTabs([oldStage, newStage]);
+    refreshDashboardAndTabs([oldStage, newStage, "follow"]);
     populateDynamicFilterOptions();
 
     setTimeout(() => {
       applyFiltersAndRender();
       if (state.activeDrawerLeadId === lead.id) {
-        if (oldStage !== newStage && state.autoNextOnRoute && nextLeadIdForDrawer) {
+        if (willLeaveView && state.autoNextOnRoute && nextLeadIdForDrawer) {
           openCallDrawer(nextLeadIdForDrawer);
-        } else if (oldStage !== newStage && !state.autoNextOnRoute) {
+        } else if (willLeaveView && !state.autoNextOnRoute) {
           closeCallDrawer();
         } else {
           renderDrawerContent();
         }
       }
-    }, rowEl && oldStage !== newStage ? 210 : 0);
+    }, rowEl && willLeaveView ? 210 : 0);
 
     if (oldStage !== newStage) {
       const displayLabel = lead.salonName ? `${lead.salonName} (${lead._formattedPhone})` : lead._formattedPhone;
@@ -1181,6 +1626,10 @@
     el.drawerOwnerName.value = lead.ownerName || "";
     el.drawerEmail.value = lead.email || "";
     updateDrawerEmailActionVisibility(lead.email);
+    if (el.drawerAssignedTo) {
+      populateSalesRepSelects();
+      el.drawerAssignedTo.value = lead.assignedTo || "";
+    }
     el.drawerRegionInput.value = lead.region || area.regionName || "";
     el.drawerFollowUpInput.value = lead.followUpAt || "";
 
@@ -1382,6 +1831,9 @@
     if (followVal !== lead.followUpAt && window.NailPushReminder) {
       window.NailPushReminder.clearNotificationHistoryForLead(lead.id);
     }
+    if (!lead.assignedTo) {
+      lead.assignedTo = repName;
+    }
     lead.followUpAt = followVal;
     lead.callCount = (Number(lead.callCount) || 0) + 1;
     lead.lastCalledAt = nowIso;
@@ -1568,10 +2020,16 @@
     const initNote = el.newLeadNote.value.trim();
     const stage = el.newLeadStage.value || "raw";
 
+    const assignedToVal = el.newLeadAssignee ? el.newLeadAssignee.value.trim() : "";
+    if (assignedToVal) {
+      await ensureRepInTeam(assignedToVal);
+    }
+
     const newLead = window.NailCRMDB.createLeadFromPhone(cleanPhone, maxOrder + 1, {
       salonName: el.newLeadSalon.value.trim(),
       ownerName: el.newLeadOwner.value.trim(),
       email: el.newLeadEmail.value.trim(),
+      assignedTo: assignedToVal,
       status: stage,
       updatedAt: nowIso,
       updatedBy: repName,
@@ -1591,11 +2049,121 @@
     el.addLeadModalBackdrop.hidden = true;
     el.addLeadForm.reset();
 
-    state.activeTab = stage;
-    refreshDashboardAndTabs([stage]);
+    if (state.activeTab !== "follow") {
+      state.activeTab = stage;
+    }
+    refreshDashboardAndTabs([stage, "follow"]);
     populateDynamicFilterOptions();
     applyFiltersAndRender();
-    showSimpleToast(`✓ Đã thêm khách hàng mới ${newLead._formattedPhone}`);
+    showSimpleToast(`✓ Đã thêm khách hàng mới ${newLead._formattedPhone}${assignedToVal ? " • Sale: " + assignedToVal : ""}`);
+  }
+
+  // ==================== MODAL QUẢN LÝ ĐỘI SALE & CHIA DATA HÀNG LOẠT ====================
+  function openTeamModal() {
+    renderTeamModalContent();
+    el.teamModalBackdrop.hidden = false;
+  }
+
+  function renderTeamModalContent() {
+    const curRep = window.NailCRMDB.getRepName();
+    const metrics = computeSalesTeamMetrics();
+    const { team, byRep, unassignedRaw } = metrics;
+
+    if (el.unassignedRawCountText) {
+      el.unassignedRawCountText.textContent = unassignedRaw.toLocaleString("vi-VN");
+    }
+    populateSalesRepSelects();
+
+    const rows = team.map((rep) => {
+      const st = byRep[rep] || { totalAssigned: 0, active: 0, dueToday: 0, hotWarm: 0, won: 0, wonRevenue: 0 };
+      const isMe = rep === curRep;
+      const meBadge = isMe
+        ? ` <span class="tag-mini" style="background:#DCFCE7;color:#15803D;font-weight:800;">Đang dùng</span>`
+        : "";
+      const switchMeBtn = !isMe
+        ? `<button type="button" class="btn btn-ghost btn-xs" data-team-action="set-active-me" data-rep="${escapeHtml(rep)}" title="Chuyển tài khoản làm việc hiện tại sang tên ${escapeHtml(rep)}">👤 Chọn làm tôi</button>`
+        : "";
+      const removeBtn = team.length > 1 && st.totalAssigned === 0 && !isMe
+        ? `<button type="button" class="btn btn-ghost btn-xs" data-team-action="remove-rep" data-rep="${escapeHtml(rep)}" title="Xóa tên nhân viên này khỏi danh sách">✕</button>`
+        : "";
+
+      return `
+        <tr>
+          <td><strong>👩‍💼 ${escapeHtml(rep)}</strong>${meBadge}</td>
+          <td><strong>${st.totalAssigned.toLocaleString("vi-VN")}</strong> khách <span style="color:#64748B;font-size:11.5px;">(${st.active.toLocaleString("vi-VN")} đang chăm)</span></td>
+          <td>${st.dueToday > 0 ? `<strong style="color:#B45309;">⏰ ${st.dueToday}</strong>` : "0"}</td>
+          <td>${st.hotWarm > 0 ? `<strong style="color:#EA580C;">🔥 ${st.hotWarm}</strong>` : "0"}</td>
+          <td>${st.won > 0 ? `<strong style="color:#047857;">🎉 ${st.won} (${formatCurrencyUSD(st.wonRevenue)})</strong>` : "0"}</td>
+          <td>
+            <div class="team-row-actions">
+              <button type="button" class="btn btn-soft-blue btn-xs" data-team-action="open-follow" data-rep="${escapeHtml(rep)}">🎯 Xem &amp; Follow</button>
+              ${switchMeBtn}
+              ${removeBtn}
+            </div>
+          </td>
+        </tr>
+      `;
+    });
+
+    el.teamRosterTableBody.innerHTML = rows.join("");
+  }
+
+  async function handleAddNewSalesRepSubmit(e) {
+    e.preventDefault();
+    const rawName = el.newRepNameInput.value.trim();
+    if (!rawName) return;
+    const savedName = await ensureRepInTeam(rawName);
+    el.newRepNameInput.value = "";
+    populateDynamicFilterOptions();
+    renderTeamModalContent();
+    applyFiltersAndRender();
+    if (el.bulkAssignRepSelect) {
+      el.bulkAssignRepSelect.value = savedName;
+    }
+    showSimpleToast(`➕ Đã thêm nhân viên "${savedName}" vào Đội Sale!`);
+  }
+
+  async function executeBulkAssignLeads() {
+    const qty = Math.max(1, Math.min(7500, parseInt(el.bulkAssignQty.value, 10) || 50));
+    const targetRep = (el.bulkAssignRepSelect.value || "").trim();
+    if (!targetRep) {
+      showSimpleToast("Vui lòng chọn Nhân viên Sale nhận Data!");
+      return;
+    }
+
+    const candidates = state.allLeads
+      .filter((l) => l.status === "raw" && !l.assignedTo && !l.isDemo)
+      .sort((a, b) => (a.orderIndex || 0) - (b.orderIndex || 0));
+
+    if (candidates.length === 0) {
+      showSimpleToast("Hiện không còn SĐT nào chưa gán Sale trong Kho Data Mới!");
+      return;
+    }
+
+    const picked = candidates.slice(0, qty);
+    const nowIso = new Date().toISOString();
+    const byRep = window.NailCRMDB.getRepName();
+
+    el.btnExecuteBulkAssign.disabled = true;
+    el.btnExecuteBulkAssign.textContent = "⏳ Đang giao...";
+
+    for (const l of picked) {
+      l.assignedTo = targetRep;
+      l.updatedAt = nowIso;
+      l.updatedBy = byRep;
+      enrichLeadRuntime(l);
+    }
+
+    await window.NailCRMDB.putLeadsBatch(picked);
+
+    el.btnExecuteBulkAssign.disabled = false;
+    el.btnExecuteBulkAssign.textContent = "✅ Giao Data Ngay";
+
+    refreshDashboardAndTabs(["follow"]);
+    populateDynamicFilterOptions();
+    renderTeamModalContent();
+    applyFiltersAndRender();
+    showSimpleToast(`✅ Đã giao ${picked.length.toLocaleString("vi-VN")} SĐT mới cho ${targetRep} Take Care!`);
   }
 
   // ==================== SMART IMPORT CSV / EXCEL (CÓ NHẬN DIỆN EMAIL) ====================
@@ -1673,11 +2241,13 @@
     let guessEmail = -1;
     let guessRegion = -1;
     let guessNote = -1;
+    let guessAssignee = -1;
 
     headers.forEach((h, idx) => {
       const norm = removeVietnameseTones(h);
       if (guessPhone === -1 && /(sdt|so dien thoai|dien thoai|phone|cell|mobile|tel)/.test(norm)) guessPhone = idx;
       else if (guessEmail === -1 && /(email|e-mail|mail|thu dien tu)/.test(norm)) guessEmail = idx;
+      else if (guessAssignee === -1 && /(sale|nhan vien|phu trach|takecare|take care|pic|assignee)/.test(norm)) guessAssignee = idx;
       else if (guessSalon === -1 && /(tiem|salon|shop|spa|ten tiem|business)/.test(norm)) guessSalon = idx;
       else if (guessOwner === -1 && /(chu|owner|khach|ten chu|contact|name)/.test(norm)) guessOwner = idx;
       else if (guessRegion === -1 && /(khu vuc|bang|tieu bang|state|city|region|area|dia chi)/.test(norm)) guessRegion = idx;
@@ -1716,6 +2286,9 @@
     el.mapColEmail.innerHTML = buildOpts(guessEmail, true);
     el.mapColRegion.innerHTML = buildOpts(guessRegion, true);
     el.mapColNote.innerHTML = buildOpts(guessNote, true);
+    if (el.mapColAssignee) {
+      el.mapColAssignee.innerHTML = buildOpts(guessAssignee, true);
+    }
 
     el.importFileSummary.innerHTML = `✅ Đã đọc file <strong>${escapeHtml(fileName)}</strong>: Phát hiện <strong>${dataRows.length.toLocaleString("vi-VN")}</strong> dòng dữ liệu &amp; <strong>${headers.length}</strong> cột.`;
 
@@ -1741,6 +2314,7 @@
     const colEmail = parseInt(el.mapColEmail.value, 10);
     const colRegion = parseInt(el.mapColRegion.value, 10);
     const colNote = parseInt(el.mapColNote.value, 10);
+    const colAssignee = el.mapColAssignee ? parseInt(el.mapColAssignee.value, 10) : -1;
     const dupMode = el.importDuplicateMode.value;
 
     el.btnConfirmImport.disabled = true;
@@ -1750,6 +2324,7 @@
     const nowIso = new Date().toISOString();
     const repName = window.NailCRMDB.getRepName();
     const toSave = [];
+    const importedReps = new Set();
     let addedCount = 0;
     let mergedCount = 0;
     let skippedDup = 0;
@@ -1768,6 +2343,8 @@
       const emailVal = colEmail >= 0 && row[colEmail] ? String(row[colEmail]).trim() : "";
       const regionVal = colRegion >= 0 && row[colRegion] ? String(row[colRegion]).trim() : "";
       const noteVal = colNote >= 0 && row[colNote] ? String(row[colNote]).trim() : "";
+      const assigneeVal = colAssignee >= 0 && row[colAssignee] ? String(row[colAssignee]).trim() : "";
+      if (assigneeVal) importedReps.add(assigneeVal);
 
       if (state.phoneMap.has(phone10)) {
         if (dupMode === "merge") {
@@ -1776,6 +2353,7 @@
           if (salonVal && !exist.salonName) { exist.salonName = salonVal; changed = true; }
           if (ownerVal && !exist.ownerName) { exist.ownerName = ownerVal; changed = true; }
           if (emailVal && !exist.email) { exist.email = emailVal; changed = true; }
+          if (assigneeVal && !exist.assignedTo) { exist.assignedTo = assigneeVal; changed = true; }
           if (regionVal && (!exist.region || exist.region.includes("Chưa xác định"))) { exist.region = regionVal; changed = true; }
           if (noteVal) {
             if (!Array.isArray(exist.callLogs)) exist.callLogs = [];
@@ -1802,6 +2380,7 @@
         salonName: salonVal,
         ownerName: ownerVal,
         email: emailVal,
+        assignedTo: assigneeVal,
         region: regionVal || undefined,
         status: "raw",
         updatedAt: nowIso,
@@ -1816,6 +2395,10 @@
       state.phoneMap.set(newLead.phone, newLead);
       toSave.push(newLead);
       addedCount++;
+    }
+
+    for (const rName of importedReps) {
+      await ensureRepInTeam(rName);
     }
 
     if (toSave.length > 0) {
@@ -1875,6 +2458,7 @@
         "Tên tiệm Nail": l.salonName || "",
         "Tên chủ tiệm": l.ownerName || "",
         "Email khách hàng": l.email || "",
+        "Sale Take Care": l.assignedTo || "",
         "Mã Bang": l.stateCode || area.stateCode,
         "Khu vực / Tiểu bang": l.region || area.regionName,
         "Múi giờ": area.tzShort,
@@ -1947,6 +2531,23 @@
     const wsSummary = window.XLSX.utils.json_to_sheet(summaryRows);
     wsSummary["!cols"] = [{ wch: 32 }, { wch: 16 }, { wch: 15 }];
     window.XLSX.utils.book_append_sheet(wb, wsSummary, "Thong_Ke_Pipeline");
+
+    const teamMetrics = computeSalesTeamMetrics();
+    const repRows = teamMetrics.team.map((rep) => {
+      const st = teamMetrics.byRep[rep] || { totalAssigned: 0, active: 0, dueToday: 0, hotWarm: 0, won: 0, wonRevenue: 0 };
+      return {
+        "Nhân viên Sale": rep,
+        "Tổng khách phụ trách": st.totalAssigned,
+        "Đang Follow (Active)": st.active,
+        "Hẹn gọi hôm nay": st.dueToday,
+        "Khách Hot + Warm": st.hotWarm,
+        "Số đơn Closed Won": st.won,
+        "Tổng doanh thu ($)": st.wonRevenue
+      };
+    });
+    const wsTeam = window.XLSX.utils.json_to_sheet(repRows);
+    wsTeam["!cols"] = [{ wch: 22 }, { wch: 20 }, { wch: 20 }, { wch: 18 }, { wch: 18 }, { wch: 18 }, { wch: 20 }];
+    window.XLSX.utils.book_append_sheet(wb, wsTeam, "Thong_Ke_Doi_Sale");
 
     window.XLSX.writeFile(wb, `NailFlow_CRM_Backup_${getLocalTodayDateStr()}.xlsx`);
     el.exportModalBackdrop.hidden = true;
@@ -2037,15 +2638,98 @@
   // ==================== EVENT BINDINGS ====================
   function bindEvents() {
     // Đổi tên hiển thị Nhân viên Sale khi làm việc chung qua Link Online
-    el.btnRepName.addEventListener("click", () => {
+    el.btnRepName.addEventListener("click", async () => {
       const current = window.NailCRMDB.getRepName();
-      const next = window.prompt("Nhập tên hiển thị của bạn (sẽ gắn kèm trên mỗi lịch sử cuộc gọi khi làm việc chung qua Link Online):", current);
+      const next = window.prompt("Nhập tên hiển thị của bạn (sẽ gắn kèm trên mỗi lịch sử cuộc gọi và danh sách Khách Của Tôi):", current);
       if (next !== null) {
         const saved = window.NailCRMDB.setRepName(next);
+        await ensureRepInTeam(saved);
         el.repNameText.textContent = saved;
-        showSimpleToast(`👤 Đã cập nhật tên người gọi: ${saved}`);
+        refreshDashboardAndTabs();
+        populateDynamicFilterOptions();
+        applyFiltersAndRender();
+        showSimpleToast(`👤 Đã chuyển sang tài khoản Sale: ${saved}`);
       }
     });
+
+    // Quản lý Đội Sale & Chia Data Modal
+    if (el.btnOpenTeamModal) {
+      el.btnOpenTeamModal.addEventListener("click", openTeamModal);
+    }
+    if (el.btnFollowManageTeam) {
+      el.btnFollowManageTeam.addEventListener("click", openTeamModal);
+    }
+    const closeTeamModal = () => { el.teamModalBackdrop.hidden = true; };
+    if (el.btnCloseTeamModal) el.btnCloseTeamModal.addEventListener("click", closeTeamModal);
+    if (el.btnDoneTeamModal) el.btnDoneTeamModal.addEventListener("click", closeTeamModal);
+    if (el.addRepForm) el.addRepForm.addEventListener("submit", handleAddNewSalesRepSubmit);
+    if (el.btnExecuteBulkAssign) el.btnExecuteBulkAssign.addEventListener("click", executeBulkAssignLeads);
+
+    if (el.teamRosterTableBody) {
+      el.teamRosterTableBody.addEventListener("click", async (e) => {
+        const btn = e.target.closest("[data-team-action]");
+        if (!btn) return;
+        const act = btn.dataset.teamAction;
+        const rep = btn.dataset.rep;
+        if (act === "open-follow" && rep) {
+          el.teamModalBackdrop.hidden = true;
+          openFollowWorkspaceForRep(rep, "active");
+        } else if (act === "set-active-me" && rep) {
+          const saved = window.NailCRMDB.setRepName(rep);
+          el.repNameText.textContent = saved;
+          state.followSelectedRep = saved;
+          refreshDashboardAndTabs();
+          populateDynamicFilterOptions();
+          renderTeamModalContent();
+          applyFiltersAndRender();
+          showSimpleToast(`👤 Đã chọn làm việc dưới tên: ${saved}`);
+        } else if (act === "remove-rep" && rep) {
+          const nextTeam = window.NailCRMDB.getSalesTeam().filter((r) => r !== rep);
+          await window.NailCRMDB.saveSalesTeam(nextTeam);
+          populateDynamicFilterOptions();
+          renderTeamModalContent();
+          applyFiltersAndRender();
+          showSimpleToast(`Đã xóa "${rep}" khỏi danh sách Đội Sale.`);
+        }
+      });
+    }
+
+    // Nút mở nhanh "Khách Của Tôi" & sự kiện trong khu vực Sale Xem Lại & Follow
+    if (el.btnQuickOpenFollowMy) {
+      el.btnQuickOpenFollowMy.addEventListener("click", () => {
+        openFollowWorkspaceForRep(window.NailCRMDB.getRepName(), "active");
+      });
+    }
+
+    if (el.followRepCards) {
+      el.followRepCards.addEventListener("click", (e) => {
+        const card = e.target.closest("[data-frep]");
+        if (!card) return;
+        state.followSelectedRep = card.dataset.frep;
+        state.currentPage = 1;
+        applyFiltersAndRender();
+      });
+    }
+
+    if (el.followSubTabs) {
+      el.followSubTabs.addEventListener("click", (e) => {
+        const subBtn = e.target.closest("[data-fsub]");
+        if (!subBtn) return;
+        state.followSubFilter = subBtn.dataset.fsub;
+        state.currentPage = 1;
+        applyFiltersAndRender();
+      });
+    }
+
+    if (el.saleFollowHub) {
+      el.saleFollowHub.querySelectorAll(".sf-kpi-box[data-fsub]").forEach((box) => {
+        box.addEventListener("click", () => {
+          state.followSubFilter = box.dataset.fsub;
+          state.currentPage = 1;
+          applyFiltersAndRender();
+        });
+      });
+    }
 
     // Push Notifications Modal
     el.btnOpenPushModal.addEventListener("click", () => {
@@ -2233,6 +2917,13 @@
       el.searchInput.focus();
     });
 
+    if (el.filterAssignee) {
+      el.filterAssignee.addEventListener("change", () => {
+        state.filterAssignee = el.filterAssignee.value;
+        state.currentPage = 1;
+        applyFiltersAndRender();
+      });
+    }
     el.filterState.addEventListener("change", () => {
       state.filterState = el.filterState.value;
       state.currentPage = 1;
@@ -2261,11 +2952,13 @@
 
     const resetAllFilters = () => {
       state.searchQuery = "";
+      state.filterAssignee = "";
       state.filterState = "";
       state.filterTimezone = "";
       state.filterTag = "";
       state.onlyDueToday = false;
       el.searchInput.value = "";
+      if (el.filterAssignee) el.filterAssignee.value = "";
       el.filterState.value = "";
       el.filterTimezone.value = "";
       el.filterTag.value = "";
@@ -2290,13 +2983,23 @@
         openCallDrawer(actionEl.dataset.id);
       } else if (action === "inline-edit") {
         startInlineEdit(actionEl, actionEl.dataset.id, actionEl.dataset.field);
+      } else if (action === "claim-lead") {
+        assignLeadToRep(actionEl.dataset.id, window.NailCRMDB.getRepName());
+      } else if (action === "jump-rep-follow") {
+        openFollowWorkspaceForRep(actionEl.dataset.rep, "active");
       }
     });
 
     el.leadsTableBody.addEventListener("change", (e) => {
-      const sel = e.target.closest('select[data-action="route-select"]');
-      if (!sel) return;
-      requestStageChange(sel.dataset.id, sel.value, { source: "table" });
+      const routeSel = e.target.closest('select[data-action="route-select"]');
+      if (routeSel) {
+        requestStageChange(routeSel.dataset.id, routeSel.value, { source: "table" });
+        return;
+      }
+      const repSel = e.target.closest('select[data-action="assign-rep"]');
+      if (repSel) {
+        assignLeadToRep(repSel.dataset.id, repSel.value);
+      }
     });
 
     // Pagination
@@ -2345,6 +3048,28 @@
       const val = el.drawerEmail.value.trim();
       if (val) copyTextWithFeedback(val, el.btnCopyDrawerEmail, "✓ Đã copy");
     });
+
+    if (el.drawerAssignedTo) {
+      el.drawerAssignedTo.addEventListener("change", () => {
+        if (state.activeDrawerLeadId) {
+          assignLeadToRep(state.activeDrawerLeadId, el.drawerAssignedTo.value);
+        }
+      });
+    }
+    if (el.btnAssignToMeDrawer) {
+      el.btnAssignToMeDrawer.addEventListener("click", () => {
+        if (state.activeDrawerLeadId) {
+          assignLeadToRep(state.activeDrawerLeadId, window.NailCRMDB.getRepName());
+        }
+      });
+    }
+    if (el.btnAddRepFromDrawer) {
+      el.btnAddRepFromDrawer.addEventListener("click", () => {
+        if (state.activeDrawerLeadId) {
+          assignLeadToRep(state.activeDrawerLeadId, "__ADD_NEW_REP__");
+        }
+      });
+    }
 
     let drawerFieldTimer = null;
     const onDrawerInfoInput = () => {
@@ -2437,7 +3162,14 @@
 
     // Add Lead Modal
     el.btnOpenAddLead.addEventListener("click", () => {
-      el.newLeadStage.value = state.activeTab === "won" || state.activeTab === "lost" ? "raw" : state.activeTab;
+      el.newLeadStage.value = (state.activeTab === "won" || state.activeTab === "lost" || state.activeTab === "follow") ? "raw" : state.activeTab;
+      populateSalesRepSelects();
+      if (el.newLeadAssignee) {
+        const defaultRep = (state.activeTab === "follow" && state.followSelectedRep && state.followSelectedRep !== "__ALL_ASSIGNED__")
+          ? state.followSelectedRep
+          : window.NailCRMDB.getRepName();
+        el.newLeadAssignee.value = defaultRep;
+      }
       el.addLeadModalBackdrop.hidden = false;
       setTimeout(() => el.newLeadPhone.focus(), 50);
     });
@@ -2473,6 +3205,7 @@
         el.searchInput.focus();
       } else if (e.key === "Escape") {
         if (!el.wonModalBackdrop.hidden) cancelClosedWonModal();
+        else if (el.teamModalBackdrop && !el.teamModalBackdrop.hidden) el.teamModalBackdrop.hidden = true;
         else if (!el.pushModalBackdrop.hidden) el.pushModalBackdrop.hidden = true;
         else if (!el.shareModalBackdrop.hidden) el.shareModalBackdrop.hidden = true;
         else if (!el.importModalBackdrop.hidden) el.importModalBackdrop.hidden = true;

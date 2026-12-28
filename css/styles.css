@@ -544,8 +544,8 @@ button, input, select, textarea {
 /* ================= 7 PIPELINE TABS (AUTO-ROUTING NAV) ================= */
 .pipeline-tabs {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 9px;
   margin-bottom: 14px;
 }
 .pipe-tab {
@@ -858,7 +858,7 @@ button, input, select, textarea {
   width: 100%;
   border-collapse: collapse;
   table-layout: fixed;
-  min-width: 1120px;
+  min-width: 1220px;
 }
 .crm-table thead th {
   background: #F8FAFC;
@@ -871,12 +871,13 @@ button, input, select, textarea {
   letter-spacing: 0.03em;
   color: var(--text-muted);
 }
-.col-stt { width: 66px; }
-.col-phone { width: 242px; }
-.col-salon { width: 230px; }
-.col-region { width: 205px; }
+.col-stt { width: 60px; }
+.col-phone { width: 234px; }
+.col-salon { width: 215px; }
+.col-region { width: 186px; }
 .col-notes { width: auto; }
-.col-routing { width: 228px; }
+.col-rep { width: 165px; }
+.col-routing { width: 214px; }
 
 .crm-table tbody tr {
   border-bottom: 1px solid #EDF2F7;
@@ -2628,5 +2629,357 @@ button, input, select, textarea {
 @media (max-width: 768px) {
   .share-methods-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+
+/* ================= SALE TAKE CARE & MỤC SALE XEM LẠI / FOLLOW ================= */
+.btn-team-manage {
+  background: #F5F3FF;
+  border-color: #DDD6FE;
+  color: #5B21B6;
+}
+.btn-team-manage:hover {
+  background: #EDE9FE;
+}
+
+.theme-follow {
+  border-color: #C7D2FE;
+  background: linear-gradient(135deg, #EEF2FF 0%, #F5F3FF 100%);
+}
+.theme-follow .pipe-step {
+  color: #4F46E5;
+}
+.theme-follow .pipe-count {
+  background: #E0E7FF;
+  color: #3730A3;
+}
+.theme-follow.active {
+  background: linear-gradient(135deg, #E0E7FF 0%, #EDE9FE 100%);
+  border-color: #6366F1;
+  box-shadow: 0 4px 16px rgba(99, 102, 241, 0.2);
+}
+.theme-follow.active .pipe-name {
+  color: #312E81;
+}
+.theme-follow.active .pipe-count {
+  background: #4F46E5;
+  color: #FFFFFF;
+}
+.stage-badge.st-follow {
+  background: #E0E7FF;
+  color: #3730A3;
+  border: 1px solid #C7D2FE;
+}
+
+.stage-context-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Cột Sale Take Care trên Bảng */
+.rep-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.rep-assign-select {
+  width: 100%;
+  padding: 5.5px 7px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1.5px solid var(--border-light);
+  background: #F8FAFC;
+  color: var(--text-muted);
+  transition: all 0.14s ease;
+}
+.rep-assign-select.has-rep {
+  background: #EEF2FF;
+  border-color: #C7D2FE;
+  color: #3730A3;
+}
+.rep-assign-select.is-me {
+  background: #ECFDF5;
+  border-color: #A7F3D0;
+  color: #047857;
+}
+.btn-claim-lead {
+  width: 100%;
+  padding: 3.5px 7px;
+  border-radius: 7px;
+  border: 1px dashed #A5B4FC;
+  background: #FFFFFF;
+  color: #4F46E5;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.12s;
+}
+.btn-claim-lead:hover {
+  background: #EEF2FF;
+  border-style: solid;
+}
+.filter-select-rep {
+  border-color: #C7D2FE;
+  background: #F8FAFF;
+  color: #3730A3;
+  font-weight: 700;
+}
+
+/* Khu vực chuyên biệt: Sale Xem Lại & Follow (#saleFollowHub) */
+.sale-follow-hub {
+  padding: 14px 18px;
+  background: linear-gradient(180deg, #F5F7FF 0%, #FFFFFF 100%);
+  border-bottom: 1px solid var(--border-light);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.sale-follow-hub[hidden] {
+  display: none !important;
+}
+.sf-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.sf-title-block {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sf-title-block strong {
+  font-size: 13.5px;
+  color: #1E1B4B;
+}
+.sf-title-block span {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.sf-rep-cards {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.sf-rep-card {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 13px;
+  border-radius: 10px;
+  border: 1.5px solid var(--border-light);
+  background: #FFFFFF;
+  cursor: pointer;
+  text-align: left;
+  min-width: 155px;
+  transition: all 0.14s ease;
+}
+.sf-rep-card:hover {
+  border-color: #A5B4FC;
+  transform: translateY(-1px);
+}
+.sf-rep-card.active {
+  background: #EEF2FF;
+  border-color: #4F46E5;
+  box-shadow: 0 3px 10px rgba(79, 70, 229, 0.15);
+}
+.sf-rep-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sf-rep-name {
+  font-weight: 800;
+  font-size: 13px;
+  color: var(--text-primary);
+}
+.sf-rep-card.active .sf-rep-name {
+  color: #312E81;
+}
+.sf-rep-total {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background: #F1F5F9;
+  color: var(--text-secondary);
+}
+.sf-rep-card.active .sf-rep-total {
+  background: #4F46E5;
+  color: #FFFFFF;
+}
+.sf-rep-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.sf-due-tag {
+  color: #B45309;
+  font-weight: 700;
+}
+
+.sf-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.sf-kpi-box {
+  background: #FFFFFF;
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  padding: 10px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  cursor: pointer;
+  transition: transform 0.12s, border-color 0.12s;
+}
+.sf-kpi-box:hover {
+  transform: translateY(-1px);
+  border-color: #94A3B8;
+}
+.sf-kpi-indigo { border-left: 3.5px solid #6366F1; }
+.sf-kpi-amber { border-left: 3.5px solid #F59E0B; }
+.sf-kpi-peach { border-left: 3.5px solid #F97316; }
+.sf-kpi-mint { border-left: 3.5px solid #10B981; }
+.sf-kpi-lbl {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+.sf-kpi-val {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+.sf-kpi-box small {
+  font-size: 11px;
+  color: var(--text-light);
+}
+
+.sf-subtabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.sf-sub-btn {
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-light);
+  background: #FFFFFF;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.13s;
+}
+.sf-sub-btn:hover {
+  background: #F1F5F9;
+}
+.sf-sub-btn.active {
+  background: #4F46E5;
+  border-color: #4338CA;
+  color: #FFFFFF;
+}
+
+/* Stage pill inline inside Notes cell when viewing multi-stage Follow-up list */
+.inline-stage-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1.5px 7px;
+  border-radius: var(--radius-pill);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+/* Modal Quản lý Đội Sale & Chia Data */
+.add-rep-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.add-rep-bar input {
+  flex: 1;
+  padding: 8.5px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--border-light);
+  background: var(--bg-subtle);
+}
+.team-roster-wrap {
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.team-roster-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+.team-roster-table th, .team-roster-table td {
+  padding: 9px 11px;
+  border-bottom: 1px solid #EDF2F7;
+  text-align: left;
+}
+.team-roster-table th {
+  background: #F8FAFC;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+.team-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.bulk-assign-box {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #F0FDF4;
+  border: 1px solid #BBF7D0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.bulk-assign-title {
+  font-size: 12.5px;
+  color: #166534;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.bulk-assign-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  font-weight: 600;
+}
+.bulk-assign-controls input, .bulk-assign-controls select {
+  padding: 6.5px 9px;
+  border-radius: 8px;
+  border: 1px solid #86EFAC;
+  background: #FFFFFF;
+  font-weight: 700;
+}
+
+@media (max-width: 960px) {
+  .sf-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

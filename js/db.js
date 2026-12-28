@@ -12,8 +12,10 @@
   const LS_CLOUD_URL = "nailflow_cloud_db_url";
   const LS_CLOUD_ROOM = "nailflow_cloud_room";
   const LS_REP_NAME = "nailflow_rep_name";
+  const DEFAULT_SALES_TEAM = ["Sale Admin", "Sale Hương", "Sale Tuấn", "Sale Minh"];
 
   let dbInstance = null;
+  let salesTeamCache = [...DEFAULT_SALES_TEAM];
   let syncMode = "local"; // "local" | "server_ps" | "server_php" | "firebase"
   let serverEndpoints = { ping: "", sync: "", info: null };
   let cloudConfig = { dbUrl: "", room: "nailflow-7445-main" };
@@ -103,6 +105,7 @@
       }
     }
     if (copy.email === undefined) copy.email = "";
+    if (copy.assignedTo === undefined) copy.assignedTo = "";
     if (!Array.isArray(copy.tags)) copy.tags = [];
     if (!Array.isArray(copy.callLogs)) copy.callLogs = [];
     return copy;
@@ -252,6 +255,7 @@
     return Boolean(
       l.isDemo ||
       l.status !== "raw" ||
+      l.assignedTo ||
       l.salonName ||
       l.ownerName ||
       l.email ||
@@ -288,6 +292,7 @@
         salonName: "Luxury Bolsa Nails & Spa [MẪU]",
         ownerName: "Chị Hương (Tracy)",
         email: "tracy.bolsanails@gmail.com",
+        assignedTo: "Sale Hương",
         region: "California (Orange County / Little Saigon)",
         stateCode: "CA",
         status: "callback",
@@ -326,6 +331,7 @@
         salonName: "Bellaire Star Nails [MẪU]",
         ownerName: "Anh Tuấn",
         email: "tuannails.houston@yahoo.com",
+        assignedTo: "Sale Admin",
         region: "Texas (Houston)",
         stateCode: "TX",
         status: "callback",
@@ -356,6 +362,7 @@
         salonName: "Peach Blossom Nail Lounge [MẪU]",
         ownerName: "Chị Thảo",
         email: "",
+        assignedTo: "Sale Tuấn",
         region: "Georgia (Atlanta)",
         stateCode: "GA",
         status: "callback",
@@ -386,6 +393,7 @@
         salonName: "Philly Glam Nails [MẪU]",
         ownerName: "Anh Minh",
         email: "phillyglamnails@gmail.com",
+        assignedTo: "Sale Minh",
         region: "Pennsylvania (Philadelphia Metro)",
         stateCode: "PA",
         status: "low",
@@ -416,6 +424,7 @@
         salonName: "Golden Rose Nails & Lashes [MẪU]",
         ownerName: "Chị Lan",
         email: "",
+        assignedTo: "Sale Hương",
         region: "California (Sacramento / Elk Grove)",
         stateCode: "CA",
         status: "low",
@@ -446,6 +455,7 @@
         salonName: "Eden Luxe Nail Bar [MẪU]",
         ownerName: "Chị Vy (Vivian)",
         email: "vivian.edenluxe@gmail.com",
+        assignedTo: "Sale Hương",
         region: "Virginia (Arlington / Fairfax / Eden Center)",
         stateCode: "VA",
         status: "warm",
@@ -476,6 +486,7 @@
         salonName: "Silicon Polish Spa [MẪU]",
         ownerName: "Anh Khoa (Kevin)",
         email: "kevin.siliconpolish@gmail.com",
+        assignedTo: "Sale Tuấn",
         region: "California (San Jose / Silicon Valley)",
         stateCode: "CA",
         status: "warm",
@@ -506,6 +517,7 @@
         salonName: "Diamond Westminster Nails [MẪU]",
         ownerName: "Chị Ngọc (Nancy)",
         email: "nancy.diamondnails@gmail.com",
+        assignedTo: "Sale Admin",
         region: "California (Orange County / Little Saigon)",
         stateCode: "CA",
         status: "hot",
@@ -544,6 +556,7 @@
         salonName: "Sunshine Broward Nail Spa [MẪU]",
         ownerName: "Anh Hùng",
         email: "hung.sunshinespa@outlook.com",
+        assignedTo: "Sale Minh",
         region: "Florida (Fort Lauderdale / Broward)",
         stateCode: "FL",
         status: "hot",
@@ -574,6 +587,7 @@
         salonName: "Pasadena Royal Nails & Spa [MẪU]",
         ownerName: "Chị Mai (Michelle)",
         email: "michelle.royalnails@gmail.com",
+        assignedTo: "Sale Hương",
         region: "California (Pasadena / San Gabriel Valley)",
         stateCode: "CA",
         status: "won",
@@ -605,6 +619,7 @@
         salonName: "Sugar Land Orchid Nails [MẪU]",
         ownerName: "Anh Phúc",
         email: "orchidnails.tx@gmail.com",
+        assignedTo: "Sale Admin",
         region: "Texas (Houston Suburbs / Sugar Land)",
         stateCode: "TX",
         status: "won",
@@ -636,6 +651,7 @@
         salonName: "Số cũ đã sang tiệm [MẪU]",
         ownerName: "",
         email: "",
+        assignedTo: "Sale Tuấn",
         region: "North Carolina (Raleigh / Durham / Cary)",
         stateCode: "NC",
         status: "lost",
@@ -673,6 +689,7 @@
       salonName: ex.salonName || "",
       ownerName: ex.ownerName || "",
       email: ex.email || "",
+      assignedTo: ex.assignedTo || "",
       region: ex.region || area.regionName,
       stateCode: ex.stateCode || area.stateCode,
       status: ex.status || "raw",
@@ -721,6 +738,7 @@
       try {
         fbRoomRef.child("leads").off();
         fbRoomRef.child("deletedIds").off();
+        fbRoomRef.child("salesTeam").off();
       } catch (e) {}
       fbListenersAttached = false;
     }
@@ -810,6 +828,16 @@
       });
       fbRoomRef.child("deletedIds").on("child_added", (snap) => {
         if (snap.key) queueIncomingRemoteUpdate(null, snap.key);
+      });
+      fbRoomRef.child("salesTeam").on("value", async (snap) => {
+        const arr = snap.val();
+        if (Array.isArray(arr) && arr.length > 0) {
+          salesTeamCache = Array.from(new Set(arr.map((s) => String(s || "").trim()).filter(Boolean)));
+          await setMeta("sales_team_v1", salesTeamCache);
+          if (typeof remoteChangeCallback === "function") {
+            remoteChangeCallback({ upserted: [], deletedIds: [], salesTeamUpdated: true });
+          }
+        }
       });
 
       fbListenersAttached = true;
@@ -972,6 +1000,14 @@
       if (!remotePayload) return { changed: false };
       if (typeof remotePayload.revision === "number") lastKnownRevision = remotePayload.revision;
 
+      if (Array.isArray(remotePayload.salesTeam) && remotePayload.salesTeam.length > 0) {
+        const mergedTeam = Array.from(new Set([...salesTeamCache, ...remotePayload.salesTeam.map((s) => String(s || "").trim()).filter(Boolean)]));
+        if (mergedTeam.length !== salesTeamCache.length) {
+          salesTeamCache = mergedTeam;
+          await setMeta("sales_team_v1", salesTeamCache);
+        }
+      }
+
       const remoteLeadsMap = remotePayload.leads || {};
       const remoteDeletedMap = remotePayload.deletedIds || {};
 
@@ -1111,6 +1147,19 @@
     await openDB();
     await detectBackendMode();
 
+    const savedTeam = await getMeta("sales_team_v1");
+    if (Array.isArray(savedTeam) && savedTeam.length > 0) {
+      salesTeamCache = savedTeam;
+    } else {
+      salesTeamCache = [...DEFAULT_SALES_TEAM];
+      await setMeta("sales_team_v1", salesTeamCache);
+    }
+    const curRep = getRepName();
+    if (curRep && !salesTeamCache.includes(curRep)) {
+      salesTeamCache.unshift(curRep);
+      await setMeta("sales_team_v1", salesTeamCache);
+    }
+
     const isSeeded = await getMeta("seeded_v1");
     let existing = await getAllLeads();
 
@@ -1132,11 +1181,18 @@
       const demoDefaults = new Map(buildDemoLeads().map((d) => [d.id, d]));
       const toPatch = [];
       for (const item of existing) {
+        let needPatch = false;
         if (item.email === undefined) {
           const dMatch = demoDefaults.get(item.id);
           item.email = dMatch ? dMatch.email : "";
-          toPatch.push(item);
+          needPatch = true;
         }
+        if (item.assignedTo === undefined) {
+          const dMatch = demoDefaults.get(item.id);
+          item.assignedTo = dMatch ? dMatch.assignedTo : "";
+          needPatch = true;
+        }
+        if (needPatch) toPatch.push(item);
       }
       if (toPatch.length > 0) await putLeadsBatchLocalOnly(toPatch);
     }
@@ -1150,6 +1206,39 @@
     }
 
     return existing;
+  }
+
+  function getSalesTeam() {
+    return [...salesTeamCache];
+  }
+
+  async function saveSalesTeam(newList) {
+    const cleaned = Array.from(new Set((newList || []).map((s) => String(s || "").trim()).filter(Boolean)));
+    salesTeamCache = cleaned.length > 0 ? cleaned : [...DEFAULT_SALES_TEAM];
+    await setMeta("sales_team_v1", salesTeamCache);
+
+    if (syncMode === "firebase" && cloudConfig.dbUrl) {
+      try {
+        if (fbRoomRef && fbListenersAttached) {
+          await fbRoomRef.child("salesTeam").set(salesTeamCache);
+        } else {
+          await fetch(`${cloudConfig.dbUrl}/nailflow_rooms/${encodeURIComponent(cloudConfig.room)}/salesTeam.json`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(salesTeamCache)
+          });
+        }
+      } catch (e) {}
+    } else if (syncMode === "server_ps" || syncMode === "server_php") {
+      try {
+        await fetch(serverEndpoints.sync, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "push", salesTeam: salesTeamCache, upserts: [], deletedIds: [] })
+        });
+      } catch (e) {}
+    }
+    return salesTeamCache;
   }
 
   window.NailCRMDB = {
@@ -1166,6 +1255,8 @@
     initAndSeedIfEmpty,
     getRepName,
     setRepName,
+    getSalesTeam,
+    saveSalesTeam,
     getSyncState: () => ({ mode: syncMode, serverInfo: serverEndpoints.info, cloudConfig, wsConnected: fbListenersAttached }),
     onRemoteChange: (cb) => { remoteChangeCallback = cb; },
     onSyncStatusChange: (cb) => { syncStatusCallback = cb; },
