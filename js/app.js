@@ -1916,8 +1916,8 @@
 
     if (kind === "intro") {
       const subject = salonClean && salonClean !== "your salon"
-        ? `Simple Marketing US — Salon Growth & Google Review Packages for ${salonClean}`
-        : `Simple Marketing US — Digital Marketing & Salon Growth Packages`;
+        ? `Simple Marketing US - Salon Growth & Google Review Packages for ${salonClean}`
+        : `Simple Marketing US - Digital Marketing & Salon Growth Packages`;
       const html = [
         `<div>Hi ${escapeHtml(greetingName)},</div>`,
         `<div><br></div>`,
@@ -1940,7 +1940,7 @@
 
     if (kind === "followup") {
       const subject = salonClean && salonClean !== "your salon"
-        ? `Following up — Simple Marketing US for ${salonClean}`
+        ? `Following up - Simple Marketing US for ${salonClean}`
         : `Following up from Simple Marketing US`;
       const html = [
         `<div>Hi ${escapeHtml(greetingName)},</div>`,
@@ -1956,7 +1956,7 @@
 
     // "blank" custom compose
     const subject = salonClean && salonClean !== "your salon"
-      ? `Simple Marketing US — ${salonClean}`
+      ? `Simple Marketing US - ${salonClean}`
       : `Message from Simple Marketing US`;
     const html = [
       `<div>Hi ${escapeHtml(greetingName)},</div>`,
