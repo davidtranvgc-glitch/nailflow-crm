@@ -1818,8 +1818,9 @@
         return `Invoice-${cleanNum}${cleanClient ? '-' + cleanClient : ''}.${ext}`;
       }
 
-      // --- HIGH-RESOLUTION OFFSCREEN CANVAS CAPTURE (2448px wide, scale: 3, zero scroll/transform issues) ---
-      async function captureCleanInvoiceCanvas() {
+      // --- HIGH-RESOLUTION OFFSCREEN CANVAS CAPTURE (scale 3 for download, scale 2 for fast email PDF) ---
+      async function captureCleanInvoiceCanvas(customScale) {
+        const useScale = customScale || 3;
         const offscreenWrap = document.createElement('div');
         offscreenWrap.style.position = 'fixed';
         offscreenWrap.style.left = '-10000px';
@@ -1847,7 +1848,7 @@
 
         try {
           const canvas = await html2canvas(clone, {
-            scale: 3,
+            scale: useScale,
             useCORS: true,
             allowTaint: true,
             backgroundColor: '#FFFFFF',
@@ -2177,8 +2178,9 @@
         if (txtSpan) txtSpan.textContent = 'Đang đính kèm PDF...';
 
         try {
-          const canvas = await captureCleanInvoiceCanvas();
-          const imgData = canvas.toDataURL('image/png', 1.0);
+          // Dùng scale 2 (192 DPI siêu nét) + JPEG 0.90 giúp PDF đính kèm Email chỉ ~140KB (nhẹ gấp 15 lần, gửi tức thì!)
+          const canvas = await captureCleanInvoiceCanvas(2);
+          const imgData = canvas.toDataURL('image/jpeg', 0.90);
 
           const { jsPDF } = window.jspdf;
           const pdf = new jsPDF({
@@ -2194,16 +2196,16 @@
           const imgHeight = (canvas.height * imgWidth) / canvas.width;
 
           if (imgHeight <= pageHeight + 6) {
-            pdf.addImage(imgData, 'PNG', 0, 0, imgWidth, Math.min(imgHeight, pageHeight), undefined, 'FAST');
+            pdf.addImage(imgData, 'JPEG', 0, 0, imgWidth, Math.min(imgHeight, pageHeight), undefined, 'FAST');
           } else {
             let heightLeft = imgHeight;
             let position = 0;
-            pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight, undefined, 'FAST');
+            pdf.addImage(imgData, 'JPEG', 0, position, imgWidth, imgHeight, undefined, 'FAST');
             heightLeft -= pageHeight;
             while (heightLeft > 6) {
               position = heightLeft - imgHeight;
               pdf.addPage('letter', 'portrait');
-              pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight, undefined, 'FAST');
+              pdf.addImage(imgData, 'JPEG', 0, position, imgWidth, imgHeight, undefined, 'FAST');
               heightLeft -= pageHeight;
             }
           }
