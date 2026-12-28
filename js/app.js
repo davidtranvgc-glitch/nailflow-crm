@@ -1,0 +1,2570 @@
+// ==========================================================================
+// NailFlow CRM Online — Core Application Engine
+// Xử lý mượt mà > 7.445 dòng Data, Auto-Routing Pipeline + Undo 5s,
+// Email khách hàng, Thông báo đẩy lịch hẹn gọi lại (Push Notifications),
+// Đồng bộ Online Đa Người Dùng (Shareable Link) & Excel/CSV IO
+// ==========================================================================
+
+(function () {
+  "use strict";
+
+  const STAGES = {
+    raw: {
+      key: "raw",
+      step: "Trang 1",
+      name: "Kho Data Mới",
+      shortName: "Kho Data Mới",
+      icon: "🧊",
+      hint: "Danh sách khách chưa gọi lần nào. Ngay khi chọn Mức độ tiềm năng mới, khách sẽ tự động chuyển sang trang tương ứng."
+    },
+    callback: {
+      key: "callback",
+      step: "Trang 2",
+      name: "Gọi Lại Sau",
+      shortName: "Gọi Lại Sau",
+      icon: "⏰",
+      hint: "Khách không bắt máy hoặc đang bận làm khách. Khách hẹn gọi lại sẽ tự động bắn Thông báo đẩy khi đến giờ và đẩy lên đầu danh sách."
+    },
+    low: {
+      key: "low",
+      step: "Trang 3",
+      name: "Ít Tiềm Năng",
+      shortName: "Ít Tiềm Năng",
+      icon: "🌱",
+      hint: "Chủ tiệm đã nghe máy nhưng chưa có nhu cầu ngay hoặc còn hợp đồng bên khác — lưu trữ để nuôi dưỡng chăm sóc định kỳ."
+    },
+    warm: {
+      key: "warm",
+      step: "Trang 4",
+      name: "Tiềm Năng Vừa",
+      shortName: "Tiềm Năng Vừa",
+      icon: "💌",
+      hint: "Chủ tiệm có quan tâm, yêu cầu gửi thêm thông tin / bảng giá / demo qua SMS, Email hoặc Zalo."
+    },
+    hot: {
+      key: "hot",
+      step: "Trang 5",
+      name: "Rất Tiềm Năng",
+      shortName: "Rất Tiềm Năng",
+      icon: "🔥",
+      hint: "Hot Leads! Chủ tiệm rất thích sản phẩm/dịch vụ, đang đàm phán giá hoặc chờ thanh toán chốt đơn."
+    },
+    won: {
+      key: "won",
+      step: "Trang 6",
+      name: "Chốt Thành Công 🎉",
+      shortName: "Chốt Thành Công",
+      icon: "🎉",
+      hint: "Khách hàng đã ký hợp đồng / mua hàng thành công! Quản lý tổng giá trị hợp đồng và gói dịch vụ đã chốt."
+    },
+    lost: {
+      key: "lost",
+      step: "Trang phụ",
+      name: "Lưu Trữ / Loại Bỏ",
+      shortName: "Lưu Trữ / Sai Số",
+      icon: "🗂️",
+      hint: "Khách từ chối thẳng, đã sang tiệm nghỉ nghề hoặc số điện thoại không tồn tại — tách riêng để làm sạch danh sách gọi."
+    }
+  };
+
+  const STAGE_ORDER = ["raw", "callback", "low", "warm", "hot", "won", "lost"];
+
+  const NAIL_QUICK_TAGS = [
+    "Đang làm khách",
+    "Gọi lại đầu tuần",
+    "Xin gửi SMS",
+    "Xin gửi Email",
+    "Chủ tiệm thân thiện",
+    "Đang dùng bên khác",
+    "Không bắt máy",
+    "Gặp thợ - Chưa gặp chủ",
+    "Quan tâm bảng giá",
+    "Hẹn gọi tối giờ Mỹ"
+  ];
+
+  const state = {
+    allLeads: [],
+    leadMap: new Map(),
+    phoneMap: new Map(),
+    activeTab: "raw",
+    searchQuery: "",
+    filterState: "",
+    filterTimezone: "",
+    filterTag: "",
+    onlyDueToday: false,
+    sortBy: "default",
+    pageSize: 50,
+    currentPage: 1,
+    filteredLeads: [],
+    lastFilterMs: 0,
+    dailyGoal: 100,
+    activeDrawerLeadId: null,
+    autoNextOnRoute: true,
+    hideDemoBanner: false,
+    pendingWonContext: null,
+    importParsed: null
+  };
+
+  const el = {};
+
+  function cacheElements() {
+    const ids = [
+      "bootLoader", "bootStatus", "bootProgressBar", "dbStatusBadge",
+      "pushAlertStack", "btnRepName", "repNameText",
+      "btnOpenPushModal", "pushBellIcon", "pushBtnLabel", "pushStatusDot",
+      "btnOpenShareModal",
+      "clockET", "clockCT", "clockPT",
+      "btnOpenAddLead", "btnOpenImport", "btnOpenExport", "btnOpenDataTools",
+      "kpiCallsToday", "kpiDailyGoal", "btnEditDailyGoal", "kpiCallsProgress",
+      "kpiTotalContacted", "kpiDueTodayMini", "kpiHotLeads", "kpiWarmLeads",
+      "kpiCallbackLeads", "kpiWonCount", "kpiWonRevenue", "kpiAvgDeal",
+      "kpiConversionRate", "kpiInterestRate",
+      "demoBanner", "demoCountText", "btnRemoveDemoQuick", "btnHideDemoBanner",
+      "pipelineTabs", "activeStageBadge", "activeStageHint", "btnStartPowerCall",
+      "searchInput", "btnClearSearch", "filterState", "filterTimezone",
+      "filterTag", "btnFilterDueToday", "filterDueCount", "sortSelect", "btnResetFilters",
+      "leadsTableBody", "emptyState", "emptyTitle", "emptyDesc", "btnEmptyAction",
+      "paginationBar", "pageRangeText", "pageTotalText", "searchPerfText",
+      "pageSizeSelect", "pageButtons", "pageJumpInput", "pageMaxLabel",
+      "drawerBackdrop", "callDrawer", "btnPrevLead", "btnNextLead", "drawerPosLabel",
+      "chkAutoNext", "btnCloseDrawer", "drawerRawPhone", "drawerCallCountBadge",
+      "drawerFormattedPhone", "drawerRegionInfo", "drawerCurrentStageBadge",
+      "drawerCallLink", "btnDrawerCopy10", "btnDrawerCopyPlus1", "drawerSmsLink",
+      "drawerSalonName", "drawerOwnerName", "drawerEmail", "drawerEmailActions",
+      "btnCopyDrawerEmail", "btnSendDrawerEmail", "drawerRegionInput", "drawerAutosaveHint",
+      "drawerDealBox", "drawerDealValueText", "drawerDealPkgText", "btnEditWonDeal",
+      "drawerQuickTags", "drawerNoteInput", "drawerFollowUpInput", "btnSaveCallLog",
+      "drawerStageGrid", "drawerLogCountText", "drawerTimeline",
+      "pushModalBackdrop", "btnClosePushModal", "pushPermBox", "pushPermTitle",
+      "pushPermDesc", "btnRequestPushPerm", "chkPushEnabled", "chkPushSound",
+      "chkPushPre5", "btnTestPushNow", "btnDonePushModal",
+      "shareModalBackdrop", "btnCloseShareModal", "shareLivePill", "btnSyncNowManual",
+      "shareCurrentLinkInput", "btnCopyShareLink", "shareCurrentLinkHint",
+      "lanShareBox", "lanShareUrlText", "cloudDbUrlInput", "cloudRoomInput",
+      "btnConnectCloudRoom", "btnPushAll7445Cloud", "btnDisconnectCloudRoom", "cloudStatusMsg", "btnDoneShareModal",
+      "wonModalBackdrop", "wonModalTitle", "wonModalSubtitle", "wonForm",
+      "wonSalonInput", "wonOwnerInput", "wonEmailInput", "wonValueInput", "wonPackageInput",
+      "wonNoteInput", "btnCancelWon",
+      "importModalBackdrop", "btnCloseImport", "importDropzone", "importFileInput",
+      "btnTriggerFileSelect", "importPreviewArea", "importFileSummary",
+      "mapColPhone", "mapColSalon", "mapColOwner", "mapColEmail", "mapColRegion", "mapColNote",
+      "importDuplicateMode", "importSampleTableWrap", "btnCancelImport", "btnConfirmImport",
+      "exportModalBackdrop", "btnCloseExport", "exportAllCount", "exportTabName",
+      "exportTabCount", "exportContactedCount", "btnCancelExport", "btnDoExportCSV", "btnDoExportXLSX",
+      "addLeadModalBackdrop", "btnCloseAddLead", "addLeadForm", "newLeadPhone",
+      "newLeadAreaPreview", "newLeadStage", "newLeadSalon", "newLeadOwner", "newLeadEmail",
+      "newLeadNote", "btnCancelAddLead",
+      "dataToolsModalBackdrop", "btnCloseDataTools", "btnToolClearDemo",
+      "btnToolRestoreDemo", "btnToolFactoryReset", "btnDoneDataTools",
+      "toastContainer"
+    ];
+    for (const id of ids) {
+      el[id] = document.getElementById(id);
+    }
+  }
+
+  // ==================== HELPERS ====================
+  function removeVietnameseTones(str) {
+    if (!str) return "";
+    return str
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/đ/g, "d")
+      .replace(/Đ/g, "D")
+      .toLowerCase();
+  }
+
+  function escapeHtml(str) {
+    if (str === null || str === undefined) return "";
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function pad2(n) {
+    return String(n).padStart(2, "0");
+  }
+
+  function getLocalTodayDateStr(now) {
+    const d = now || new Date();
+    return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+  }
+
+  function toLocalDatetimeInputValue(dateObj) {
+    const d = dateObj;
+    return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  }
+
+  function formatDateTimeVN(isoOrLocal) {
+    if (!isoOrLocal) return "";
+    const d = new Date(isoOrLocal);
+    if (isNaN(d.getTime())) return String(isoOrLocal);
+    return `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}/${d.getFullYear()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  }
+
+  function formatShortFollowUp(localDtStr, now) {
+    if (!localDtStr) return { type: "none", isDueTodayOrOverdue: false, label: "" };
+    const clean = localDtStr.trim();
+    const datePart = clean.slice(0, 10);
+    const timePart = clean.slice(11, 16) || "09:00";
+    const todayStr = getLocalTodayDateStr(now);
+
+    if (datePart < todayStr) {
+      const [, m, day] = datePart.split("-");
+      return { type: "overdue", isDueTodayOrOverdue: true, label: `🔥 Quá hẹn (${day}/${m} ${timePart})` };
+    }
+    if (datePart === todayStr) {
+      const currentHm = `${pad2((now || new Date()).getHours())}:${pad2((now || new Date()).getMinutes())}`;
+      if (timePart <= currentHm) {
+        return { type: "overdue", isDueTodayOrOverdue: true, label: `⏰ Đến giờ gọi hôm nay (${timePart})` };
+      }
+      return { type: "today", isDueTodayOrOverdue: true, label: `⏰ Hẹn hôm nay ${timePart}` };
+    }
+    const [, m, day] = datePart.split("-");
+    return { type: "upcoming", isDueTodayOrOverdue: false, label: `📅 Hẹn ${day}/${m} ${timePart}` };
+  }
+
+  function formatCurrencyUSD(num) {
+    const val = Number(num) || 0;
+    return "$" + val.toLocaleString("en-US", { maximumFractionDigits: 0 });
+  }
+
+  function enrichLeadRuntime(lead) {
+    const area = window.NailAreaEngine.lookupAreaInfo(lead.phone);
+    lead._area = area;
+    lead._formattedPhone = window.NailAreaEngine.formatUSPhone(lead.phone);
+    if (!lead.stateCode) lead.stateCode = area.stateCode;
+    if (!lead.region) lead.region = area.regionName;
+    if (lead.email === undefined) lead.email = "";
+
+    const latestLog = lead.callLogs && lead.callLogs.length > 0 ? lead.callLogs[0].note : "";
+    const tagsStr = Array.isArray(lead.tags) ? lead.tags.join(" ") : "";
+    const rawCombined = `${lead.phone} ${lead._formattedPhone} ${lead.salonName || ""} ${lead.ownerName || ""} ${lead.email || ""} ${lead.region || ""} ${lead.stateCode || ""} ${tagsStr} ${lead.dealPackage || ""} ${latestLog}`;
+    lead._searchRaw = rawCombined.toLowerCase();
+    lead._searchNorm = removeVietnameseTones(rawCombined);
+    return lead;
+  }
+
+  function cloneLeadClean(lead) {
+    const snap = {};
+    for (const k in lead) {
+      if (!k.startsWith("_")) {
+        snap[k] = Array.isArray(lead[k]) ? JSON.parse(JSON.stringify(lead[k])) : lead[k];
+      }
+    }
+    return snap;
+  }
+
+  function rebuildLookupMaps() {
+    state.leadMap.clear();
+    state.phoneMap.clear();
+    for (let i = 0; i < state.allLeads.length; i++) {
+      const l = state.allLeads[i];
+      enrichLeadRuntime(l);
+      state.leadMap.set(l.id, l);
+      if (l.phone) state.phoneMap.set(l.phone, l);
+    }
+  }
+
+  // ==================== US CLOCKS ====================
+  function updateUSClocks() {
+    const now = new Date();
+    const zones = [
+      { el: el.clockET, tz: "America/New_York", label: "Bờ Đông (NY/FL/GA)" },
+      { el: el.clockCT, tz: "America/Chicago", label: "Miền Trung (TX/IL)" },
+      { el: el.clockPT, tz: "America/Los_Angeles", label: "Bờ Tây - Cali (CA)" }
+    ];
+    for (const z of zones) {
+      if (!z.el) continue;
+      const info = window.NailAreaEngine.getLocalTimeStatus(z.tz, now);
+      const timeEl = z.el.querySelector(".clock-time");
+      if (timeEl) timeEl.textContent = info.timeText;
+      z.el.classList.toggle("is-open", info.status === "golden" || info.status === "open");
+      z.el.classList.toggle("is-busy", info.status === "busy" || info.status === "early");
+      z.el.title = `${z.label}: ${info.timeText} (${info.label})`;
+    }
+  }
+
+  // ==================== DASHBOARD & COUNTERS ====================
+  function refreshDashboardAndTabs(bumpStages) {
+    const now = new Date();
+    const todayStr = getLocalTodayDateStr(now);
+
+    const counts = { raw: 0, callback: 0, low: 0, warm: 0, hot: 0, won: 0, lost: 0 };
+    let callsToday = 0;
+    let totalContacted = 0;
+    let wonRevenue = 0;
+    let dueTodayTotal = 0;
+    let dueTodayInCallback = 0;
+    let demoCount = 0;
+
+    for (let i = 0; i < state.allLeads.length; i++) {
+      const l = state.allLeads[i];
+      if (l.isDemo) demoCount++;
+      const st = counts[l.status] !== undefined ? l.status : "raw";
+      counts[st]++;
+
+      if (st !== "raw" || l.callCount > 0) {
+        totalContacted++;
+      }
+
+      if (st === "won") {
+        wonRevenue += Number(l.dealValue) || 0;
+      }
+
+      if (Array.isArray(l.callLogs)) {
+        for (let j = 0; j < l.callLogs.length; j++) {
+          const log = l.callLogs[j];
+          if (log.at) {
+            const logDate = getLocalTodayDateStr(new Date(log.at));
+            if (logDate === todayStr && !log.isSystemOnly) {
+              callsToday++;
+            }
+          }
+        }
+      }
+
+      if (l.followUpAt && st !== "won" && st !== "lost") {
+        const fInfo = formatShortFollowUp(l.followUpAt, now);
+        if (fInfo.isDueTodayOrOverdue) {
+          dueTodayTotal++;
+          if (st === "callback") dueTodayInCallback++;
+        }
+      }
+    }
+
+    for (const key of STAGE_ORDER) {
+      const badge = document.getElementById(`count-${key}`);
+      if (badge) {
+        badge.textContent = counts[key].toLocaleString("vi-VN");
+        if (bumpStages && bumpStages.includes(key)) {
+          badge.classList.remove("bump");
+          void badge.offsetWidth;
+          badge.classList.add("bump");
+        }
+      }
+    }
+
+    const cbDot = document.getElementById("dueDot-callback");
+    if (cbDot) cbDot.hidden = dueTodayInCallback === 0;
+
+    el.kpiCallsToday.textContent = callsToday.toLocaleString("vi-VN");
+    el.kpiDailyGoal.textContent = state.dailyGoal.toLocaleString("vi-VN");
+    const pctGoal = Math.min(100, Math.round((callsToday / Math.max(1, state.dailyGoal)) * 100));
+    el.kpiCallsProgress.style.width = `${pctGoal}%`;
+    el.kpiTotalContacted.textContent = `Đã gọi tổng: ${totalContacted.toLocaleString("vi-VN")} / ${state.allLeads.length.toLocaleString("vi-VN")} khách`;
+    el.kpiDueTodayMini.textContent = `⏰ ${dueTodayTotal} hẹn hôm nay`;
+    el.filterDueCount.textContent = String(dueTodayTotal);
+
+    el.kpiHotLeads.textContent = counts.hot.toLocaleString("vi-VN");
+    el.kpiWarmLeads.textContent = counts.warm.toLocaleString("vi-VN");
+    el.kpiCallbackLeads.textContent = counts.callback.toLocaleString("vi-VN");
+
+    el.kpiWonCount.textContent = counts.won.toLocaleString("vi-VN");
+    el.kpiWonRevenue.textContent = formatCurrencyUSD(wonRevenue);
+    const avgDeal = counts.won > 0 ? Math.round(wonRevenue / counts.won) : 0;
+    el.kpiAvgDeal.textContent = `TB: ${formatCurrencyUSD(avgDeal)}/đơn`;
+
+    const convRate = totalContacted > 0 ? ((counts.won / totalContacted) * 100).toFixed(1) : "0.0";
+    const interestCount = counts.warm + counts.hot + counts.won;
+    const interestRate = totalContacted > 0 ? ((interestCount / totalContacted) * 100).toFixed(1) : "0.0";
+    el.kpiConversionRate.textContent = `${convRate}%`;
+    el.kpiInterestRate.textContent = `${interestRate}%`;
+
+    if (demoCount > 0 && !state.hideDemoBanner) {
+      el.demoBanner.hidden = false;
+      el.demoCountText.textContent = String(demoCount);
+    } else {
+      el.demoBanner.hidden = true;
+    }
+  }
+
+  function populateDynamicFilterOptions() {
+    const stateCounts = {};
+    const stateLabels = {};
+    const tagSet = new Set(NAIL_QUICK_TAGS);
+
+    for (let i = 0; i < state.allLeads.length; i++) {
+      const l = state.allLeads[i];
+      const sc = l.stateCode || (l._area && l._area.stateCode) || "Khác";
+      stateCounts[sc] = (stateCounts[sc] || 0) + 1;
+      if (!stateLabels[sc] && l._area) {
+        const baseStateName = (l._area.regionName || "").split("(")[0].trim();
+        stateLabels[sc] = baseStateName || sc;
+      }
+      if (Array.isArray(l.tags)) {
+        for (const t of l.tags) tagSet.add(t);
+      }
+    }
+
+    const sortedStates = Object.keys(stateCounts).sort((a, b) => stateCounts[b] - stateCounts[a]);
+    const prevState = state.filterState;
+    let stateHtml = `<option value="">🌎 Tất cả Khu vực / Bang (${state.allLeads.length.toLocaleString("vi-VN")})</option>`;
+    for (const sc of sortedStates) {
+      const lbl = stateLabels[sc] && stateLabels[sc] !== sc ? `${sc} — ${stateLabels[sc]}` : sc;
+      stateHtml += `<option value="${escapeHtml(sc)}">${escapeHtml(lbl)} (${stateCounts[sc].toLocaleString("vi-VN")})</option>`;
+    }
+    el.filterState.innerHTML = stateHtml;
+    el.filterState.value = prevState;
+
+    const prevTag = state.filterTag;
+    let tagHtml = `<option value="">🏷️ Tất cả Quick Tags</option>`;
+    for (const t of tagSet) {
+      tagHtml += `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`;
+    }
+    el.filterTag.innerHTML = tagHtml;
+    el.filterTag.value = prevTag;
+  }
+
+  // ==================== FILTERING, SORTING & PAGINATION ====================
+  function applyFiltersAndRender() {
+    const t0 = performance.now();
+    const now = new Date();
+    const tab = state.activeTab;
+    const rawQ = state.searchQuery.trim();
+    const qLower = rawQ.toLowerCase();
+    const qNorm = removeVietnameseTones(rawQ);
+    const qDigits = rawQ.replace(/\D/g, "");
+    const isPhoneQuery = qDigits.length >= 3 && /^[\d\s()+-]+$/.test(rawQ);
+
+    const fState = state.filterState;
+    const fTz = state.filterTimezone;
+    const fTag = state.filterTag;
+    const onlyDue = state.onlyDueToday;
+
+    const matched = [];
+
+    for (let i = 0; i < state.allLeads.length; i++) {
+      const l = state.allLeads[i];
+      if (l.status !== tab) continue;
+      if (fState && l.stateCode !== fState) continue;
+
+      if (fTz) {
+        const area = l._area || window.NailAreaEngine.lookupAreaInfo(l.phone);
+        if (fTz === "OPEN_NOW") {
+          const st = window.NailAreaEngine.getLocalTimeStatus(area.ianaTz, now).status;
+          if (st !== "golden" && st !== "open" && st !== "busy") continue;
+        } else if (fTz === "GOLDEN_NOW") {
+          const st = window.NailAreaEngine.getLocalTimeStatus(area.ianaTz, now).status;
+          if (st !== "golden") continue;
+        } else if (area.tzShort !== fTz) {
+          continue;
+        }
+      }
+
+      if (fTag && (!Array.isArray(l.tags) || !l.tags.includes(fTag))) continue;
+
+      const fStatus = l.followUpAt && tab !== "won" && tab !== "lost"
+        ? formatShortFollowUp(l.followUpAt, now)
+        : { type: "none", isDueTodayOrOverdue: false, label: "" };
+      l._followUpStatus = fStatus;
+
+      if (onlyDue && !fStatus.isDueTodayOrOverdue) continue;
+
+      if (rawQ) {
+        let hit = false;
+        if (isPhoneQuery && l.phone.includes(qDigits)) {
+          hit = true;
+        } else if (l._searchRaw.includes(qLower) || l._searchNorm.includes(qNorm)) {
+          hit = true;
+        } else if (String(l.orderIndex) === rawQ.replace(/^#/, "")) {
+          hit = true;
+        }
+        if (!hit) continue;
+      }
+
+      matched.push(l);
+    }
+
+    const sortMode = state.sortBy;
+    matched.sort((a, b) => {
+      const aDue = a._followUpStatus && a._followUpStatus.isDueTodayOrOverdue ? 1 : 0;
+      const bDue = b._followUpStatus && b._followUpStatus.isDueTodayOrOverdue ? 1 : 0;
+      if (aDue !== bDue) return bDue - aDue;
+      if (aDue === 1 && bDue === 1 && a.followUpAt !== b.followUpAt) {
+        return a.followUpAt.localeCompare(b.followUpAt);
+      }
+
+      if (sortMode === "recent") {
+        return (b.updatedAt || "").localeCompare(a.updatedAt || "");
+      }
+      if (sortMode === "calls_asc" && a.callCount !== b.callCount) {
+        return a.callCount - b.callCount;
+      }
+      if (sortMode === "calls_desc" && a.callCount !== b.callCount) {
+        return b.callCount - a.callCount;
+      }
+      if (sortMode === "deal_desc") {
+        const diff = (Number(b.dealValue) || 0) - (Number(a.dealValue) || 0);
+        if (diff !== 0) return diff;
+      }
+
+      return (a.orderIndex || 0) - (b.orderIndex || 0);
+    });
+
+    state.filteredLeads = matched;
+    state.lastFilterMs = performance.now() - t0;
+
+    const maxPage = Math.max(1, Math.ceil(matched.length / state.pageSize));
+    if (state.currentPage > maxPage) state.currentPage = maxPage;
+    if (state.currentPage < 1) state.currentPage = 1;
+
+    updateFilterResetVisibility();
+    renderStageHeader();
+    renderTablePage(now);
+    renderPagination(maxPage);
+  }
+
+  function updateFilterResetVisibility() {
+    const hasFilter = Boolean(
+      state.searchQuery.trim() ||
+      state.filterState ||
+      state.filterTimezone ||
+      state.filterTag ||
+      state.onlyDueToday
+    );
+    el.btnResetFilters.hidden = !hasFilter;
+    el.btnClearSearch.hidden = !state.searchQuery;
+    el.btnFilterDueToday.classList.toggle("active", state.onlyDueToday);
+  }
+
+  function renderStageHeader() {
+    const cfg = STAGES[state.activeTab] || STAGES.raw;
+    el.activeStageBadge.textContent = `${cfg.step} • ${cfg.name}`;
+    el.activeStageBadge.className = `stage-pill-badge stage-badge st-${cfg.key}`;
+    el.activeStageHint.textContent = cfg.hint;
+
+    const tabBtns = el.pipelineTabs.querySelectorAll(".pipe-tab");
+    tabBtns.forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.tab === state.activeTab);
+    });
+  }
+
+  function renderTablePage(nowDate) {
+    const now = nowDate || new Date();
+    const list = state.filteredLeads;
+    const total = list.length;
+
+    if (total === 0) {
+      el.leadsTableBody.innerHTML = "";
+      el.emptyState.hidden = false;
+      const hasFilter = !el.btnResetFilters.hidden;
+      if (hasFilter) {
+        el.emptyTitle.textContent = "Không tìm thấy khách hàng khớp với bộ lọc hiện tại";
+        el.emptyDesc.textContent = "Bạn có thể xóa từ khóa hoặc bộ lọc để xem toàn bộ khách hàng trong trang này.";
+        el.btnEmptyAction.hidden = false;
+      } else {
+        const cfg = STAGES[state.activeTab];
+        el.emptyTitle.textContent = `Chưa có khách hàng nào ở ${cfg.name}`;
+        el.emptyDesc.textContent = "Khi bạn cập nhật Mức độ tiềm năng của khách hàng sang trạng thái này, khách sẽ tự động chuyển về đây.";
+        el.btnEmptyAction.hidden = true;
+      }
+      return;
+    }
+
+    el.emptyState.hidden = true;
+    const startIdx = (state.currentPage - 1) * state.pageSize;
+    const endIdx = Math.min(total, startIdx + state.pageSize);
+    const pageItems = list.slice(startIdx, endIdx);
+
+    const rowsHtml = [];
+    for (let i = 0; i < pageItems.length; i++) {
+      const l = pageItems[i];
+      const area = l._area || window.NailAreaEngine.lookupAreaInfo(l.phone);
+      const timeInfo = window.NailAreaEngine.getLocalTimeStatus(area.ianaTz, now);
+      const fStatus = l._followUpStatus || formatShortFollowUp(l.followUpAt, now);
+
+      const trClasses = [];
+      if (state.activeDrawerLeadId === l.id) trClasses.push("is-active-drawer");
+      if (fStatus.type === "today") trClasses.push("is-due-today");
+      if (fStatus.type === "overdue") trClasses.push("is-overdue");
+
+      const sttDisplay = l.isDemo
+        ? `<div class="stt-num">#MẪU</div><span class="demo-mini-badge">DEMO</span>`
+        : `<div class="stt-num">#${l.orderIndex}</div>`;
+
+      const salonHtml = l.salonName
+        ? `<span class="salon-name-text">${escapeHtml(l.salonName)}</span>`
+        : `<span class="salon-placeholder">+ Nhập tên tiệm Nail...</span>`;
+
+      const ownerHtml = l.ownerName
+        ? `<span class="owner-name-text">👤 ${escapeHtml(l.ownerName)}</span>`
+        : `<span class="salon-placeholder">+ Tên chủ tiệm...</span>`;
+
+      const emailHtml = l.email
+        ? `<span class="email-name-text">✉️ ${escapeHtml(l.email)}</span>`
+        : `<span class="salon-placeholder">+ Email khách hàng...</span>`;
+
+      const mailtoQuickBtn = l.email
+        ? `<a href="mailto:${encodeURIComponent(l.email)}?subject=${encodeURIComponent("Thông tin dịch vụ dành cho Tiệm Nail")}" class="btn-row-mailto" title="Gửi Email nhanh tới ${escapeHtml(l.email)}">↗</a>`
+        : "";
+
+      const stateClass = area.isKnown ? "state-pill" : "state-pill unknown";
+      const regionText = l.region || area.regionName;
+
+      let metaBadges = "";
+      if (fStatus.type !== "none") {
+        metaBadges += `<span class="due-badge ${fStatus.type}">${escapeHtml(fStatus.label)}</span>`;
+      }
+      metaBadges += `<span class="call-count-mini ${l.callCount > 0 ? "called" : ""}">📞 ${l.callCount} lần</span>`;
+
+      if (Array.isArray(l.tags) && l.tags.length > 0) {
+        const showTags = l.tags.slice(0, 3);
+        for (const tg of showTags) {
+          metaBadges += `<span class="tag-mini">${escapeHtml(tg)}</span>`;
+        }
+        if (l.tags.length > 3) {
+          metaBadges += `<span class="tag-mini">+${l.tags.length - 3}</span>`;
+        }
+      }
+
+      let dealBanner = "";
+      if (l.status === "won" && (l.dealValue > 0 || l.dealPackage)) {
+        dealBanner = `<div class="deal-won-banner">💰 ${formatCurrencyUSD(l.dealValue)} ${l.dealPackage ? "• " + escapeHtml(l.dealPackage) : ""}</div>`;
+      }
+
+      let notePreview = "";
+      if (Array.isArray(l.callLogs) && l.callLogs.length > 0) {
+        const latest = l.callLogs[0];
+        const byWho = latest.by ? ` • ${latest.by}` : "";
+        notePreview = `<div class="latest-note-preview"><span class="latest-note-time">[${formatDateTimeVN(latest.at)}${escapeHtml(byWho)}]</span>${escapeHtml(latest.note)}</div>`;
+      } else {
+        notePreview = `<div class="no-note-hint">Chưa có ghi chú cuộc gọi</div>`;
+      }
+
+      let stageOptions = "";
+      for (const sk of STAGE_ORDER) {
+        const scfg = STAGES[sk];
+        const sel = l.status === sk ? "selected" : "";
+        stageOptions += `<option value="${sk}" ${sel}>${scfg.icon} ${escapeHtml(scfg.shortName)}</option>`;
+      }
+
+      rowsHtml.push(`
+        <tr data-id="${escapeHtml(l.id)}" class="${trClasses.join(" ")}">
+          <td>${sttDisplay}</td>
+          <td>
+            <div class="phone-cell-wrap">
+              <div class="phone-main-line">
+                <span class="phone-formatted">${escapeHtml(l._formattedPhone)}</span>
+                <span class="phone-raw-sub">${escapeHtml(l.phone)}</span>
+              </div>
+              <div class="one-touch-btns">
+                <a href="tel:+1${escapeHtml(l.phone)}" class="ot-btn ot-call" data-action="call" data-id="${escapeHtml(l.id)}" title="Bấm gọi trực tiếp & mở bảng ghi chú nhanh">
+                  📞 Gọi
+                </a>
+                <button type="button" class="ot-btn ot-copy" data-action="copy10" data-phone="${escapeHtml(l.phone)}" title="Copy nhanh 10 chữ số (${escapeHtml(l.phone)})">
+                  📋 Copy
+                </button>
+                <button type="button" class="ot-btn ot-copy" data-action="copyPlus1" data-phone="+1${escapeHtml(l.phone)}" title="Copy kèm mã Mỹ +1${escapeHtml(l.phone)}">
+                  +1
+                </button>
+                <a href="sms:+1${escapeHtml(l.phone)}" class="ot-btn ot-sms" title="Gửi tin nhắn SMS nhanh">
+                  💬 SMS
+                </a>
+              </div>
+            </div>
+          </td>
+          <td>
+            <div class="salon-cell">
+              <button type="button" class="inline-edit-trigger" data-action="inline-edit" data-field="salonName" data-id="${escapeHtml(l.id)}" title="Bấm để sửa nhanh Tên tiệm Nail">
+                ${salonHtml}
+              </button>
+              <button type="button" class="inline-edit-trigger" data-action="inline-edit" data-field="ownerName" data-id="${escapeHtml(l.id)}" title="Bấm để sửa nhanh Tên chủ tiệm">
+                ${ownerHtml}
+              </button>
+              <div class="email-cell-row">
+                <button type="button" class="inline-edit-trigger" data-action="inline-edit" data-field="email" data-id="${escapeHtml(l.id)}" title="Bấm để nhập / sửa nhanh Email khách hàng">
+                  ${emailHtml}
+                </button>
+                ${mailtoQuickBtn}
+              </div>
+            </div>
+          </td>
+          <td>
+            <div class="region-cell">
+              <div class="region-top">
+                <span class="${stateClass}">${escapeHtml(l.stateCode || area.stateCode)}</span>
+                <span class="region-name" title="${escapeHtml(regionText)}">${escapeHtml(regionText)}</span>
+              </div>
+              <div class="tz-badge">
+                <span class="tz-dot ${timeInfo.status}"></span>
+                <span>${timeInfo.timeText} (${area.tzShort}) • ${timeInfo.label}</span>
+              </div>
+            </div>
+          </td>
+          <td>
+            <div class="notes-cell">
+              ${dealBanner}
+              <div class="notes-meta-row">${metaBadges}</div>
+              ${notePreview}
+            </div>
+          </td>
+          <td>
+            <div class="routing-cell">
+              <select class="stage-select st-${l.status}" data-action="route-select" data-id="${escapeHtml(l.id)}" aria-label="Cập nhật mức độ tiềm năng">
+                ${stageOptions}
+              </select>
+              <button type="button" class="btn-open-cockpit" data-action="open-drawer" data-id="${escapeHtml(l.id)}">
+                📝 Ghi chú &amp; Lịch sử (${l.callLogs ? l.callLogs.length : 0})
+              </button>
+            </div>
+          </td>
+        </tr>
+      `);
+    }
+
+    el.leadsTableBody.innerHTML = rowsHtml.join("");
+  }
+
+  function renderPagination(maxPage) {
+    const total = state.filteredLeads.length;
+    if (total === 0) {
+      el.pageRangeText.textContent = "0–0";
+      el.pageTotalText.textContent = "0";
+      el.pageButtons.innerHTML = "";
+      el.pageJumpInput.value = "1";
+      el.pageMaxLabel.textContent = "/ 1";
+      return;
+    }
+
+    const start = (state.currentPage - 1) * state.pageSize + 1;
+    const end = Math.min(total, state.currentPage * state.pageSize);
+    el.pageRangeText.textContent = `${start.toLocaleString("vi-VN")}–${end.toLocaleString("vi-VN")}`;
+    el.pageTotalText.textContent = total.toLocaleString("vi-VN");
+    el.searchPerfText.textContent = `(${state.lastFilterMs.toFixed(1)}ms)`;
+    el.pageJumpInput.value = String(state.currentPage);
+    el.pageJumpInput.max = String(maxPage);
+    el.pageMaxLabel.textContent = `/ ${maxPage.toLocaleString("vi-VN")}`;
+
+    const cur = state.currentPage;
+    const btns = [];
+    btns.push(`<button type="button" class="pg-btn" data-page="${cur - 1}" ${cur <= 1 ? "disabled" : ""}>← Trước</button>`);
+
+    const pagesToShow = new Set([1, maxPage, cur - 1, cur, cur + 1]);
+    if (cur <= 3) { pagesToShow.add(2); pagesToShow.add(3); pagesToShow.add(4); }
+    if (cur >= maxPage - 2) { pagesToShow.add(maxPage - 1); pagesToShow.add(maxPage - 2); pagesToShow.add(maxPage - 3); }
+
+    const sortedPages = Array.from(pagesToShow).filter((p) => p >= 1 && p <= maxPage).sort((a, b) => a - b);
+    let prev = 0;
+    for (const p of sortedPages) {
+      if (prev && p - prev > 1) {
+        btns.push(`<span class="pg-ellipsis">…</span>`);
+      }
+      btns.push(`<button type="button" class="pg-btn ${p === cur ? "active" : ""}" data-page="${p}">${p}</button>`);
+      prev = p;
+    }
+
+    btns.push(`<button type="button" class="pg-btn" data-page="${cur + 1}" ${cur >= maxPage ? "disabled" : ""}>Sau →</button>`);
+    el.pageButtons.innerHTML = btns.join("");
+  }
+
+  // ==================== INLINE EDIT TRÊN BẢNG (TÊN TIỆM / CHỦ TIỆM / EMAIL) ====================
+  function startInlineEdit(buttonEl, leadId, field) {
+    const lead = state.leadMap.get(leadId);
+    if (!lead || buttonEl.querySelector("input")) return;
+
+    const currentVal = lead[field] || "";
+    const placeholders = {
+      salonName: "Nhập tên tiệm Nail...",
+      ownerName: "Nhập tên chủ tiệm...",
+      email: "Nhập email khách hàng..."
+    };
+    const input = document.createElement("input");
+    input.type = field === "email" ? "email" : "text";
+    input.className = "inline-input";
+    input.value = currentVal;
+    input.placeholder = placeholders[field] || "";
+
+    buttonEl.innerHTML = "";
+    buttonEl.appendChild(input);
+    input.focus();
+    input.select();
+
+    let committed = false;
+    const commit = async () => {
+      if (committed) return;
+      committed = true;
+      const nextVal = input.value.trim();
+      if (nextVal !== currentVal) {
+        lead[field] = nextVal;
+        lead.updatedAt = new Date().toISOString();
+        lead.updatedBy = window.NailCRMDB.getRepName();
+        enrichLeadRuntime(lead);
+        await window.NailCRMDB.putLead(lead);
+        if (state.activeDrawerLeadId === lead.id) {
+          renderDrawerContent();
+        }
+      }
+      renderTablePage();
+    };
+
+    input.addEventListener("blur", commit);
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        commit();
+      } else if (e.key === "Escape") {
+        committed = true;
+        renderTablePage();
+      }
+    });
+  }
+
+  // ==================== COPY 1-CHẠM ====================
+  async function copyTextWithFeedback(text, triggerBtn, doneLabel) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+      }
+      if (triggerBtn) {
+        const origHtml = triggerBtn.innerHTML;
+        triggerBtn.classList.add("copied");
+        triggerBtn.innerHTML = doneLabel || "✓ Đã copy";
+        setTimeout(() => {
+          triggerBtn.classList.remove("copied");
+          triggerBtn.innerHTML = origHtml;
+        }, 1400);
+      }
+    } catch (err) {
+      showSimpleToast(`Đã copy: ${text}`);
+    }
+  }
+
+  // ==================== AUTO-ROUTING ENGINE + 5s UNDO ====================
+  async function requestStageChange(leadId, newStage, options) {
+    const opts = options || {};
+    const lead = state.leadMap.get(leadId);
+    if (!lead) return;
+
+    if (newStage === lead.status && !opts.forceEditWon) {
+      return;
+    }
+
+    if (newStage === "won") {
+      openClosedWonModal(lead, opts);
+      return;
+    }
+
+    await executeAutoRoute(lead, newStage, opts);
+  }
+
+  async function executeAutoRoute(lead, newStage, opts) {
+    const options = opts || {};
+    const oldStage = lead.status;
+    const prevSnapshot = cloneLeadClean(lead);
+    const nowIso = new Date().toISOString();
+    const repName = window.NailCRMDB.getRepName();
+
+    let nextLeadIdForDrawer = null;
+    if (state.activeDrawerLeadId === lead.id && state.autoNextOnRoute && oldStage !== newStage) {
+      const idx = state.filteredLeads.findIndex((item) => item.id === lead.id);
+      if (idx !== -1) {
+        const candidate = state.filteredLeads[idx + 1] || state.filteredLeads[idx - 1] || null;
+        if (candidate && candidate.id !== lead.id) {
+          nextLeadIdForDrawer = candidate.id;
+        }
+      }
+    }
+
+    let pendingNote = options.explicitNote !== undefined ? options.explicitNote : "";
+    if (!pendingNote && state.activeDrawerLeadId === lead.id && el.drawerNoteInput) {
+      pendingNote = el.drawerNoteInput.value.trim();
+    }
+
+    if (state.activeDrawerLeadId === lead.id && el.drawerFollowUpInput && newStage !== "won" && newStage !== "lost") {
+      const nextFollow = el.drawerFollowUpInput.value || "";
+      if (nextFollow !== lead.followUpAt && window.NailPushReminder) {
+        window.NailPushReminder.clearNotificationHistoryForLead(lead.id);
+      }
+      lead.followUpAt = nextFollow;
+    }
+    if (newStage === "won" || newStage === "lost") {
+      lead.followUpAt = "";
+    }
+
+    if (newStage === "won" && options.wonPayload) {
+      lead.salonName = options.wonPayload.salonName;
+      lead.ownerName = options.wonPayload.ownerName;
+      lead.email = options.wonPayload.email;
+      lead.dealValue = options.wonPayload.dealValue;
+      lead.dealPackage = options.wonPayload.dealPackage;
+      lead.wonAt = nowIso;
+    }
+
+    lead.status = newStage;
+    lead.updatedAt = nowIso;
+    lead.updatedBy = repName;
+
+    if (pendingNote || newStage !== "raw") {
+      if (lead.callCount === 0 || pendingNote || options.incrementCall) {
+        lead.callCount = (Number(lead.callCount) || 0) + 1;
+        lead.lastCalledAt = nowIso;
+      }
+      const logEntry = {
+        id: `log_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        at: nowIso,
+        by: repName,
+        note: pendingNote || `Cập nhật mức độ tiềm năng: ${STAGES[oldStage].shortName} → ${STAGES[newStage].shortName}`,
+        tags: Array.isArray(lead.tags) ? [...lead.tags] : [],
+        stageFrom: oldStage,
+        stageTo: newStage,
+        isSystemOnly: !pendingNote && oldStage !== "raw" && !options.wonPayload
+      };
+      if (!Array.isArray(lead.callLogs)) lead.callLogs = [];
+      lead.callLogs.unshift(logEntry);
+    }
+
+    if (state.activeDrawerLeadId === lead.id && el.drawerNoteInput) {
+      el.drawerNoteInput.value = "";
+    }
+
+    enrichLeadRuntime(lead);
+    await window.NailCRMDB.putLead(lead);
+
+    if (window.NailPushReminder) {
+      window.NailPushReminder.scanScheduledCallbacks();
+    }
+
+    const rowEl = el.leadsTableBody.querySelector(`tr[data-id="${CSS.escape(lead.id)}"]`);
+    if (rowEl && oldStage !== newStage) {
+      rowEl.classList.add("routing-out");
+    }
+
+    refreshDashboardAndTabs([oldStage, newStage]);
+    populateDynamicFilterOptions();
+
+    setTimeout(() => {
+      applyFiltersAndRender();
+      if (state.activeDrawerLeadId === lead.id) {
+        if (oldStage !== newStage && state.autoNextOnRoute && nextLeadIdForDrawer) {
+          openCallDrawer(nextLeadIdForDrawer);
+        } else if (oldStage !== newStage && !state.autoNextOnRoute) {
+          closeCallDrawer();
+        } else {
+          renderDrawerContent();
+        }
+      }
+    }, rowEl && oldStage !== newStage ? 210 : 0);
+
+    if (oldStage !== newStage) {
+      const displayLabel = lead.salonName ? `${lead.salonName} (${lead._formattedPhone})` : lead._formattedPhone;
+      showUndoRouteToast({
+        leadId: lead.id,
+        prevSnapshot,
+        oldStage,
+        newStage,
+        displayLabel
+      });
+    }
+  }
+
+  function showUndoRouteToast({ leadId, prevSnapshot, oldStage, newStage, displayLabel }) {
+    const targetCfg = STAGES[newStage];
+    const oldCfg = STAGES[oldStage];
+    const toast = document.createElement("div");
+    toast.className = "crm-toast";
+
+    let secLeft = 5;
+    toast.innerHTML = `
+      <div class="toast-msg">
+        ${targetCfg.icon} Đã chuyển <strong>${escapeHtml(displayLabel)}</strong> sang <strong>${escapeHtml(targetCfg.shortName)}</strong>
+      </div>
+      <button type="button" class="btn-toast-undo">↩ Hoàn tác (${secLeft}s)</button>
+      <div class="toast-timer-bar"></div>
+    `;
+
+    el.toastContainer.appendChild(toast);
+    const undoBtn = toast.querySelector(".btn-toast-undo");
+
+    let finished = false;
+    const countdown = setInterval(() => {
+      secLeft--;
+      if (secLeft > 0 && undoBtn) {
+        undoBtn.textContent = `↩ Hoàn tác (${secLeft}s)`;
+      }
+    }, 1000);
+
+    const removeToast = () => {
+      if (finished) return;
+      finished = true;
+      clearInterval(countdown);
+      toast.style.opacity = "0";
+      toast.style.transform = "translateY(10px)";
+      toast.style.transition = "all 0.18s ease";
+      setTimeout(() => toast.remove(), 190);
+    };
+
+    const timerId = setTimeout(removeToast, 5200);
+
+    undoBtn.addEventListener("click", async () => {
+      if (finished) return;
+      clearTimeout(timerId);
+      removeToast();
+
+      const lead = state.leadMap.get(leadId);
+      if (!lead) return;
+      for (const k of Object.keys(lead)) {
+        if (!k.startsWith("_")) delete lead[k];
+      }
+      Object.assign(lead, prevSnapshot);
+      lead.updatedAt = new Date().toISOString();
+      enrichLeadRuntime(lead);
+      await window.NailCRMDB.putLead(lead);
+
+      refreshDashboardAndTabs([newStage, oldStage]);
+      populateDynamicFilterOptions();
+      applyFiltersAndRender();
+      if (state.activeDrawerLeadId === lead.id) {
+        renderDrawerContent();
+      }
+      showSimpleToast(`↩ Đã hoàn tác! Khách đã quay lại ${oldCfg.shortName}.`);
+    });
+  }
+
+  function showSimpleToast(message) {
+    const toast = document.createElement("div");
+    toast.className = "crm-toast";
+    toast.innerHTML = `<div class="toast-msg">${escapeHtml(message)}</div>`;
+    el.toastContainer.appendChild(toast);
+    setTimeout(() => {
+      toast.style.opacity = "0";
+      toast.style.transition = "opacity 0.2s";
+      setTimeout(() => toast.remove(), 220);
+    }, 2800);
+  }
+
+  // ==================== CLOSED WON CELEBRATION MODAL ====================
+  function openClosedWonModal(lead, opts) {
+    state.pendingWonContext = { leadId: lead.id, prevStage: lead.status, opts: opts || {} };
+
+    const label = lead.salonName ? `${lead.salonName} — ${lead._formattedPhone}` : `SĐT: ${lead._formattedPhone}`;
+    el.wonModalSubtitle.textContent = `Tuyệt vời! Nhập Giá trị hợp đồng & Gói dịch vụ đã chốt cho ${label}.`;
+
+    el.wonSalonInput.value = lead.salonName || "";
+    el.wonOwnerInput.value = lead.ownerName || "";
+    el.wonEmailInput.value = lead.email || "";
+    el.wonValueInput.value = lead.dealValue > 0 ? String(lead.dealValue) : "";
+    el.wonPackageInput.value = lead.dealPackage || "";
+
+    const drawerNote = state.activeDrawerLeadId === lead.id && el.drawerNoteInput
+      ? el.drawerNoteInput.value.trim()
+      : "";
+    el.wonNoteInput.value = drawerNote;
+
+    el.wonModalBackdrop.hidden = false;
+    setTimeout(() => el.wonValueInput.focus(), 60);
+  }
+
+  function cancelClosedWonModal() {
+    const ctx = state.pendingWonContext;
+    state.pendingWonContext = null;
+    el.wonModalBackdrop.hidden = true;
+    if (ctx) {
+      renderTablePage();
+    }
+  }
+
+  async function submitClosedWonForm(e) {
+    e.preventDefault();
+    const ctx = state.pendingWonContext;
+    if (!ctx) return;
+    const lead = state.leadMap.get(ctx.leadId);
+    if (!lead) return;
+
+    const dealValue = Math.max(0, Number(el.wonValueInput.value) || 0);
+    const dealPackage = el.wonPackageInput.value.trim() || "Gói dịch vụ Tiệm Nail";
+    const salonName = el.wonSalonInput.value.trim() || lead.salonName;
+    const ownerName = el.wonOwnerInput.value.trim() || lead.ownerName;
+    const email = el.wonEmailInput.value.trim() || lead.email || "";
+    const extraNote = el.wonNoteInput.value.trim();
+
+    const fullWonNote = `🎉 CHỐT ĐƠN THÀNH CÔNG! Gói: ${dealPackage} — Giá trị HĐ: ${formatCurrencyUSD(dealValue)}${extraNote ? "\nGhi chú: " + extraNote : ""}`;
+
+    state.pendingWonContext = null;
+    el.wonModalBackdrop.hidden = true;
+
+    await executeAutoRoute(lead, "won", {
+      explicitNote: fullWonNote,
+      incrementCall: lead.status !== "won",
+      wonPayload: {
+        salonName,
+        ownerName,
+        email,
+        dealValue,
+        dealPackage
+      }
+    });
+  }
+
+  // ==================== CALL COCKPIT SLIDE-OVER DRAWER ====================
+  function openCallDrawer(leadId) {
+    const lead = state.leadMap.get(leadId);
+    if (!lead) return;
+    state.activeDrawerLeadId = leadId;
+    el.drawerBackdrop.hidden = false;
+    el.callDrawer.classList.add("open");
+    el.callDrawer.setAttribute("aria-hidden", "false");
+    el.drawerNoteInput.value = "";
+    renderDrawerContent();
+    renderTablePage();
+  }
+
+  function closeCallDrawer() {
+    state.activeDrawerLeadId = null;
+    el.drawerBackdrop.hidden = true;
+    el.callDrawer.classList.remove("open");
+    el.callDrawer.setAttribute("aria-hidden", "true");
+    renderTablePage();
+  }
+
+  function navigateDrawerLead(direction) {
+    if (!state.activeDrawerLeadId) return;
+    const idx = state.filteredLeads.findIndex((l) => l.id === state.activeDrawerLeadId);
+    if (idx === -1) return;
+    const targetIdx = idx + direction;
+    if (targetIdx >= 0 && targetIdx < state.filteredLeads.length) {
+      const neededPage = Math.floor(targetIdx / state.pageSize) + 1;
+      if (neededPage !== state.currentPage) {
+        state.currentPage = neededPage;
+      }
+      openCallDrawer(state.filteredLeads[targetIdx].id);
+    }
+  }
+
+  function updateDrawerEmailActionVisibility(emailVal) {
+    const clean = (emailVal || "").trim();
+    if (clean) {
+      el.drawerEmailActions.hidden = false;
+      el.btnSendDrawerEmail.href = `mailto:${encodeURIComponent(clean)}?subject=${encodeURIComponent("Thông tin dịch vụ dành cho Tiệm Nail")}`;
+    } else {
+      el.drawerEmailActions.hidden = true;
+    }
+  }
+
+  function renderDrawerContent() {
+    const lead = state.leadMap.get(state.activeDrawerLeadId);
+    if (!lead) return;
+
+    const area = lead._area || window.NailAreaEngine.lookupAreaInfo(lead.phone);
+    const timeInfo = window.NailAreaEngine.getLocalTimeStatus(area.ianaTz, new Date());
+    const idxInList = state.filteredLeads.findIndex((l) => l.id === lead.id);
+
+    el.drawerPosLabel.textContent = idxInList !== -1
+      ? `Vị trí ${idxInList + 1} / ${state.filteredLeads.length.toLocaleString("vi-VN")}`
+      : `#${lead.orderIndex}`;
+    el.btnPrevLead.disabled = idxInList <= 0;
+    el.btnNextLead.disabled = idxInList === -1 || idxInList >= state.filteredLeads.length - 1;
+
+    el.drawerRawPhone.textContent = lead.phone;
+    el.drawerCallCountBadge.textContent = `📞 ${lead.callCount} lần gọi`;
+    el.drawerFormattedPhone.textContent = lead._formattedPhone;
+    el.drawerRegionInfo.textContent = `${lead.stateCode || area.stateCode} • ${lead.region || area.regionName} • Giờ Mỹ: ${timeInfo.timeText} (${timeInfo.label})`;
+
+    const stCfg = STAGES[lead.status] || STAGES.raw;
+    el.drawerCurrentStageBadge.textContent = `${stCfg.icon} ${stCfg.shortName}`;
+    el.drawerCurrentStageBadge.className = `stage-badge st-${stCfg.key}`;
+
+    el.drawerCallLink.href = `tel:+1${lead.phone}`;
+    el.drawerSmsLink.href = `sms:+1${lead.phone}`;
+
+    el.drawerSalonName.value = lead.salonName || "";
+    el.drawerOwnerName.value = lead.ownerName || "";
+    el.drawerEmail.value = lead.email || "";
+    updateDrawerEmailActionVisibility(lead.email);
+    el.drawerRegionInput.value = lead.region || area.regionName || "";
+    el.drawerFollowUpInput.value = lead.followUpAt || "";
+
+    if (lead.status === "won") {
+      el.drawerDealBox.hidden = false;
+      el.drawerDealValueText.textContent = formatCurrencyUSD(lead.dealValue);
+      el.drawerDealPkgText.textContent = lead.dealPackage || "";
+    } else {
+      el.drawerDealBox.hidden = true;
+    }
+
+    const activeTags = new Set(Array.isArray(lead.tags) ? lead.tags : []);
+    el.drawerQuickTags.innerHTML = NAIL_QUICK_TAGS
+      .map((tag) => {
+        const isAct = activeTags.has(tag);
+        return `<button type="button" class="qtag-btn ${isAct ? "active" : ""}" data-qtag="${escapeHtml(tag)}">${isAct ? "✓ " : "+ "}${escapeHtml(tag)}</button>`;
+      })
+      .join("");
+
+    el.drawerStageGrid.innerHTML = STAGE_ORDER
+      .map((sk) => {
+        const sc = STAGES[sk];
+        const curClass = lead.status === sk ? "is-current" : "";
+        return `
+          <button type="button" class="dstage-btn dstage-${sk} ${curClass}" data-dstage="${sk}">
+            <span>${sc.icon} ${escapeHtml(sc.shortName)}</span>
+            <span>${lead.status === sk ? "● Hiện tại" : "→"}</span>
+          </button>
+        `;
+      })
+      .join("");
+
+    const logs = Array.isArray(lead.callLogs) ? lead.callLogs : [];
+    el.drawerLogCountText.textContent = `${logs.length} lịch sử`;
+    if (logs.length === 0) {
+      el.drawerTimeline.innerHTML = `<div class="timeline-empty">Chưa có lịch sử cuộc gọi nào cho số điện thoại này.</div>`;
+    } else {
+      el.drawerTimeline.innerHTML = logs
+        .map((lg, index) => {
+          const callNum = logs.length - index;
+          const byWho = lg.by ? ` • Bởi: ${escapeHtml(lg.by)}` : "";
+          const stageBadgeText = lg.stageTo && STAGES[lg.stageTo]
+            ? `<span>→ ${STAGES[lg.stageTo].icon} ${escapeHtml(STAGES[lg.stageTo].shortName)}</span>`
+            : "";
+          const tagsHtml = Array.isArray(lg.tags) && lg.tags.length > 0
+            ? `<div class="timeline-tags">${lg.tags.map((t) => `<span class="tag-mini">${escapeHtml(t)}</span>`).join("")}</div>`
+            : "";
+          return `
+            <div class="timeline-item">
+              <div class="timeline-meta">
+                <strong>Lần #${callNum} • ${formatDateTimeVN(lg.at)}${byWho}</strong>
+                ${stageBadgeText}
+              </div>
+              <div class="timeline-note">${escapeHtml(lg.note)}</div>
+              ${tagsHtml}
+            </div>
+          `;
+        })
+        .join("");
+    }
+  }
+
+  async function saveDrawerFieldAuto() {
+    const lead = state.leadMap.get(state.activeDrawerLeadId);
+    if (!lead) return;
+    lead.salonName = el.drawerSalonName.value.trim();
+    lead.ownerName = el.drawerOwnerName.value.trim();
+    lead.email = el.drawerEmail.value.trim();
+    lead.region = el.drawerRegionInput.value.trim();
+    lead.updatedAt = new Date().toISOString();
+    lead.updatedBy = window.NailCRMDB.getRepName();
+    updateDrawerEmailActionVisibility(lead.email);
+    enrichLeadRuntime(lead);
+    await window.NailCRMDB.putLead(lead);
+
+    el.drawerAutosaveHint.textContent = "✓ Đã lưu tự động";
+    el.drawerAutosaveHint.classList.add("saved");
+    setTimeout(() => {
+      if (el.drawerAutosaveHint) {
+        el.drawerAutosaveHint.textContent = "Tự động lưu";
+        el.drawerAutosaveHint.classList.remove("saved");
+      }
+    }, 1400);
+
+    renderTablePage();
+  }
+
+  async function toggleQuickTagOnActiveLead(tagText) {
+    const lead = state.leadMap.get(state.activeDrawerLeadId);
+    if (!lead) return;
+    if (!Array.isArray(lead.tags)) lead.tags = [];
+    const idx = lead.tags.indexOf(tagText);
+    if (idx >= 0) {
+      lead.tags.splice(idx, 1);
+    } else {
+      lead.tags.push(tagText);
+      const curNote = el.drawerNoteInput.value;
+      if (!curNote.includes(tagText)) {
+        el.drawerNoteInput.value = curNote ? `${curNote.trim()} • ${tagText}` : tagText;
+      }
+      if (tagText === "Gọi lại đầu tuần" && !el.drawerFollowUpInput.value) {
+        applyFollowUpPreset("monday");
+      }
+      if (tagText === "Xin gửi Email" && !lead.email) {
+        el.drawerEmail.focus();
+      }
+    }
+    lead.updatedAt = new Date().toISOString();
+    lead.updatedBy = window.NailCRMDB.getRepName();
+    enrichLeadRuntime(lead);
+    await window.NailCRMDB.putLead(lead);
+    populateDynamicFilterOptions();
+    renderDrawerContent();
+    renderTablePage();
+  }
+
+  function applyFollowUpPreset(preset) {
+    const now = new Date();
+    if (preset === "clear") {
+      el.drawerFollowUpInput.value = "";
+      saveFollowUpFromDrawer();
+      return;
+    }
+    let target = new Date(now.getTime());
+    if (preset === "1m") {
+      target = new Date(now.getTime() + 60 * 1000);
+    } else if (preset === "30m") {
+      target = new Date(now.getTime() + 30 * 60000);
+    } else if (preset === "2h") {
+      target = new Date(now.getTime() + 120 * 60000);
+    } else if (preset === "tomorrow") {
+      target.setDate(target.getDate() + 1);
+      target.setHours(9, 30, 0, 0);
+    } else if (preset === "monday") {
+      const day = target.getDay();
+      const diffToMonday = day === 0 ? 1 : 8 - day;
+      target.setDate(target.getDate() + diffToMonday);
+      target.setHours(9, 30, 0, 0);
+    }
+    el.drawerFollowUpInput.value = toLocalDatetimeInputValue(target);
+    saveFollowUpFromDrawer();
+  }
+
+  async function saveFollowUpFromDrawer() {
+    const lead = state.leadMap.get(state.activeDrawerLeadId);
+    if (!lead) return;
+    const nextVal = el.drawerFollowUpInput.value || "";
+    if (nextVal && window.NailPushReminder) {
+      window.NailPushReminder.clearNotificationHistoryForLead(lead.id);
+      // Tự động hỏi quyền thông báo đẩy lần đầu khi Sale đặt lịch hẹn gọi lại
+      if (window.NailPushReminder.getStatus().permission === "default") {
+        window.NailPushReminder.requestPermission();
+      }
+    }
+    lead.followUpAt = nextVal;
+    lead.updatedAt = new Date().toISOString();
+    lead.updatedBy = window.NailCRMDB.getRepName();
+    enrichLeadRuntime(lead);
+    await window.NailCRMDB.putLead(lead);
+    refreshDashboardAndTabs();
+    applyFiltersAndRender();
+    if (nextVal) {
+      showSimpleToast(`🔔 Đã đặt Thông báo đẩy nhắc gọi lại lúc ${formatDateTimeVN(nextVal)}`);
+    }
+  }
+
+  async function snoozeLeadCallback(leadId, minutes) {
+    const lead = state.leadMap.get(leadId);
+    if (!lead) return;
+    const nextDate = new Date(Date.now() + (minutes || 10) * 60000);
+    lead.followUpAt = toLocalDatetimeInputValue(nextDate);
+    lead.updatedAt = new Date().toISOString();
+    lead.updatedBy = window.NailCRMDB.getRepName();
+    if (window.NailPushReminder) {
+      window.NailPushReminder.clearNotificationHistoryForLead(lead.id);
+    }
+    enrichLeadRuntime(lead);
+    await window.NailCRMDB.putLead(lead);
+    refreshDashboardAndTabs();
+    applyFiltersAndRender();
+    if (state.activeDrawerLeadId === lead.id) renderDrawerContent();
+    showSimpleToast(`💤 Đã hoãn lịch gọi lại thêm ${minutes || 10} phút cho ${lead.salonName || lead._formattedPhone}`);
+  }
+
+  async function saveManualCallLogFromDrawer() {
+    const lead = state.leadMap.get(state.activeDrawerLeadId);
+    if (!lead) return;
+    const noteText = el.drawerNoteInput.value.trim();
+    const followVal = el.drawerFollowUpInput.value || "";
+
+    if (!noteText && (!lead.tags || lead.tags.length === 0) && !followVal) {
+      el.drawerNoteInput.focus();
+      showSimpleToast("Hãy nhập nội dung ghi chú hoặc bấm chọn 1 Thẻ ghi chú nhanh!");
+      return;
+    }
+
+    const nowIso = new Date().toISOString();
+    const repName = window.NailCRMDB.getRepName();
+    if (followVal !== lead.followUpAt && window.NailPushReminder) {
+      window.NailPushReminder.clearNotificationHistoryForLead(lead.id);
+    }
+    lead.followUpAt = followVal;
+    lead.callCount = (Number(lead.callCount) || 0) + 1;
+    lead.lastCalledAt = nowIso;
+    lead.updatedAt = nowIso;
+    lead.updatedBy = repName;
+
+    const finalNote = noteText || `Ghi nhận cuộc gọi (${lead.tags.join(", ") || "Đã đặt lịch hẹn"})`;
+    if (!Array.isArray(lead.callLogs)) lead.callLogs = [];
+    lead.callLogs.unshift({
+      id: `log_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      at: nowIso,
+      by: repName,
+      note: finalNote,
+      tags: Array.isArray(lead.tags) ? [...lead.tags] : [],
+      stageTo: lead.status
+    });
+
+    el.drawerNoteInput.value = "";
+    enrichLeadRuntime(lead);
+    await window.NailCRMDB.putLead(lead);
+
+    refreshDashboardAndTabs();
+    applyFiltersAndRender();
+    renderDrawerContent();
+    showSimpleToast(`✓ Đã lưu lịch sử cuộc gọi #${lead.callCount} cho ${lead._formattedPhone}`);
+  }
+
+  // ==================== PUSH NOTIFICATION MODAL UI ====================
+  function renderPushStatusUI(status) {
+    if (!status) return;
+    const isGranted = status.permission === "granted" && status.enabled;
+    el.btnOpenPushModal.classList.toggle("is-granted", isGranted);
+    el.pushBtnLabel.textContent = isGranted ? "Thông báo: Bật" : "Thông báo đẩy";
+
+    el.chkPushEnabled.checked = Boolean(status.enabled);
+    el.chkPushSound.checked = Boolean(status.soundEnabled);
+    el.chkPushPre5.checked = Boolean(status.preAlert5Min);
+
+    if (status.permission === "granted") {
+      el.pushPermBox.classList.add("perm-granted");
+      el.pushPermTitle.textContent = "✅ Đã cấp quyền Thông báo đẩy Trình duyệt / Windows";
+      el.pushPermDesc.textContent = "Hệ thống sẽ tự động bắn thông báo ra góc màn hình máy tính và phát chuông khi đến giờ gọi lại.";
+      el.btnRequestPushPerm.hidden = true;
+    } else if (status.permission === "denied") {
+      el.pushPermBox.classList.remove("perm-granted");
+      el.pushPermTitle.textContent = "⚠️ Trình duyệt đang chặn quyền Thông báo ngoài màn hình";
+      el.pushPermDesc.textContent = "Hệ thống vẫn luôn bật Thẻ cảnh báo nổi & Chuông báo ngay trong trang CRM. Bạn có thể mở khóa biểu tượng ổ khóa trên thanh địa chỉ trình duyệt.";
+      el.btnRequestPushPerm.hidden = true;
+    } else {
+      el.pushPermBox.classList.remove("perm-granted");
+      el.pushPermTitle.textContent = "🔔 Cho phép Thông báo đẩy ra ngoài màn hình máy tính";
+      el.pushPermDesc.textContent = "Bấm 'Cấp Quyền Ngay' để nhận thông báo hẹn gọi lại kể cả khi bạn đang mở tab khác hoặc phần mềm gọi điện.";
+      el.btnRequestPushPerm.hidden = false;
+    }
+  }
+
+  // ==================== ONLINE SHARE & MULTI-USER SYNC UI ====================
+  function renderSyncBadge({ mode, label }) {
+    if (!el.dbStatusBadge) return;
+    if (mode === "local") {
+      el.dbStatusBadge.innerHTML = `<span class="dot-live"></span> IndexedDB Bền Vững`;
+    } else {
+      el.dbStatusBadge.innerHTML = `<span class="dot-live"></span> 🌐 ${escapeHtml(label || "Online Sync")}`;
+    }
+  }
+
+  async function openShareOnlineModal() {
+    await window.NailCRMDB.refreshServerInfo();
+    const syncInfo = window.NailCRMDB.getSyncState();
+    const shareUrl = window.NailCRMDB.buildShareableLink();
+
+    el.shareCurrentLinkInput.value = shareUrl;
+    el.cloudDbUrlInput.value = (syncInfo.cloudConfig && syncInfo.cloudConfig.dbUrl) || "";
+    el.cloudRoomInput.value = (syncInfo.cloudConfig && syncInfo.cloudConfig.room) || "nailflow-7445-main";
+    const isFbConnected = Boolean(syncInfo.mode === "firebase" && syncInfo.cloudConfig.dbUrl);
+    el.btnDisconnectCloudRoom.hidden = !isFbConnected;
+    if (el.btnPushAll7445Cloud) el.btnPushAll7445Cloud.hidden = !isFbConnected;
+    el.cloudStatusMsg.hidden = true;
+
+    if (syncInfo.mode === "firebase") {
+      el.shareLivePill.textContent = `🟢 Đang kết nối Cloud Room (${syncInfo.cloudConfig.room})`;
+      el.shareCurrentLinkHint.textContent = "✨ Đường link này đã gắn sẵn mã phòng Cloud! Ai bấm vào link cũng sẽ tự động đồng bộ trực tiếp với bạn.";
+    } else if (syncInfo.mode === "server_php") {
+      el.shareLivePill.textContent = "🟢 Đang chạy Online 24/7 trên Hosting";
+      el.shareCurrentLinkHint.textContent = "✨ Gửi trực tiếp link này cho đồng nghiệp — mọi cập nhật được đồng bộ thời gian thực qua Hosting.";
+    } else if (syncInfo.mode === "server_ps") {
+      const srv = syncInfo.serverInfo || {};
+      if (srv.publicUrl) {
+        el.shareLivePill.textContent = "🟢 Đang mở Link HTTPS Công Khai (Tunnel)";
+        el.shareCurrentLinkHint.textContent = "✨ Link HTTPS quốc tế đang hoạt động! Copy gửi qua Zalo/Messenger cho bất kỳ ai dùng chung ngay.";
+      } else {
+        el.shareLivePill.textContent = "🟢 Đang chạy Máy Chủ Đồng Bộ Cục Bộ";
+        el.shareCurrentLinkHint.textContent = "💡 Để lấy link HTTPS gửi cho người ở xa qua Internet, hãy nháy đúp file Tao-Link-Online-Chia-Se.bat (Cách 1 bên dưới).";
+      }
+      if (srv.lanUrl || srv.lanIp) {
+        el.lanShareBox.hidden = false;
+        el.lanShareUrlText.textContent = srv.lanUrl || `http://${srv.lanIp}:8895/`;
+      } else {
+        el.lanShareBox.hidden = true;
+      }
+    } else {
+      el.shareLivePill.textContent = "⚪ Đang mở Offline (Chưa bật đồng bộ mạng)";
+      el.shareCurrentLinkHint.textContent = "Chọn 1 trong 3 cách bên dưới để chia sẻ đường link Online cho nhiều người cùng làm việc.";
+      el.lanShareBox.hidden = true;
+    }
+
+    el.shareModalBackdrop.hidden = false;
+  }
+
+  function handleRemoteDeltaArrived({ upserted, deletedIds }) {
+    if (deletedIds && deletedIds.length > 0) {
+      const delSet = new Set(deletedIds);
+      state.allLeads = state.allLeads.filter((l) => !delSet.has(l.id));
+    }
+
+    if (upserted && upserted.length > 0) {
+      for (const rLead of upserted) {
+        const existing = state.leadMap.get(rLead.id);
+        if (existing) {
+          for (const k of Object.keys(existing)) {
+            if (!k.startsWith("_")) delete existing[k];
+          }
+          Object.assign(existing, rLead);
+          enrichLeadRuntime(existing);
+        } else {
+          enrichLeadRuntime(rLead);
+          state.allLeads.push(rLead);
+        }
+      }
+    }
+
+    rebuildLookupMaps();
+    refreshDashboardAndTabs();
+    populateDynamicFilterOptions();
+
+    // Không ghi đè nếu người dùng đang gõ trực tiếp vào ô inline-input trên bảng
+    const activeEl = document.activeElement;
+    const isInlineEditing = activeEl && activeEl.classList && activeEl.classList.contains("inline-input");
+    if (!isInlineEditing) {
+      applyFiltersAndRender();
+    }
+
+    if (state.activeDrawerLeadId) {
+      if (!state.leadMap.has(state.activeDrawerLeadId)) {
+        closeCallDrawer();
+      } else {
+        const isTypingInDrawer = activeEl && el.callDrawer.contains(activeEl) && (activeEl.tagName === "INPUT" || activeEl.tagName === "TEXTAREA");
+        if (!isTypingInDrawer) {
+          renderDrawerContent();
+        }
+      }
+    }
+
+    if (window.NailPushReminder) {
+      window.NailPushReminder.scanScheduledCallbacks();
+    }
+  }
+
+  // ==================== THÊM MỚI 1 KHÁCH HÀNG ====================
+  async function handleAddNewLead(e) {
+    e.preventDefault();
+    const cleanPhone = window.NailAreaEngine.normalizeUSPhone(el.newLeadPhone.value);
+    if (cleanPhone.length < 9) {
+      showSimpleToast("Vui lòng nhập số điện thoại hợp lệ (10 chữ số Mỹ)!");
+      el.newLeadPhone.focus();
+      return;
+    }
+
+    if (state.phoneMap.has(cleanPhone)) {
+      const exist = state.phoneMap.get(cleanPhone);
+      el.addLeadModalBackdrop.hidden = true;
+      state.activeTab = exist.status;
+      state.searchQuery = cleanPhone;
+      el.searchInput.value = cleanPhone;
+      applyFiltersAndRender();
+      openCallDrawer(exist.id);
+      showSimpleToast(`SĐT ${exist._formattedPhone} đã có sẵn tại ${STAGES[exist.status].shortName}!`);
+      return;
+    }
+
+    const maxOrder = state.allLeads.reduce((m, item) => Math.max(m, item.orderIndex || 0), 7445);
+    const nowIso = new Date().toISOString();
+    const repName = window.NailCRMDB.getRepName();
+    const initNote = el.newLeadNote.value.trim();
+    const stage = el.newLeadStage.value || "raw";
+
+    const newLead = window.NailCRMDB.createLeadFromPhone(cleanPhone, maxOrder + 1, {
+      salonName: el.newLeadSalon.value.trim(),
+      ownerName: el.newLeadOwner.value.trim(),
+      email: el.newLeadEmail.value.trim(),
+      status: stage,
+      updatedAt: nowIso,
+      updatedBy: repName,
+      callCount: initNote ? 1 : 0,
+      lastCalledAt: initNote ? nowIso : "",
+      callLogs: initNote
+        ? [{ id: `log_${Date.now()}`, at: nowIso, by: repName, note: initNote, tags: [], stageTo: stage }]
+        : []
+    });
+
+    enrichLeadRuntime(newLead);
+    state.allLeads.push(newLead);
+    state.leadMap.set(newLead.id, newLead);
+    state.phoneMap.set(newLead.phone, newLead);
+
+    await window.NailCRMDB.putLead(newLead);
+    el.addLeadModalBackdrop.hidden = true;
+    el.addLeadForm.reset();
+
+    state.activeTab = stage;
+    refreshDashboardAndTabs([stage]);
+    populateDynamicFilterOptions();
+    applyFiltersAndRender();
+    showSimpleToast(`✓ Đã thêm khách hàng mới ${newLead._formattedPhone}`);
+  }
+
+  // ==================== SMART IMPORT CSV / EXCEL (CÓ NHẬN DIỆN EMAIL) ====================
+  function parseSimpleCSV(text) {
+    const lines = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n").filter((l) => l.trim().length > 0);
+    return lines.map((line) => {
+      const cells = [];
+      let cur = "";
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          inQuotes = !inQuotes;
+        } else if ((ch === "," || ch === ";" || ch === "\t") && !inQuotes) {
+          cells.push(cur.trim());
+          cur = "";
+        } else {
+          cur += ch;
+        }
+      }
+      cells.push(cur.trim());
+      return cells;
+    });
+  }
+
+  async function handleImportFileSelected(file) {
+    if (!file) return;
+    try {
+      let matrix = [];
+      if (window.XLSX && !/\.txt$/i.test(file.name)) {
+        const buf = await file.arrayBuffer();
+        const wb = window.XLSX.read(buf, { type: "array" });
+        const firstSheet = wb.Sheets[wb.SheetNames[0]];
+        matrix = window.XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: "" });
+      } else {
+        const text = await file.text();
+        matrix = parseSimpleCSV(text);
+      }
+
+      matrix = matrix.filter((row) => Array.isArray(row) && row.some((cell) => String(cell).trim() !== ""));
+      if (matrix.length === 0) {
+        showSimpleToast("File rỗng hoặc không đọc được dữ liệu!");
+        return;
+      }
+
+      const firstRow = matrix[0].map((c) => String(c).trim());
+      const firstCellDigits = window.NailAreaEngine.normalizeUSPhone(firstRow[0]);
+      const isFirstRowData = firstCellDigits.length === 10 && /^\+?1?[\d\s().-]+$/.test(firstRow[0]);
+
+      let headers = [];
+      let dataRows = [];
+      if (isFirstRowData) {
+        headers = firstRow.map((_, idx) => `Cột ${String.fromCharCode(65 + idx)}`);
+        dataRows = matrix;
+      } else {
+        headers = firstRow.map((h, idx) => h || `Cột ${String.fromCharCode(65 + idx)}`);
+        dataRows = matrix.slice(1);
+      }
+
+      state.importParsed = { fileName: file.name, headers, dataRows };
+      autoDetectColumnsAndRenderPreview();
+    } catch (err) {
+      showSimpleToast("Lỗi đọc file: " + (err.message || "Định dạng không hợp lệ"));
+    }
+  }
+
+  function autoDetectColumnsAndRenderPreview() {
+    const parsed = state.importParsed;
+    if (!parsed) return;
+    const { fileName, headers, dataRows } = parsed;
+
+    let guessPhone = -1;
+    let guessSalon = -1;
+    let guessOwner = -1;
+    let guessEmail = -1;
+    let guessRegion = -1;
+    let guessNote = -1;
+
+    headers.forEach((h, idx) => {
+      const norm = removeVietnameseTones(h);
+      if (guessPhone === -1 && /(sdt|so dien thoai|dien thoai|phone|cell|mobile|tel)/.test(norm)) guessPhone = idx;
+      else if (guessEmail === -1 && /(email|e-mail|mail|thu dien tu)/.test(norm)) guessEmail = idx;
+      else if (guessSalon === -1 && /(tiem|salon|shop|spa|ten tiem|business)/.test(norm)) guessSalon = idx;
+      else if (guessOwner === -1 && /(chu|owner|khach|ten chu|contact|name)/.test(norm)) guessOwner = idx;
+      else if (guessRegion === -1 && /(khu vuc|bang|tieu bang|state|city|region|area|dia chi)/.test(norm)) guessRegion = idx;
+      else if (guessNote === -1 && /(ghi chu|note|comment|lich su)/.test(norm)) guessNote = idx;
+    });
+
+    if (guessPhone === -1) {
+      let bestCol = 0;
+      let bestHits = 0;
+      const sampleCount = Math.min(25, dataRows.length);
+      for (let c = 0; c < headers.length; c++) {
+        let hits = 0;
+        for (let r = 0; r < sampleCount; r++) {
+          const d = window.NailAreaEngine.normalizeUSPhone(dataRows[r] ? dataRows[r][c] : "");
+          if (d.length === 10) hits++;
+        }
+        if (hits > bestHits) {
+          bestHits = hits;
+          bestCol = c;
+        }
+      }
+      guessPhone = bestCol;
+    }
+
+    const buildOpts = (selectedIdx, allowEmpty) => {
+      let html = allowEmpty ? `<option value="-1">-- Bỏ qua / Tự động --</option>` : "";
+      headers.forEach((h, idx) => {
+        html += `<option value="${idx}" ${idx === selectedIdx ? "selected" : ""}>${escapeHtml(h)}</option>`;
+      });
+      return html;
+    };
+
+    el.mapColPhone.innerHTML = buildOpts(guessPhone, false);
+    el.mapColSalon.innerHTML = buildOpts(guessSalon, true);
+    el.mapColOwner.innerHTML = buildOpts(guessOwner, true);
+    el.mapColEmail.innerHTML = buildOpts(guessEmail, true);
+    el.mapColRegion.innerHTML = buildOpts(guessRegion, true);
+    el.mapColNote.innerHTML = buildOpts(guessNote, true);
+
+    el.importFileSummary.innerHTML = `✅ Đã đọc file <strong>${escapeHtml(fileName)}</strong>: Phát hiện <strong>${dataRows.length.toLocaleString("vi-VN")}</strong> dòng dữ liệu &amp; <strong>${headers.length}</strong> cột.`;
+
+    const sampleRows = dataRows.slice(0, 5);
+    let tbl = `<table class="preview-mini-table"><thead><tr>${headers.map((h) => `<th>${escapeHtml(h)}</th>`).join("")}</tr></thead><tbody>`;
+    for (const r of sampleRows) {
+      tbl += `<tr>${headers.map((_, ci) => `<td>${escapeHtml(r[ci] !== undefined ? r[ci] : "")}</td>`).join("")}</tr>`;
+    }
+    tbl += `</tbody></table>`;
+    el.importSampleTableWrap.innerHTML = tbl;
+
+    el.importPreviewArea.hidden = false;
+    el.btnConfirmImport.disabled = false;
+  }
+
+  async function executeImportConfirmed() {
+    const parsed = state.importParsed;
+    if (!parsed) return;
+
+    const colPhone = parseInt(el.mapColPhone.value, 10);
+    const colSalon = parseInt(el.mapColSalon.value, 10);
+    const colOwner = parseInt(el.mapColOwner.value, 10);
+    const colEmail = parseInt(el.mapColEmail.value, 10);
+    const colRegion = parseInt(el.mapColRegion.value, 10);
+    const colNote = parseInt(el.mapColNote.value, 10);
+    const dupMode = el.importDuplicateMode.value;
+
+    el.btnConfirmImport.disabled = true;
+    el.btnConfirmImport.textContent = "⏳ Đang xử lý Import...";
+
+    let maxOrder = state.allLeads.reduce((m, item) => Math.max(m, item.orderIndex || 0), 7445);
+    const nowIso = new Date().toISOString();
+    const repName = window.NailCRMDB.getRepName();
+    const toSave = [];
+    let addedCount = 0;
+    let mergedCount = 0;
+    let skippedDup = 0;
+    let invalidCount = 0;
+
+    for (let i = 0; i < parsed.dataRows.length; i++) {
+      const row = parsed.dataRows[i];
+      const phone10 = window.NailAreaEngine.normalizeUSPhone(row[colPhone]);
+      if (phone10.length !== 10) {
+        invalidCount++;
+        continue;
+      }
+
+      const salonVal = colSalon >= 0 && row[colSalon] ? String(row[colSalon]).trim() : "";
+      const ownerVal = colOwner >= 0 && row[colOwner] ? String(row[colOwner]).trim() : "";
+      const emailVal = colEmail >= 0 && row[colEmail] ? String(row[colEmail]).trim() : "";
+      const regionVal = colRegion >= 0 && row[colRegion] ? String(row[colRegion]).trim() : "";
+      const noteVal = colNote >= 0 && row[colNote] ? String(row[colNote]).trim() : "";
+
+      if (state.phoneMap.has(phone10)) {
+        if (dupMode === "merge") {
+          const exist = state.phoneMap.get(phone10);
+          let changed = false;
+          if (salonVal && !exist.salonName) { exist.salonName = salonVal; changed = true; }
+          if (ownerVal && !exist.ownerName) { exist.ownerName = ownerVal; changed = true; }
+          if (emailVal && !exist.email) { exist.email = emailVal; changed = true; }
+          if (regionVal && (!exist.region || exist.region.includes("Chưa xác định"))) { exist.region = regionVal; changed = true; }
+          if (noteVal) {
+            if (!Array.isArray(exist.callLogs)) exist.callLogs = [];
+            exist.callLogs.unshift({ id: `log_imp_${Date.now()}_${i}`, at: nowIso, by: repName, note: `[Import] ${noteVal}`, tags: [], stageTo: exist.status });
+            changed = true;
+          }
+          if (changed) {
+            exist.updatedAt = nowIso;
+            exist.updatedBy = repName;
+            enrichLeadRuntime(exist);
+            toSave.push(exist);
+            mergedCount++;
+          } else {
+            skippedDup++;
+          }
+        } else {
+          skippedDup++;
+        }
+        continue;
+      }
+
+      maxOrder++;
+      const newLead = window.NailCRMDB.createLeadFromPhone(phone10, maxOrder, {
+        salonName: salonVal,
+        ownerName: ownerVal,
+        email: emailVal,
+        region: regionVal || undefined,
+        status: "raw",
+        updatedAt: nowIso,
+        updatedBy: repName,
+        callLogs: noteVal
+          ? [{ id: `log_imp_${Date.now()}_${i}`, at: nowIso, by: repName, note: noteVal, tags: [], stageTo: "raw" }]
+          : []
+      });
+      enrichLeadRuntime(newLead);
+      state.allLeads.push(newLead);
+      state.leadMap.set(newLead.id, newLead);
+      state.phoneMap.set(newLead.phone, newLead);
+      toSave.push(newLead);
+      addedCount++;
+    }
+
+    if (toSave.length > 0) {
+      await window.NailCRMDB.putLeadsBatch(toSave);
+    }
+
+    el.btnConfirmImport.disabled = false;
+    el.btnConfirmImport.textContent = "📥 Bắt Đầu Import Dữ Liệu";
+    el.importModalBackdrop.hidden = true;
+    state.importParsed = null;
+    el.importPreviewArea.hidden = true;
+    el.importFileInput.value = "";
+
+    refreshDashboardAndTabs(["raw"]);
+    populateDynamicFilterOptions();
+    applyFiltersAndRender();
+
+    showSimpleToast(
+      `✓ Import hoàn tất: Thêm mới ${addedCount.toLocaleString("vi-VN")}, cập nhật ${mergedCount.toLocaleString("vi-VN")}, bỏ qua ${skippedDup.toLocaleString("vi-VN")} trùng${invalidCount ? `, ${invalidCount} dòng không phải SĐT 10 số` : ""}.`
+    );
+  }
+
+  // ==================== EXPORT EXCEL (.XLSX) & CSV (CÓ CỘT EMAIL) ====================
+  function openExportModal() {
+    el.exportAllCount.textContent = state.allLeads.length.toLocaleString("vi-VN");
+    el.exportTabName.textContent = STAGES[state.activeTab].shortName;
+    el.exportTabCount.textContent = state.filteredLeads.length.toLocaleString("vi-VN");
+    const contacted = state.allLeads.filter((l) => l.status !== "raw" || l.callCount > 0 || l.salonName || l.email).length;
+    el.exportContactedCount.textContent = contacted.toLocaleString("vi-VN");
+    el.exportModalBackdrop.hidden = false;
+  }
+
+  function getLeadsForExportScope() {
+    const scopeEl = document.querySelector('input[name="exportScope"]:checked');
+    const scope = scopeEl ? scopeEl.value : "all";
+    if (scope === "current_tab") {
+      return state.filteredLeads;
+    }
+    if (scope === "contacted_only") {
+      return state.allLeads.filter((l) => l.status !== "raw" || l.callCount > 0 || l.salonName || l.email);
+    }
+    return [...state.allLeads].sort((a, b) => (a.orderIndex || 0) - (b.orderIndex || 0));
+  }
+
+  function buildExportRows(leads) {
+    return leads.map((l, idx) => {
+      const area = l._area || window.NailAreaEngine.lookupAreaInfo(l.phone);
+      const stCfg = STAGES[l.status] || STAGES.raw;
+      const latestNote = l.callLogs && l.callLogs.length > 0 ? l.callLogs[0].note : "";
+      const fullHistory = Array.isArray(l.callLogs)
+        ? l.callLogs.map((lg) => `[${formatDateTimeVN(lg.at)}${lg.by ? " - " + lg.by : ""}] ${lg.note}`).join(" | ")
+        : "";
+      return {
+        "STT": l.isDemo ? `DEMO_${idx + 1}` : l.orderIndex,
+        "Số điện thoại": l.phone,
+        "Định dạng Mỹ": l._formattedPhone,
+        "Tên tiệm Nail": l.salonName || "",
+        "Tên chủ tiệm": l.ownerName || "",
+        "Email khách hàng": l.email || "",
+        "Mã Bang": l.stateCode || area.stateCode,
+        "Khu vực / Tiểu bang": l.region || area.regionName,
+        "Múi giờ": area.tzShort,
+        "Mức độ tiềm năng": stCfg.shortName,
+        "Số lần gọi": l.callCount || 0,
+        "Thẻ Quick Tags": Array.isArray(l.tags) ? l.tags.join(", ") : "",
+        "Lịch hẹn gọi lại": l.followUpAt ? formatDateTimeVN(l.followUpAt) : "",
+        "Giá trị HĐ ($)": l.dealValue || 0,
+        "Gói dịch vụ chốt": l.dealPackage || "",
+        "Người cập nhật": l.updatedBy || "",
+        "Ghi chú gần nhất": latestNote,
+        "Toàn bộ lịch sử gọi": fullHistory
+      };
+    });
+  }
+
+  function exportToCSV() {
+    const leads = getLeadsForExportScope();
+    const rows = buildExportRows(leads);
+    if (rows.length === 0) {
+      showSimpleToast("Không có dữ liệu nào để xuất!");
+      return;
+    }
+    const headers = Object.keys(rows[0]);
+    const csvLines = [headers.join(",")];
+    for (const r of rows) {
+      const line = headers
+        .map((h) => {
+          const val = String(r[h] !== undefined ? r[h] : "").replace(/"/g, '""');
+          return `"${val}"`;
+        })
+        .join(",");
+      csvLines.push(line);
+    }
+    const blob = new Blob(["\uFEFF" + csvLines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+    triggerDownload(blob, `NailFlow_CRM_Backup_${getLocalTodayDateStr()}.csv`);
+    el.exportModalBackdrop.hidden = true;
+    showSimpleToast(`✓ Đã xuất ${rows.length.toLocaleString("vi-VN")} khách hàng ra file CSV!`);
+  }
+
+  function exportToXLSX() {
+    if (!window.XLSX) {
+      exportToCSV();
+      return;
+    }
+    const leads = getLeadsForExportScope();
+    const rows = buildExportRows(leads);
+    if (rows.length === 0) {
+      showSimpleToast("Không có dữ liệu nào để xuất!");
+      return;
+    }
+
+    const wb = window.XLSX.utils.book_new();
+    const wsLeads = window.XLSX.utils.json_to_sheet(rows);
+    wsLeads["!cols"] = [
+      { wch: 8 }, { wch: 14 }, { wch: 16 }, { wch: 26 }, { wch: 18 }, { wch: 26 },
+      { wch: 9 }, { wch: 30 }, { wch: 9 }, { wch: 18 }, { wch: 11 },
+      { wch: 28 }, { wch: 18 }, { wch: 14 }, { wch: 32 }, { wch: 15 }, { wch: 38 }, { wch: 52 }
+    ];
+    window.XLSX.utils.book_append_sheet(wb, wsLeads, "Danh_Sach_Khach_Hang");
+
+    const summaryRows = STAGE_ORDER.map((sk) => {
+      const count = state.allLeads.filter((l) => l.status === sk).length;
+      return {
+        "Trang Pipeline": `${STAGES[sk].step} - ${STAGES[sk].shortName}`,
+        "Số lượng khách": count,
+        "Tỷ trọng (%)": state.allLeads.length ? ((count / state.allLeads.length) * 100).toFixed(2) + "%" : "0%"
+      };
+    });
+    const wsSummary = window.XLSX.utils.json_to_sheet(summaryRows);
+    wsSummary["!cols"] = [{ wch: 32 }, { wch: 16 }, { wch: 15 }];
+    window.XLSX.utils.book_append_sheet(wb, wsSummary, "Thong_Ke_Pipeline");
+
+    window.XLSX.writeFile(wb, `NailFlow_CRM_Backup_${getLocalTodayDateStr()}.xlsx`);
+    el.exportModalBackdrop.hidden = true;
+    showSimpleToast(`✓ Đã xuất ${rows.length.toLocaleString("vi-VN")} khách hàng ra file Excel (.xlsx)!`);
+  }
+
+  function triggerDownload(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+
+  // ==================== QUẢN LÝ DATA MẪU DEMO & RESET ====================
+  async function removeDemoLeadsOnly() {
+    const demoIds = state.allLeads.filter((l) => l.isDemo).map((l) => l.id);
+    if (demoIds.length === 0) {
+      showSimpleToast("Hiện tại không còn dữ liệu Mẫu nào — Kho đang chứa 100% dữ liệu thật!");
+      return;
+    }
+    await window.NailCRMDB.deleteLeadsByIds(demoIds);
+    await window.NailCRMDB.setMeta("include_demo", false);
+    state.allLeads = state.allLeads.filter((l) => !l.isDemo);
+    rebuildLookupMaps();
+    if (state.activeDrawerLeadId && demoIds.includes(state.activeDrawerLeadId)) {
+      closeCallDrawer();
+    }
+    refreshDashboardAndTabs();
+    populateDynamicFilterOptions();
+    applyFiltersAndRender();
+    el.dataToolsModalBackdrop.hidden = true;
+    showSimpleToast(`🧹 Đã xóa ${demoIds.length} khách Mẫu! Hệ thống hiện giữ chuẩn ${state.allLeads.length.toLocaleString("vi-VN")} SĐT thật.`);
+  }
+
+  async function restoreDemoLeads() {
+    const existingDemoIds = new Set(state.allLeads.filter((l) => l.isDemo).map((l) => l.id));
+    const demos = window.NailCRMDB.buildDemoLeads().filter((d) => !existingDemoIds.has(d.id));
+    if (demos.length === 0) {
+      showSimpleToast("12 khách hàng Mẫu Demo đã có sẵn trong hệ thống!");
+      return;
+    }
+    await window.NailCRMDB.putLeadsBatch(demos);
+    state.hideDemoBanner = false;
+    for (const d of demos) {
+      enrichLeadRuntime(d);
+      state.allLeads.unshift(d);
+    }
+    rebuildLookupMaps();
+    refreshDashboardAndTabs();
+    populateDynamicFilterOptions();
+    applyFiltersAndRender();
+    el.dataToolsModalBackdrop.hidden = true;
+    showSimpleToast("✨ Đã nạp lại 12 khách hàng Mẫu ở các Trang 2 → 7!");
+  }
+
+  async function factoryResetDatabase() {
+    const ok = window.confirm(
+      "Bạn có chắc chắn muốn khôi phục toàn bộ kho dữ liệu về trạng thái ban đầu (7.445 SĐT gốc tại Trang 1)? Mọi ghi chú thử nghiệm chưa Export sẽ bị xóa."
+    );
+    if (!ok) return;
+    el.dataToolsModalBackdrop.hidden = true;
+    el.bootLoader.hidden = false;
+    el.bootStatus.textContent = "Đang khôi phục 7.445 SĐT gốc...";
+    el.bootProgressBar.style.width = "20%";
+
+    await window.NailCRMDB.clearAllLeads();
+    await window.NailCRMDB.setMeta("seeded_v1", false);
+    const fresh = await window.NailCRMDB.initAndSeedIfEmpty((done, total) => {
+      el.bootProgressBar.style.width = `${Math.round((done / total) * 100)}%`;
+    });
+
+    state.allLeads = fresh;
+    state.activeTab = "raw";
+    state.currentPage = 1;
+    state.hideDemoBanner = false;
+    rebuildLookupMaps();
+    refreshDashboardAndTabs();
+    populateDynamicFilterOptions();
+    applyFiltersAndRender();
+    el.bootLoader.hidden = true;
+    showSimpleToast("🔄 Đã khôi phục kho dữ liệu 7.445 SĐT về mặc định ban đầu!");
+  }
+
+  // ==================== EVENT BINDINGS ====================
+  function bindEvents() {
+    // Đổi tên hiển thị Nhân viên Sale khi làm việc chung qua Link Online
+    el.btnRepName.addEventListener("click", () => {
+      const current = window.NailCRMDB.getRepName();
+      const next = window.prompt("Nhập tên hiển thị của bạn (sẽ gắn kèm trên mỗi lịch sử cuộc gọi khi làm việc chung qua Link Online):", current);
+      if (next !== null) {
+        const saved = window.NailCRMDB.setRepName(next);
+        el.repNameText.textContent = saved;
+        showSimpleToast(`👤 Đã cập nhật tên người gọi: ${saved}`);
+      }
+    });
+
+    // Push Notifications Modal
+    el.btnOpenPushModal.addEventListener("click", () => {
+      if (window.NailPushReminder) renderPushStatusUI(window.NailPushReminder.getStatus());
+      el.pushModalBackdrop.hidden = false;
+    });
+    const closePushModal = () => { el.pushModalBackdrop.hidden = true; };
+    el.btnClosePushModal.addEventListener("click", closePushModal);
+    el.btnDonePushModal.addEventListener("click", closePushModal);
+
+    el.btnRequestPushPerm.addEventListener("click", async () => {
+      if (!window.NailPushReminder) return;
+      const perm = await window.NailPushReminder.requestPermission();
+      renderPushStatusUI(window.NailPushReminder.getStatus());
+      if (perm === "granted") {
+        showSimpleToast("🔔 Đã bật Thông báo đẩy ngoài màn hình thành công!");
+      }
+    });
+
+    el.chkPushEnabled.addEventListener("change", () => {
+      window.NailPushReminder.updateSettings({ enabled: el.chkPushEnabled.checked });
+    });
+    el.chkPushSound.addEventListener("change", () => {
+      window.NailPushReminder.updateSettings({ soundEnabled: el.chkPushSound.checked });
+    });
+    el.chkPushPre5.addEventListener("change", () => {
+      window.NailPushReminder.updateSettings({ preAlert5Min: el.chkPushPre5.checked });
+    });
+    el.btnTestPushNow.addEventListener("click", async () => {
+      const sample = state.filteredLeads[0] || state.allLeads[0];
+      await window.NailPushReminder.sendTestNotification(sample);
+      showSimpleToast("🔔 Đã bắn thử Thông báo đẩy & Chuông nhắc hẹn!");
+    });
+
+    // Share Online Modal
+    el.btnOpenShareModal.addEventListener("click", openShareOnlineModal);
+    const closeShareModal = () => { el.shareModalBackdrop.hidden = true; };
+    el.btnCloseShareModal.addEventListener("click", closeShareModal);
+    el.btnDoneShareModal.addEventListener("click", closeShareModal);
+
+    el.btnCopyShareLink.addEventListener("click", () => {
+      copyTextWithFeedback(el.shareCurrentLinkInput.value, el.btnCopyShareLink, "✓ Đã Copy Link!");
+    });
+
+    el.btnSyncNowManual.addEventListener("click", async () => {
+      el.btnSyncNowManual.textContent = "⏳ Đang đồng bộ...";
+      await window.NailCRMDB.pullOnlineDelta(true);
+      el.btnSyncNowManual.textContent = "✓ Đã đồng bộ";
+      setTimeout(() => { el.btnSyncNowManual.textContent = "🔄 Đồng bộ ngay"; }, 1400);
+    });
+
+    el.btnConnectCloudRoom.addEventListener("click", async () => {
+      const urlVal = el.cloudDbUrlInput.value.trim();
+      const roomVal = el.cloudRoomInput.value.trim() || "team-nail-1";
+      if (!urlVal) {
+        el.cloudStatusMsg.hidden = false;
+        el.cloudStatusMsg.className = "cloud-status-msg is-err";
+        el.cloudStatusMsg.textContent = "Vui lòng nhập URL Firebase Realtime Database (bắt đầu bằng https://...).";
+        return;
+      }
+      el.btnConnectCloudRoom.disabled = true;
+      el.btnConnectCloudRoom.textContent = "⏳ Đang kết nối...";
+      const res = await window.NailCRMDB.configureCloudRoom(urlVal, roomVal);
+      el.btnConnectCloudRoom.disabled = false;
+      el.btnConnectCloudRoom.textContent = "☁️ Kết nối & Tạo Link";
+
+      el.cloudStatusMsg.hidden = false;
+      if (res.ok) {
+        el.cloudStatusMsg.className = "cloud-status-msg";
+        el.cloudStatusMsg.textContent = "✅ Kết nối Cloud thành công! Hãy bấm 'Copy Link Chia Sẻ' ở phía trên để gửi cho đồng nghiệp.";
+        const newLink = window.NailCRMDB.buildShareableLink();
+        el.shareCurrentLinkInput.value = newLink;
+        el.btnDisconnectCloudRoom.hidden = false;
+        if (el.btnPushAll7445Cloud) el.btnPushAll7445Cloud.hidden = false;
+        el.shareLivePill.textContent = `🟢 Đang kết nối Cloud Room (${roomVal})`;
+      } else {
+        el.cloudStatusMsg.className = "cloud-status-msg is-err";
+        el.cloudStatusMsg.textContent = "❌ " + (res.error || "Kết nối thất bại");
+      }
+    });
+
+    if (el.btnPushAll7445Cloud) {
+      el.btnPushAll7445Cloud.addEventListener("click", async () => {
+        el.btnPushAll7445Cloud.disabled = true;
+        el.cloudStatusMsg.hidden = false;
+        el.cloudStatusMsg.className = "cloud-status-msg";
+        el.cloudStatusMsg.textContent = "⏳ Đang đồng bộ toàn bộ 7.445+ SĐT lên Firebase Realtime Database (0%)...";
+        const res = await window.NailCRMDB.syncAllLeadsToFirebase((done, total) => {
+          const pct = Math.round((done / Math.max(1, total)) * 100);
+          el.cloudStatusMsg.textContent = `⏳ Đang đồng bộ ${done.toLocaleString("vi-VN")} / ${total.toLocaleString("vi-VN")} SĐT lên Firebase (${pct}%)...`;
+        });
+        el.btnPushAll7445Cloud.disabled = false;
+        if (res.ok) {
+          el.cloudStatusMsg.textContent = `✅ Đã đồng bộ trọn vẹn ${res.count.toLocaleString("vi-VN")} khách hàng lên Firebase Realtime Database!`;
+          showSimpleToast(`☁️ Đã đẩy xong ${res.count.toLocaleString("vi-VN")} khách hàng lên Firebase!`);
+        } else {
+          el.cloudStatusMsg.className = "cloud-status-msg is-err";
+          el.cloudStatusMsg.textContent = "❌ " + (res.error || "Lỗi đồng bộ");
+        }
+      });
+    }
+
+    el.btnDisconnectCloudRoom.addEventListener("click", async () => {
+      await window.NailCRMDB.configureCloudRoom("", "");
+      openShareOnlineModal();
+      showSimpleToast("Đã ngắt kết nối Cloud Room.");
+    });
+
+    // Pipeline Tabs
+    el.pipelineTabs.addEventListener("click", (e) => {
+      const btn = e.target.closest(".pipe-tab");
+      if (!btn) return;
+      const nextTab = btn.dataset.tab;
+      if (nextTab && STAGES[nextTab]) {
+        state.activeTab = nextTab;
+        state.currentPage = 1;
+        applyFiltersAndRender();
+      }
+    });
+
+    document.querySelectorAll(".kpi-card[data-jump-tab]").forEach((card) => {
+      card.addEventListener("click", () => {
+        const target = card.dataset.jumpTab;
+        if (target && STAGES[target]) {
+          state.activeTab = target;
+          state.currentPage = 1;
+          applyFiltersAndRender();
+        }
+      });
+    });
+
+    el.btnEditDailyGoal.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      const input = window.prompt("Nhập mục tiêu số cuộc gọi mỗi ngày của đội Sale:", String(state.dailyGoal));
+      if (input !== null) {
+        const num = parseInt(input, 10);
+        if (num > 0 && num <= 10000) {
+          state.dailyGoal = num;
+          await window.NailCRMDB.setMeta("daily_goal", num);
+          refreshDashboardAndTabs();
+        }
+      }
+    });
+
+    el.kpiDueTodayMini.addEventListener("click", () => {
+      state.onlyDueToday = true;
+      if (state.activeTab === "raw" || state.activeTab === "won" || state.activeTab === "lost") {
+        state.activeTab = "callback";
+      }
+      state.currentPage = 1;
+      applyFiltersAndRender();
+    });
+
+    el.btnRemoveDemoQuick.addEventListener("click", removeDemoLeadsOnly);
+    el.btnHideDemoBanner.addEventListener("click", () => {
+      state.hideDemoBanner = true;
+      el.demoBanner.hidden = true;
+    });
+
+    el.btnStartPowerCall.addEventListener("click", () => {
+      if (state.filteredLeads.length === 0) {
+        showSimpleToast("Danh sách hiện tại đang trống!");
+        return;
+      }
+      const startIndex = (state.currentPage - 1) * state.pageSize;
+      const firstOnPage = state.filteredLeads[startIndex] || state.filteredLeads[0];
+      openCallDrawer(firstOnPage.id);
+    });
+
+    let searchTimer = null;
+    el.searchInput.addEventListener("input", () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => {
+        state.searchQuery = el.searchInput.value;
+        state.currentPage = 1;
+        applyFiltersAndRender();
+      }, 60);
+    });
+
+    el.btnClearSearch.addEventListener("click", () => {
+      state.searchQuery = "";
+      el.searchInput.value = "";
+      state.currentPage = 1;
+      applyFiltersAndRender();
+      el.searchInput.focus();
+    });
+
+    el.filterState.addEventListener("change", () => {
+      state.filterState = el.filterState.value;
+      state.currentPage = 1;
+      applyFiltersAndRender();
+    });
+    el.filterTimezone.addEventListener("change", () => {
+      state.filterTimezone = el.filterTimezone.value;
+      state.currentPage = 1;
+      applyFiltersAndRender();
+    });
+    el.filterTag.addEventListener("change", () => {
+      state.filterTag = el.filterTag.value;
+      state.currentPage = 1;
+      applyFiltersAndRender();
+    });
+    el.btnFilterDueToday.addEventListener("click", () => {
+      state.onlyDueToday = !state.onlyDueToday;
+      state.currentPage = 1;
+      applyFiltersAndRender();
+    });
+    el.sortSelect.addEventListener("change", () => {
+      state.sortBy = el.sortSelect.value;
+      state.currentPage = 1;
+      applyFiltersAndRender();
+    });
+
+    const resetAllFilters = () => {
+      state.searchQuery = "";
+      state.filterState = "";
+      state.filterTimezone = "";
+      state.filterTag = "";
+      state.onlyDueToday = false;
+      el.searchInput.value = "";
+      el.filterState.value = "";
+      el.filterTimezone.value = "";
+      el.filterTag.value = "";
+      state.currentPage = 1;
+      applyFiltersAndRender();
+    };
+    el.btnResetFilters.addEventListener("click", resetAllFilters);
+    el.btnEmptyAction.addEventListener("click", resetAllFilters);
+
+    // Table Delegation
+    el.leadsTableBody.addEventListener("click", (e) => {
+      const actionEl = e.target.closest("[data-action]");
+      if (!actionEl) return;
+      const action = actionEl.dataset.action;
+
+      if (action === "copy10" || action === "copyPlus1") {
+        e.preventDefault();
+        copyTextWithFeedback(actionEl.dataset.phone, actionEl);
+      } else if (action === "call") {
+        openCallDrawer(actionEl.dataset.id);
+      } else if (action === "open-drawer") {
+        openCallDrawer(actionEl.dataset.id);
+      } else if (action === "inline-edit") {
+        startInlineEdit(actionEl, actionEl.dataset.id, actionEl.dataset.field);
+      }
+    });
+
+    el.leadsTableBody.addEventListener("change", (e) => {
+      const sel = e.target.closest('select[data-action="route-select"]');
+      if (!sel) return;
+      requestStageChange(sel.dataset.id, sel.value, { source: "table" });
+    });
+
+    // Pagination
+    el.pageSizeSelect.addEventListener("change", () => {
+      state.pageSize = parseInt(el.pageSizeSelect.value, 10) || 50;
+      state.currentPage = 1;
+      applyFiltersAndRender();
+    });
+    el.pageButtons.addEventListener("click", (e) => {
+      const btn = e.target.closest(".pg-btn");
+      if (!btn || btn.disabled) return;
+      const p = parseInt(btn.dataset.page, 10);
+      if (p >= 1) {
+        state.currentPage = p;
+        applyFiltersAndRender();
+        window.scrollTo({ top: el.pipelineTabs.offsetTop - 70, behavior: "smooth" });
+      }
+    });
+    el.pageJumpInput.addEventListener("change", () => {
+      const p = parseInt(el.pageJumpInput.value, 10);
+      if (p >= 1) {
+        state.currentPage = p;
+        applyFiltersAndRender();
+      }
+    });
+
+    // Call Cockpit Drawer events
+    el.btnCloseDrawer.addEventListener("click", closeCallDrawer);
+    el.drawerBackdrop.addEventListener("click", closeCallDrawer);
+    el.btnPrevLead.addEventListener("click", () => navigateDrawerLead(-1));
+    el.btnNextLead.addEventListener("click", () => navigateDrawerLead(1));
+    el.chkAutoNext.addEventListener("change", () => {
+      state.autoNextOnRoute = el.chkAutoNext.checked;
+    });
+
+    el.btnDrawerCopy10.addEventListener("click", () => {
+      const lead = state.leadMap.get(state.activeDrawerLeadId);
+      if (lead) copyTextWithFeedback(lead.phone, el.btnDrawerCopy10);
+    });
+    el.btnDrawerCopyPlus1.addEventListener("click", () => {
+      const lead = state.leadMap.get(state.activeDrawerLeadId);
+      if (lead) copyTextWithFeedback(`+1${lead.phone}`, el.btnDrawerCopyPlus1);
+    });
+
+    el.btnCopyDrawerEmail.addEventListener("click", () => {
+      const val = el.drawerEmail.value.trim();
+      if (val) copyTextWithFeedback(val, el.btnCopyDrawerEmail, "✓ Đã copy");
+    });
+
+    let drawerFieldTimer = null;
+    const onDrawerInfoInput = () => {
+      updateDrawerEmailActionVisibility(el.drawerEmail.value);
+      clearTimeout(drawerFieldTimer);
+      drawerFieldTimer = setTimeout(saveDrawerFieldAuto, 350);
+    };
+    el.drawerSalonName.addEventListener("input", onDrawerInfoInput);
+    el.drawerOwnerName.addEventListener("input", onDrawerInfoInput);
+    el.drawerEmail.addEventListener("input", onDrawerInfoInput);
+    el.drawerRegionInput.addEventListener("input", onDrawerInfoInput);
+
+    el.btnEditWonDeal.addEventListener("click", () => {
+      const lead = state.leadMap.get(state.activeDrawerLeadId);
+      if (lead) requestStageChange(lead.id, "won", { forceEditWon: true });
+    });
+
+    el.drawerQuickTags.addEventListener("click", (e) => {
+      const qbtn = e.target.closest("[data-qtag]");
+      if (!qbtn) return;
+      toggleQuickTagOnActiveLead(qbtn.dataset.qtag);
+    });
+
+    document.querySelectorAll(".preset-btn").forEach((btn) => {
+      btn.addEventListener("click", () => applyFollowUpPreset(btn.dataset.preset));
+    });
+    el.drawerFollowUpInput.addEventListener("change", saveFollowUpFromDrawer);
+
+    el.btnSaveCallLog.addEventListener("click", saveManualCallLogFromDrawer);
+    el.drawerNoteInput.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+        e.preventDefault();
+        saveManualCallLogFromDrawer();
+      }
+    });
+
+    el.drawerStageGrid.addEventListener("click", (e) => {
+      const sbtn = e.target.closest("[data-dstage]");
+      if (!sbtn || !state.activeDrawerLeadId) return;
+      requestStageChange(state.activeDrawerLeadId, sbtn.dataset.dstage, { source: "drawer" });
+    });
+
+    // Closed Won Modal
+    el.wonForm.addEventListener("submit", submitClosedWonForm);
+    el.btnCancelWon.addEventListener("click", cancelClosedWonModal);
+    document.querySelectorAll(".price-chip").forEach((chip) => {
+      chip.addEventListener("click", () => { el.wonValueInput.value = chip.dataset.price; });
+    });
+    document.querySelectorAll(".pkg-chip").forEach((chip) => {
+      chip.addEventListener("click", () => { el.wonPackageInput.value = chip.dataset.pkg; });
+    });
+
+    // Import Modal
+    el.btnOpenImport.addEventListener("click", () => { el.importModalBackdrop.hidden = false; });
+    const closeImport = () => { el.importModalBackdrop.hidden = true; };
+    el.btnCloseImport.addEventListener("click", closeImport);
+    el.btnCancelImport.addEventListener("click", closeImport);
+    el.btnTriggerFileSelect.addEventListener("click", (e) => {
+      e.stopPropagation();
+      el.importFileInput.click();
+    });
+    el.importDropzone.addEventListener("click", () => el.importFileInput.click());
+    el.importFileInput.addEventListener("change", () => {
+      if (el.importFileInput.files && el.importFileInput.files[0]) {
+        handleImportFileSelected(el.importFileInput.files[0]);
+      }
+    });
+    el.importDropzone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      el.importDropzone.classList.add("dragover");
+    });
+    el.importDropzone.addEventListener("dragleave", () => {
+      el.importDropzone.classList.remove("dragover");
+    });
+    el.importDropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      el.importDropzone.classList.remove("dragover");
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+        handleImportFileSelected(e.dataTransfer.files[0]);
+      }
+    });
+    el.btnConfirmImport.addEventListener("click", executeImportConfirmed);
+
+    // Export Modal
+    el.btnOpenExport.addEventListener("click", openExportModal);
+    el.btnCloseExport.addEventListener("click", () => { el.exportModalBackdrop.hidden = true; });
+    el.btnCancelExport.addEventListener("click", () => { el.exportModalBackdrop.hidden = true; });
+    el.btnDoExportCSV.addEventListener("click", exportToCSV);
+    el.btnDoExportXLSX.addEventListener("click", exportToXLSX);
+
+    // Add Lead Modal
+    el.btnOpenAddLead.addEventListener("click", () => {
+      el.newLeadStage.value = state.activeTab === "won" || state.activeTab === "lost" ? "raw" : state.activeTab;
+      el.addLeadModalBackdrop.hidden = false;
+      setTimeout(() => el.newLeadPhone.focus(), 50);
+    });
+    const closeAdd = () => { el.addLeadModalBackdrop.hidden = true; };
+    el.btnCloseAddLead.addEventListener("click", closeAdd);
+    el.btnCancelAddLead.addEventListener("click", closeAdd);
+    el.newLeadPhone.addEventListener("input", () => {
+      const clean = window.NailAreaEngine.normalizeUSPhone(el.newLeadPhone.value);
+      if (clean.length >= 3) {
+        const info = window.NailAreaEngine.lookupAreaInfo(clean);
+        el.newLeadAreaPreview.textContent = `📍 Mã vùng ${info.areaCode}: ${info.stateCode} — ${info.regionName} (${info.tzLabel})`;
+      } else {
+        el.newLeadAreaPreview.textContent = "Nhập 3 số đầu để tự nhận diện bang...";
+      }
+    });
+    el.addLeadForm.addEventListener("submit", handleAddNewLead);
+
+    // Data Tools Modal
+    el.btnOpenDataTools.addEventListener("click", () => { el.dataToolsModalBackdrop.hidden = false; });
+    el.btnCloseDataTools.addEventListener("click", () => { el.dataToolsModalBackdrop.hidden = true; });
+    el.btnDoneDataTools.addEventListener("click", () => { el.dataToolsModalBackdrop.hidden = true; });
+    el.btnToolClearDemo.addEventListener("click", removeDemoLeadsOnly);
+    el.btnToolRestoreDemo.addEventListener("click", restoreDemoLeads);
+    el.btnToolFactoryReset.addEventListener("click", factoryResetDatabase);
+
+    // Keyboard Shortcuts
+    document.addEventListener("keydown", (e) => {
+      const tag = (e.target && e.target.tagName) || "";
+      const isTyping = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+
+      if (e.key === "/" && !isTyping) {
+        e.preventDefault();
+        el.searchInput.focus();
+      } else if (e.key === "Escape") {
+        if (!el.wonModalBackdrop.hidden) cancelClosedWonModal();
+        else if (!el.pushModalBackdrop.hidden) el.pushModalBackdrop.hidden = true;
+        else if (!el.shareModalBackdrop.hidden) el.shareModalBackdrop.hidden = true;
+        else if (!el.importModalBackdrop.hidden) el.importModalBackdrop.hidden = true;
+        else if (!el.exportModalBackdrop.hidden) el.exportModalBackdrop.hidden = true;
+        else if (!el.addLeadModalBackdrop.hidden) el.addLeadModalBackdrop.hidden = true;
+        else if (!el.dataToolsModalBackdrop.hidden) el.dataToolsModalBackdrop.hidden = true;
+        else if (state.activeDrawerLeadId) closeCallDrawer();
+      } else if (e.altKey && e.key === "ArrowDown" && state.activeDrawerLeadId) {
+        e.preventDefault();
+        navigateDrawerLead(1);
+      } else if (e.altKey && e.key === "ArrowUp" && state.activeDrawerLeadId) {
+        e.preventDefault();
+        navigateDrawerLead(-1);
+      }
+    });
+  }
+
+  // ==================== BOOTSTRAP ====================
+  async function boot() {
+    cacheElements();
+    updateUSClocks();
+    setInterval(updateUSClocks, 30000);
+
+    try {
+      el.repNameText.textContent = window.NailCRMDB.getRepName();
+      window.NailCRMDB.onSyncStatusChange(renderSyncBadge);
+      window.NailCRMDB.onRemoteChange(handleRemoteDeltaArrived);
+
+      const savedGoal = await window.NailCRMDB.getMeta("daily_goal");
+      if (savedGoal && Number(savedGoal) > 0) {
+        state.dailyGoal = Number(savedGoal);
+      }
+
+      const leads = await window.NailCRMDB.initAndSeedIfEmpty((done, total) => {
+        const pct = Math.round((done / Math.max(1, total)) * 100);
+        if (el.bootProgressBar) el.bootProgressBar.style.width = `${pct}%`;
+        if (el.bootStatus) el.bootStatus.textContent = `Đang nạp ${done.toLocaleString("vi-VN")} / ${total.toLocaleString("vi-VN")} khách hàng...`;
+      });
+
+      state.allLeads = leads;
+      rebuildLookupMaps();
+
+      bindEvents();
+      refreshDashboardAndTabs();
+      populateDynamicFilterOptions();
+      applyFiltersAndRender();
+
+      // Khởi tạo động cơ Thông báo đẩy (Push Notification) nhắc lịch hẹn gọi lại
+      if (window.NailPushReminder) {
+        await window.NailPushReminder.init({
+          getLeads: () => state.allLeads,
+          onOpenLead: (leadId) => {
+            const targetLead = state.leadMap.get(leadId);
+            if (targetLead) {
+              state.activeTab = targetLead.status;
+              applyFiltersAndRender();
+              openCallDrawer(targetLead.id);
+            }
+          },
+          onSnoozeLead: (leadId, mins) => {
+            snoozeLeadCallback(leadId, mins);
+          },
+          onStatusChange: renderPushStatusUI
+        });
+      }
+
+      // Hỗ trợ mở thẳng khách hàng nếu người dùng click từ OS Push Notification (?openLead=...)
+      const urlParams = new URLSearchParams(window.location.search);
+      const openLeadParam = urlParams.get("openLead");
+      if (openLeadParam && state.leadMap.has(openLeadParam)) {
+        const target = state.leadMap.get(openLeadParam);
+        state.activeTab = target.status;
+        applyFiltersAndRender();
+        openCallDrawer(target.id);
+      }
+    } catch (err) {
+      console.error("Boot error:", err);
+      if (el.bootStatus) {
+        el.bootStatus.textContent = "Lỗi khởi tạo hệ thống: " + (err.message || err);
+      }
+      return;
+    }
+
+    if (el.bootLoader) {
+      el.bootLoader.style.opacity = "0";
+      setTimeout(() => { el.bootLoader.hidden = true; }, 220);
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", boot);
+  } else {
+    boot();
+  }
+})();
