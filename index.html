@@ -81,6 +81,10 @@
           🧾 <span>Tạo Invoice</span>
         </button>
 
+        <button type="button" class="btn btn-hostinger-header" id="btnOpenMailHeader" title="Mở trình soạn & gửi Email công ty info@simplemarketingus.com (Hostinger)">
+          ✉️ <span>Mail Hostinger</span>
+        </button>
+
         <button type="button" class="btn btn-team-manage" id="btnOpenTeamModal" title="Thêm nhân viên Sale mới, xem hiệu suất & chia data hàng loạt">
           👥 <span>Đội Sale</span>
         </button>
@@ -544,7 +548,8 @@
               <label for="drawerEmail">✉️ Email khách hàng</label>
               <div class="email-quick-actions" id="drawerEmailActions" hidden>
                 <button type="button" class="btn-mini-email" id="btnCopyDrawerEmail" title="Copy nhanh địa chỉ Email">📋 Copy Email</button>
-                <a href="#" class="btn-mini-email btn-mini-mailto" id="btnSendDrawerEmail" title="Mở trình gửi Email tới khách hàng">✉️ Gửi Email</a>
+                <button type="button" class="btn-mini-email btn-mini-hostinger" id="btnSendDrawerHostinger" title="Soạn & gửi Email từ info@simplemarketingus.com (Hostinger)">✉️ Gửi Mail Hostinger</button>
+                <a href="#" class="btn-mini-email btn-mini-mailto" id="btnSendDrawerEmail" title="Mở trình gửi Email mặc định trên máy">↗</a>
               </div>
             </div>
             <input type="email" id="drawerEmail" placeholder="VD: luxurynails.usa@gmail.com..." autocomplete="off" />
@@ -1144,6 +1149,12 @@
         </div>
 
         <div class="invoice-modal-actions">
+          <button
+            type="button"
+            class="btn btn-hostinger-send btn-xs"
+            id="btnTriggerInvoiceMailTop"
+            title="Tự động đính kèm PDF Invoice hiện tại & viết sẵn Email mẫu gửi từ info@simplemarketingus.com"
+          >✉️ Viết &amp; Gửi Email Khách</button>
           <a
             href="invoice-generator.html"
             target="_blank"
@@ -1169,6 +1180,135 @@
           src="about:blank"
           title="Simple Marketing US - Invoice Generator"
         ></iframe>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL TRÌNH SOẠN & GỬI EMAIL CÔNG TY QUA HOSTINGER (info@simplemarketingus.com) -->
+  <div id="mailModalBackdrop" class="modal-backdrop mail-modal-backdrop" hidden>
+    <div class="modal-card modal-xl mail-composer-card" role="dialog" aria-modal="true" aria-labelledby="mailModalTitle">
+      <div class="modal-header mail-modal-header">
+        <div>
+          <div class="mail-title-row">
+            <h2 id="mailModalTitle">✉️ Gửi Email Hóa Đơn — Hostinger Mail</h2>
+            <span id="mailSmtpStatusPill" class="mail-smtp-pill">🟢 info@simplemarketingus.com</span>
+          </div>
+          <p class="modal-sub">Tự động viết nội dung chuẩn mẫu Simple Marketing US (chưa chèn sẵn Link &amp; Mã QR để Sale tự chèn bên dưới trước khi gửi).</p>
+        </div>
+        <div class="mail-header-right">
+          <a href="https://mail.hostinger.com/" target="_blank" rel="noopener" class="btn btn-ghost btn-xs" title="Mở hộp thư đến Hostinger Webmail trong tab mới">🌐 Hộp thư Hostinger</a>
+          <button type="button" class="btn btn-ghost btn-xs" id="btnToggleSmtpSettings" title="Cấu hình máy chủ SMTP / Relay khi dùng từ xa">⚙️ Cấu hình SMTP</button>
+          <button type="button" class="drawer-close" id="btnCloseMailModal">✕</button>
+        </div>
+      </div>
+
+      <!-- Khối cài đặt nâng cao SMTP / Relay (ẩn mặc định, chỉ mở khi bấm ⚙️) -->
+      <div id="mailSmtpSettingsBox" class="mail-smtp-settings" hidden>
+        <div class="smtp-settings-grid">
+          <div class="form-field">
+            <label for="smtpRelayUrlInput">🌐 URL Máy chủ gửi Mail (Tự động nhận diện Local / Tunnel / Hosting PHP)</label>
+            <input type="text" id="smtpRelayUrlInput" placeholder="Để trống = Tự động (VD: http://127.0.0.1:8895 hoặc https://ten-mien.com/api.php)" />
+          </div>
+          <div class="form-field">
+            <label for="smtpUserOverrideInput">📧 Tài khoản Email Công ty (Hostinger)</label>
+            <input type="email" id="smtpUserOverrideInput" value="info@simplemarketingus.com" />
+          </div>
+          <div class="form-field">
+            <label for="smtpPassOverrideInput">🔑 Cập nhật Mật khẩu Email (Để trống nếu máy chủ đã lưu sẵn)</label>
+            <input type="password" id="smtpPassOverrideInput" placeholder="Đã lưu bảo mật trên máy chủ cục bộ" autocomplete="new-password" />
+          </div>
+        </div>
+        <div class="smtp-settings-actions">
+          <span class="smtp-security-note">🔒 Mật khẩu được lưu bảo mật riêng trên máy chủ (<code>data/smtp-config.local.json</code>), không bao giờ công khai lên GitHub.</span>
+          <button type="button" class="btn btn-soft-blue btn-xs" id="btnSaveSmtpSettings">💾 Lưu cấu hình SMTP</button>
+        </div>
+      </div>
+
+      <div class="modal-body mail-composer-body">
+        <!-- Dòng From / To / CC / Subject -->
+        <div class="mail-meta-grid">
+          <div class="mail-meta-row">
+            <span class="mail-meta-lbl">Từ (From):</span>
+            <div class="mail-from-readonly">
+              <strong>Simple Marketing US</strong> &lt;<span id="mailFromAddressText">info@simplemarketingus.com</span>&gt;
+            </div>
+          </div>
+
+          <div class="mail-meta-row">
+            <label class="mail-meta-lbl" for="mailToInput">Tới (To) *:</label>
+            <div class="mail-to-wrap">
+              <input type="email" id="mailToInput" placeholder="Nhập email khách hàng (VD: owner@nailsalon.com)..." required />
+              <button type="button" class="btn btn-ghost btn-xs" id="btnToggleCcRow" title="Thêm CC / BCC">+ CC/BCC</button>
+            </div>
+          </div>
+
+          <div class="mail-meta-row" id="mailCcBccRow" hidden>
+            <label class="mail-meta-lbl" for="mailCcInput">CC / BCC:</label>
+            <div class="mail-cc-grid">
+              <input type="text" id="mailCcInput" placeholder="CC (cách nhau dấu phẩy)..." />
+              <input type="text" id="mailBccInput" placeholder="BCC (VD: info@simplemarketingus.com)..." />
+            </div>
+          </div>
+
+          <div class="mail-meta-row">
+            <label class="mail-meta-lbl" for="mailSubjectInput">Tiêu đề:</label>
+            <input type="text" id="mailSubjectInput" placeholder="Invoice INV-2026-001 from Simple Marketing US" />
+          </div>
+        </div>
+
+        <!-- Thanh File đính kèm (Tự động đính kèm PDF Invoice + nút thêm file) -->
+        <div class="mail-attachments-bar">
+          <div class="mail-att-left">
+            <span class="mail-att-title">📎 Đính kèm:</span>
+            <div id="mailAttachmentsList" class="mail-att-chips"></div>
+          </div>
+          <div class="mail-att-actions">
+            <input type="file" id="mailExtraFileInput" accept=".pdf,.png,.jpg,.jpeg,.webp" multiple hidden />
+            <button type="button" class="btn btn-ghost btn-xs" id="btnAttachExtraFile">+ Đính kèm file</button>
+            <button type="button" class="btn btn-soft-blue btn-xs" id="btnJumpToInvoiceFromMail">🧾 Mở / Sửa Invoice PDF</button>
+          </div>
+        </div>
+
+        <!-- THANH CÔNG CỤ DÀNH CHO SALE CHÈN SAU: LINK THANH TOÁN & MÃ QR VÀO OPTION 1 -->
+        <div class="sale-insert-toolbar">
+          <div class="sale-insert-label">
+            <span>⚡ <strong>Chèn vào Option 1 (Sale chèn sau):</strong></span>
+            <small>Mặc định để trống Link &amp; QR theo yêu cầu. Dán link hoặc bấm Ctrl+V dán ảnh QR trực tiếp vào khung thư bên dưới:</small>
+          </div>
+          <div class="sale-insert-controls">
+            <input type="url" id="salePayLinkInput" placeholder="Dán link thanh toán Payoneer / Stripe vào đây (tùy chọn)..." />
+            <button type="button" class="btn btn-soft-blue btn-xs" id="btnInsertPayLink">🔗 Chèn Link vào Option 1</button>
+            <input type="file" id="saleQrFileInput" accept="image/*" hidden />
+            <button type="button" class="btn btn-soft-emerald btn-xs" id="btnInsertQrImage">📷 Chèn Ảnh Mã QR</button>
+          </div>
+        </div>
+
+        <!-- Khung Soạn Thảo Email Rich HTML (Chỉnh sửa tự do & Dán ảnh trực tiếp) -->
+        <div class="mail-editor-wrap">
+          <div
+            id="mailEditorContent"
+            class="mail-rich-editor"
+            contenteditable="true"
+            spellcheck="true"
+            aria-label="Nội dung email gửi khách hàng"
+          ></div>
+        </div>
+
+        <div id="mailSendStatusMsg" class="mail-status-banner" hidden></div>
+      </div>
+
+      <div class="modal-actions mail-modal-footer">
+        <div class="mail-footer-left">
+          <button type="button" class="btn btn-ghost" id="btnCopyRichEmail" title="Copy toàn bộ nội dung Email giữ nguyên định dạng đậm & ảnh QR">
+            📋 Copy Nội Dung Email
+          </button>
+        </div>
+        <div class="mail-footer-right">
+          <button type="button" class="btn btn-ghost" id="btnCancelMailModal">Đóng</button>
+          <button type="button" class="btn btn-hostinger-send" id="btnSendHostingerNow">
+            🚀 Gửi Email Ngay (info@simplemarketingus.com)
+          </button>
+        </div>
       </div>
     </div>
   </div>

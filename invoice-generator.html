@@ -180,6 +180,11 @@
           <span id="txt-download-pdf">Tải PDF (Chuẩn Mỹ)</span>
         </button>
 
+        <button id="btn-send-hostinger-mail" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold bg-amber-500 hover:bg-amber-600 text-slate-950 shadow-sm transition">
+          <span>✉️</span>
+          <span id="txt-send-hostinger-mail">Viết &amp; Gửi Mail Hostinger</span>
+        </button>
+
         <button id="btn-print" type="button" title="In hoặc Lưu PDF chất lượng Vector" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-white text-smNavy hover:bg-slate-100 shadow-sm transition">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/>
@@ -542,6 +547,9 @@
             </button>
             <button id="btn-quick-pdf-2" type="button" class="text-xs font-semibold text-smBlue bg-blue-50 hover:bg-blue-100 border border-blue-200 px-2.5 py-1 rounded-lg transition">
               ⬇ File PDF
+            </button>
+            <button id="btn-quick-mail-2" type="button" class="text-xs font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-300 px-2.5 py-1 rounded-lg transition">
+              ✉️ Soạn Mail Hostinger
             </button>
           </div>
         </div>
@@ -2160,6 +2168,84 @@
         });
       }
 
+      // --- BUILD PDF IN MEMORY & TRIGGER HOSTINGER EMAIL COMPOSER IN SIMPLE CRM ---
+      async function composeHostingerEmailWithInvoice() {
+        if (isExporting) return;
+        isExporting = true;
+        const txtSpan = document.getElementById('txt-send-hostinger-mail');
+        const origText = txtSpan ? txtSpan.textContent : 'Viết & Gửi Mail Hostinger';
+        if (txtSpan) txtSpan.textContent = 'Đang đính kèm PDF...';
+
+        try {
+          const canvas = await captureCleanInvoiceCanvas();
+          const imgData = canvas.toDataURL('image/png', 1.0);
+
+          const { jsPDF } = window.jspdf;
+          const pdf = new jsPDF({
+            orientation: 'portrait',
+            unit: 'pt',
+            format: 'letter',
+            compress: true
+          });
+
+          const pageWidth = pdf.internal.pageSize.getWidth();
+          const pageHeight = pdf.internal.pageSize.getHeight();
+          const imgWidth = pageWidth;
+          const imgHeight = (canvas.height * imgWidth) / canvas.width;
+
+          if (imgHeight <= pageHeight + 6) {
+            pdf.addImage(imgData, 'PNG', 0, 0, imgWidth, Math.min(imgHeight, pageHeight), undefined, 'FAST');
+          } else {
+            let heightLeft = imgHeight;
+            let position = 0;
+            pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight, undefined, 'FAST');
+            heightLeft -= pageHeight;
+            while (heightLeft > 6) {
+              position = heightLeft - imgHeight;
+              pdf.addPage('letter', 'portrait');
+              pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight, undefined, 'FAST');
+              heightLeft -= pageHeight;
+            }
+          }
+
+          const pdfDataUri = pdf.output('datauristring');
+          const fin = calculateFinancials();
+          const payload = {
+            leadId: activeCrmLeadId,
+            invNumber: (state.invNumber || 'INV-2026-001').trim(),
+            invDateFormatted: formatUSDate(state.invDate),
+            invDueFormatted: formatUSDate(state.invDue),
+            invTerms: state.invTerms || 'Due on Receipt',
+            clientName: (state.clientName || '').trim(),
+            clientAttn: (state.clientAttn || '').trim(),
+            clientPhone: (state.clientPhone || '').trim(),
+            clientEmail: (state.clientEmail || '').trim(),
+            items: JSON.parse(JSON.stringify(state.items || [])),
+            amountDueFormatted: usdFormatter.format(fin.balanceDue) + ' USD',
+            totalNumeric: fin.total,
+            pdfFilename: buildExportFilename('pdf'),
+            pdfBase64: pdfDataUri
+          };
+
+          if (window.parent && window.parent !== window) {
+            window.parent.postMessage({
+              type: 'SIMPLE_CRM_OPEN_HOSTINGER_MAIL',
+              payload: payload
+            }, '*');
+            showToast('Đã đính kèm PDF Invoice & mở trình soạn Mail Hostinger!');
+          } else {
+            pdf.save(payload.pdfFilename);
+            showToast('Đã tải PDF! Hãy mở từ trong Simple CRM để gửi trực tiếp qua Mail Hostinger.');
+          }
+        } catch (err) {
+          console.error('Compose Mail PDF Error:', err);
+          showToast('Có lỗi khi chuẩn bị PDF đính kèm email.', true);
+        } finally {
+          if (txtSpan) txtSpan.textContent = origText;
+          isExporting = false;
+        }
+      }
+
       // --- ACTION BUTTON BINDINGS ---
       function bindExportButtons() {
         document.getElementById('btn-download-png').addEventListener('click', exportInvoicePNG);
@@ -2167,6 +2253,11 @@
 
         document.getElementById('btn-download-pdf').addEventListener('click', exportInvoicePDF);
         document.getElementById('btn-quick-pdf-2').addEventListener('click', exportInvoicePDF);
+
+        const mailBtn1 = document.getElementById('btn-send-hostinger-mail');
+        const mailBtn2 = document.getElementById('btn-quick-mail-2');
+        if (mailBtn1) mailBtn1.addEventListener('click', composeHostingerEmailWithInvoice);
+        if (mailBtn2) mailBtn2.addEventListener('click', composeHostingerEmailWithInvoice);
 
         document.getElementById('btn-print').addEventListener('click', () => {
           window.print();
@@ -2313,8 +2404,11 @@
 
       window.addEventListener('message', (event) => {
         const msg = event.data;
-        if (msg && msg.type === 'SIMPLE_CRM_LOAD_LEAD') {
+        if (!msg) return;
+        if (msg.type === 'SIMPLE_CRM_LOAD_LEAD') {
           applyCrmLeadPayload(msg.payload);
+        } else if (msg.type === 'SIMPLE_CRM_TRIGGER_COMPOSE_MAIL') {
+          composeHostingerEmailWithInvoice();
         }
       });
 

@@ -118,6 +118,9 @@
     invoiceFrameReady: false,
     pendingInvoicePayload: null,
     activeInvoiceLeadId: null,
+    mailActiveLeadId: null,
+    mailAttachments: [],
+    mailEndpoints: { statusUrl: "", sendUrl: "", saveCfgUrl: "", ready: false },
     importParsed: null
   };
 
@@ -127,7 +130,7 @@
     const ids = [
       "bootLoader", "bootStatus", "bootProgressBar", "dbStatusBadge",
       "pushAlertStack", "btnRepName", "repNameText",
-      "btnOpenInvoiceHeader", "btnOpenTeamModal",
+      "btnOpenInvoiceHeader", "btnOpenMailHeader", "btnOpenTeamModal",
       "btnOpenPushModal", "pushBellIcon", "pushBtnLabel", "pushStatusDot",
       "btnOpenShareModal",
       "clockET", "clockCT", "clockPT",
@@ -151,7 +154,7 @@
       "drawerFormattedPhone", "drawerRegionInfo", "drawerCurrentStageBadge",
       "drawerCallLink", "btnDrawerCopy10", "btnDrawerCopyPlus1", "drawerSmsLink", "btnDrawerInvoice",
       "drawerSalonName", "drawerOwnerName", "drawerEmail", "drawerEmailActions",
-      "btnCopyDrawerEmail", "btnSendDrawerEmail",
+      "btnCopyDrawerEmail", "btnSendDrawerHostinger", "btnSendDrawerEmail",
       "drawerAssignedTo", "btnAssignToMeDrawer", "btnAddRepFromDrawer",
       "drawerRegionInput", "drawerAutosaveHint",
       "drawerDealBox", "drawerDealValueText", "drawerDealPkgText", "btnCreateWonInvoice", "btnEditWonDeal",
@@ -168,8 +171,14 @@
       "wonSalonInput", "wonOwnerInput", "wonEmailInput", "wonValueInput", "wonPackageInput",
       "wonNoteInput", "btnWonAndInvoice", "btnCancelWon",
       "invoiceModalBackdrop", "invoiceModalTitle", "invoiceCurrentLeadBadge",
-      "invoiceLeadSearchInput", "invoiceLeadDropdown", "btnOpenInvoiceStandalone",
+      "invoiceLeadSearchInput", "invoiceLeadDropdown", "btnTriggerInvoiceMailTop", "btnOpenInvoiceStandalone",
       "btnCloseInvoiceModal", "invoiceGeneratorFrame",
+      "mailModalBackdrop", "mailSmtpStatusPill", "btnToggleSmtpSettings", "btnCloseMailModal",
+      "mailSmtpSettingsBox", "smtpRelayUrlInput", "smtpUserOverrideInput", "smtpPassOverrideInput", "btnSaveSmtpSettings",
+      "mailFromAddressText", "mailToInput", "btnToggleCcRow", "mailCcBccRow", "mailCcInput", "mailBccInput",
+      "mailSubjectInput", "mailAttachmentsList", "mailExtraFileInput", "btnAttachExtraFile", "btnJumpToInvoiceFromMail",
+      "salePayLinkInput", "btnInsertPayLink", "saleQrFileInput", "btnInsertQrImage",
+      "mailEditorContent", "mailSendStatusMsg", "btnCopyRichEmail", "btnCancelMailModal", "btnSendHostingerNow",
       "importModalBackdrop", "btnCloseImport", "importDropzone", "importFileInput",
       "btnTriggerFileSelect", "importPreviewArea", "importFileSummary",
       "mapColPhone", "mapColSalon", "mapColOwner", "mapColEmail", "mapColRegion", "mapColNote", "mapColAssignee",
@@ -1012,7 +1021,7 @@
         : `<span class="salon-placeholder">+ Email khách hàng...</span>`;
 
       const mailtoQuickBtn = l.email
-        ? `<a href="mailto:${encodeURIComponent(l.email)}?subject=${encodeURIComponent("Thông tin dịch vụ dành cho Tiệm Nail")}" class="btn-row-mailto" title="Gửi Email nhanh tới ${escapeHtml(l.email)}">↗</a>`
+        ? `<button type="button" class="btn-row-hostinger" data-action="open-hostinger-mail" data-id="${escapeHtml(l.id)}" title="Soạn & gửi Mail Hostinger (info@simplemarketingus.com) tới ${escapeHtml(l.email)}">✉️ Gửi</button>`
         : "";
 
       const stateClass = area.isKnown ? "state-pill" : "state-pill unknown";
@@ -1727,13 +1736,17 @@
     lead.updatedAt = nowIso;
     lead.updatedBy = repName;
 
-    const totalFormatted = "$" + (Number(payload.total) || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const numericTotal = Number(payload.total !== undefined ? payload.total : payload.totalNumeric) || 0;
+    const totalFormatted = "$" + numericTotal.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const summaryPkg = payload.itemsSummary
+      || (Array.isArray(payload.items) && payload.items.map((it) => (it && it.title) || "").filter(Boolean).join(", "))
+      || "Simple Marketing US";
     if (!Array.isArray(lead.callLogs)) lead.callLogs = [];
     lead.callLogs.unshift({
       id: `log_inv_${Date.now()}`,
       at: nowIso,
       by: repName,
-      note: `🧾 Đã tạo Invoice ${payload.invNumber || ""} (${payload.format || "PDF/PNG"}) — Tổng: ${totalFormatted} • Gói: ${payload.itemsSummary || "Simple Marketing US"}`,
+      note: `🧾 Đã tạo Invoice ${payload.invNumber || ""} (${payload.format || "PDF/PNG"}) — Tổng: ${totalFormatted} • Gói: ${summaryPkg}`,
       tags: Array.isArray(lead.tags) ? [...lead.tags] : [],
       stageTo: lead.status,
       isSystemOnly: true
@@ -1745,6 +1758,467 @@
     renderTablePage();
     if (state.activeDrawerLeadId === lead.id) {
       renderDrawerContent();
+    }
+  }
+
+  // ==================== HOSTINGER MAIL ENGINE & AUTO-COMPOSED INVOICE EMAIL ====================
+  const LS_MAIL_RELAY = "simplecrm_mail_relay_url_v1";
+  const LS_MAIL_USER = "simplecrm_mail_user_v1";
+
+  function extractEnglishGreetingName(ownerRaw, salonRaw) {
+    const owner = (ownerRaw || "").trim();
+    if (owner) {
+      const parenMatch = owner.match(/\(([A-Za-z][A-Za-z\s.'-]{1,24})\)/);
+      if (parenMatch) {
+        return parenMatch[1].trim().split(/\s+/)[0];
+      }
+      const stripped = owner
+        .replace(/^(chị|chi|anh|cô|co|chú|chu|bác|bac|mr\.?|mrs\.?|ms\.?)\s+/i, "")
+        .trim();
+      if (stripped) {
+        return stripped.split(/\s+/)[0];
+      }
+    }
+    const cleanSalon = (salonRaw || "").replace(/\s*\[MẪU\]\s*/gi, "").trim();
+    if (cleanSalon) {
+      return `${cleanSalon} Team`;
+    }
+    return "there";
+  }
+
+  function cleanDisplaySalonName(salonRaw) {
+    const clean = (salonRaw || "").replace(/\s*\[MẪU\]\s*/gi, "").trim();
+    return clean || "your salon";
+  }
+
+  function formatInvoiceServiceSummary(items, fallbackPkg) {
+    if (Array.isArray(items) && items.length > 0) {
+      const valid = items.filter((it) => (it.title && it.title.trim()) || Number(it.rate) > 0);
+      if (valid.length > 0) {
+        const first = valid[0];
+        const rawTitle = (first.title || fallbackPkg || "Digital Marketing Service").trim();
+        const baseHeadline = rawTitle
+          .split(/\s+-\s+/)[0]
+          .replace(/\s+package$/i, "")
+          .trim();
+        const shortPackageLabel = baseHeadline || rawTitle.replace(/\s+package$/i, "").trim();
+
+        const lines = valid.map((it) => {
+          const t = (it.title || "Digital Marketing Service").trim();
+          const mainName = t.includes(" - ") && it.description
+            ? t.split(/\s+-\s+/)[0].trim()
+            : t;
+          const desc = (it.description || "").trim().replace(/\.+$/, "");
+          return desc ? `${mainName} (${desc})` : t;
+        });
+        return {
+          shortPackageLabel,
+          fullServiceLine: lines.join("; ")
+        };
+      }
+    }
+    const pkg = (fallbackPkg || "Nail Salon Digital Marketing").trim();
+    return {
+      shortPackageLabel: pkg.replace(/\s+package$/i, "").trim(),
+      fullServiceLine: pkg
+    };
+  }
+
+  // Xây dựng nội dung Email chuẩn 100% theo mẫu Simple Marketing US (KHÔNG gắn sẵn Link & Mã QR để Sale tự chèn sau)
+  function buildAutoInvoiceEmailTemplate(data) {
+    const d = data || {};
+    const invNumber = (d.invNumber || `INV-${new Date().getFullYear()}-001`).trim();
+    const salonClean = cleanDisplaySalonName(d.clientName || d.salonName);
+    const greetingName = extractEnglishGreetingName(d.clientAttn || d.ownerName, salonClean);
+
+    const todayUs = new Date().toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" });
+    const invDateStr = d.invDateFormatted || todayUs;
+    const invTermsStr = d.invTerms || "Net 7";
+    const invDueStr = d.invDueFormatted || todayUs;
+    const dueWithTerms = invTermsStr && invTermsStr !== "Custom"
+      ? `${invDueStr} (${invTermsStr})`
+      : invDueStr;
+
+    const svcInfo = formatInvoiceServiceSummary(d.items, d.dealPackage);
+    const amountDueStr = d.amountDueFormatted
+      || ("$" + (Number(d.totalNumeric || d.dealValue) || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " USD");
+
+    const subject = salonClean && salonClean !== "your salon"
+      ? `Invoice ${invNumber} from Simple Marketing US - ${salonClean}`
+      : `Invoice ${invNumber} from Simple Marketing US`;
+
+    const html = [
+      `<div>Hi ${escapeHtml(greetingName)},</div>`,
+      `<div><br></div>`,
+      `<div>Thank you for choosing Simple Marketing US for ${escapeHtml(salonClean)}. Please find attached <strong>Invoice ${escapeHtml(invNumber)}</strong> for your ${escapeHtml(svcInfo.shortPackageLabel)} package.</div>`,
+      `<div><br></div>`,
+      `<div>Invoice Summary</div>`,
+      `<div>Invoice Number: ${escapeHtml(invNumber)}</div>`,
+      `<div>Invoice Date: ${escapeHtml(invDateStr)}</div>`,
+      `<div>Service: ${escapeHtml(svcInfo.fullServiceLine)}</div>`,
+      `<div>Amount Due: ${escapeHtml(amountDueStr)}</div>`,
+      `<div>Due Date: ${escapeHtml(dueWithTerms)}</div>`,
+      `<div><br></div>`,
+      `<div>You can complete your payment using either of the two convenient options below:</div>`,
+      `<div><br></div>`,
+      `<div><strong>Option 1: Pay Online via Payoneer (Card or Bank Debit)</strong></div>`,
+      `<div id="mailOption1Slot"><br></div>`,
+      `<div><br></div>`,
+      `<div><strong>Option 2: ACH Bank Transfer</strong></div>`,
+      `<div>Bank Name: Citibank</div>`,
+      `<div>Bank Address: 111 Wall Street, New York, NY 10043, USA</div>`,
+      `<div>Routing (ABA): 031100209</div>`,
+      `<div>SWIFT Code: CITIUS33</div>`,
+      `<div>Account Number: 70587840002848875</div>`,
+      `<div>Beneficiary Name: Truong Pham Phu</div>`,
+      `<div><br></div>`,
+      `<div>As noted on the invoice, our service includes no contract, no hidden fees, and no cancellation fees. Once payment is completed, please feel free to reply to this email so we can confirm and get started right away for your salon.</div>`,
+      `<div><br></div>`,
+      `<div>If you have any questions, please reach out to us at 713-972-6667 or <a href="mailto:info@simplemarketingus.com">info@simplemarketingus.com</a>.</div>`,
+      `<div><br></div>`,
+      `<div>Best regards,</div>`,
+      `<div><br></div>`,
+      `<div>Simple Marketing US</div>`,
+      `<div>Phone: 713-972-6667</div>`,
+      `<div>Email: <a href="mailto:info@simplemarketingus.com">info@simplemarketingus.com</a></div>`,
+      `<div>Website: <a href="https://www.simplemarketingus.com">www.simplemarketingus.com</a></div>`
+    ].join("");
+
+    return { subject, html, invNumber, amountDueStr };
+  }
+
+  async function detectHostingerMailBackend() {
+    const customRelay = (localStorage.getItem(LS_MAIL_RELAY) || "").trim().replace(/\/+$/, "");
+    const candidates = [];
+
+    if (customRelay) {
+      if (/api\.php$/i.test(customRelay)) {
+        candidates.push({
+          statusUrl: `${customRelay}?action=mail_status`,
+          sendUrl: `${customRelay}?action=send_mail`,
+          saveCfgUrl: `${customRelay}?action=save_smtp_config`
+        });
+      } else {
+        candidates.push({
+          statusUrl: `${customRelay}/api/mail-status`,
+          sendUrl: `${customRelay}/api/send-mail`,
+          saveCfgUrl: `${customRelay}/api/save-smtp-config`
+        });
+      }
+    }
+
+    if (window.location.protocol !== "file:") {
+      candidates.push({
+        statusUrl: "/api/mail-status",
+        sendUrl: "/api/send-mail",
+        saveCfgUrl: "/api/save-smtp-config"
+      });
+      candidates.push({
+        statusUrl: "api.php?action=mail_status",
+        sendUrl: "api.php?action=send_mail",
+        saveCfgUrl: "api.php?action=save_smtp_config"
+      });
+    }
+
+    // Hỗ trợ gọi trực tiếp sang máy chủ cục bộ 127.0.0.1:8895 kể cả khi đang mở trang từ GitHub Pages trên máy tính này
+    candidates.push({
+      statusUrl: "http://127.0.0.1:8895/api/mail-status",
+      sendUrl: "http://127.0.0.1:8895/api/send-mail",
+      saveCfgUrl: "http://127.0.0.1:8895/api/save-smtp-config"
+    });
+
+    for (const c of candidates) {
+      try {
+        const res = await fetch(c.statusUrl, { cache: "no-store" });
+        if (res.ok && (res.headers.get("content-type") || "").includes("application/json")) {
+          const info = await res.json();
+          if (info && info.ok) {
+            state.mailEndpoints = {
+              statusUrl: c.statusUrl,
+              sendUrl: c.sendUrl,
+              saveCfgUrl: c.saveCfgUrl,
+              ready: true,
+              configured: Boolean(info.configured),
+              fromEmail: info.fromEmail || "info@simplemarketingus.com"
+            };
+            updateMailStatusPillUI();
+            return state.mailEndpoints;
+          }
+        }
+      } catch (e) {}
+    }
+
+    state.mailEndpoints = { statusUrl: "", sendUrl: "", saveCfgUrl: "", ready: false, configured: false, fromEmail: "info@simplemarketingus.com" };
+    updateMailStatusPillUI();
+    return state.mailEndpoints;
+  }
+
+  function updateMailStatusPillUI() {
+    if (!el.mailSmtpStatusPill) return;
+    const ep = state.mailEndpoints;
+    const addr = ep.fromEmail || localStorage.getItem(LS_MAIL_USER) || "info@simplemarketingus.com";
+    if (el.mailFromAddressText) el.mailFromAddressText.textContent = addr;
+
+    if (ep.ready && ep.configured) {
+      el.mailSmtpStatusPill.className = "mail-smtp-pill";
+      el.mailSmtpStatusPill.textContent = `🟢 Hostinger SMTP Sẵn sàng (${addr})`;
+    } else if (ep.ready && !ep.configured) {
+      el.mailSmtpStatusPill.className = "mail-smtp-pill is-warn";
+      el.mailSmtpStatusPill.textContent = `🟡 Cần nhập mật khẩu SMTP (⚙️ Cấu hình)`;
+    } else {
+      el.mailSmtpStatusPill.className = "mail-smtp-pill is-warn";
+      el.mailSmtpStatusPill.textContent = `🟡 Chế độ Copy / Cần kết nối Server SMTP`;
+    }
+  }
+
+  function renderMailAttachmentChips() {
+    if (!el.mailAttachmentsList) return;
+    if (!state.mailAttachments || state.mailAttachments.length === 0) {
+      el.mailAttachmentsList.innerHTML = `<span class="mail-att-empty">Chưa có file đính kèm (Bấm '🧾 Mở / Sửa Invoice PDF' để tự đính kèm hóa đơn)</span>`;
+      return;
+    }
+    el.mailAttachmentsList.innerHTML = state.mailAttachments.map((att, idx) => `
+      <span class="mail-att-chip">
+        📄 ${escapeHtml(att.filename)}
+        <button type="button" class="mail-att-remove" data-remove-att="${idx}" title="Gỡ file đính kèm này">✕</button>
+      </span>
+    `).join("");
+  }
+
+  async function openHostingerMailModal(opts) {
+    const o = opts || {};
+    let lead = o.leadId ? state.leadMap.get(o.leadId) : null;
+    if (!lead && o.invoicePayload && o.invoicePayload.clientPhone) {
+      const cleanPh = window.NailAreaEngine.normalizeUSPhone(o.invoicePayload.clientPhone);
+      if (cleanPh && state.phoneMap.has(cleanPh)) {
+        lead = state.phoneMap.get(cleanPh);
+      }
+    }
+    state.mailActiveLeadId = lead ? lead.id : null;
+    state.mailAttachments = [];
+
+    let tplData = {};
+    if (o.invoicePayload) {
+      const inv = o.invoicePayload;
+      tplData = inv;
+      if (inv.pdfBase64 && inv.pdfFilename) {
+        state.mailAttachments.push({
+          filename: inv.pdfFilename,
+          contentType: "application/pdf",
+          base64: inv.pdfBase64
+        });
+      }
+    } else if (lead) {
+      tplData = {
+        clientName: lead.salonName || "",
+        clientAttn: lead.ownerName || "",
+        clientEmail: lead.email || "",
+        dealPackage: lead.dealPackage || "Nail Salon Solution - 6 Months Package",
+        dealValue: lead.dealValue > 0 ? lead.dealValue : 749,
+        items: lead.dealPackage
+          ? [{ title: lead.dealPackage, description: "", qty: 1, rate: lead.dealValue || 749 }]
+          : [
+              {
+                title: "Nail Salon Solution - 6 Months Package",
+                description: "6-Month Digital Marketing & Salon Growth Package + Complimentary Ello POS System Bundle (No Contract)",
+                qty: 1,
+                rate: 749
+              }
+            ]
+      };
+    }
+
+    const composed = buildAutoInvoiceEmailTemplate(tplData);
+    const recipientEmail = (o.invoicePayload && o.invoicePayload.clientEmail) || (lead && lead.email) || "";
+
+    el.mailToInput.value = recipientEmail;
+    el.mailSubjectInput.value = composed.subject;
+    el.mailEditorContent.innerHTML = composed.html;
+    el.salePayLinkInput.value = "";
+    el.mailSendStatusMsg.hidden = true;
+    el.smtpRelayUrlInput.value = localStorage.getItem(LS_MAIL_RELAY) || "";
+    el.smtpUserOverrideInput.value = localStorage.getItem(LS_MAIL_USER) || "info@simplemarketingus.com";
+
+    renderMailAttachmentChips();
+    el.mailModalBackdrop.hidden = false;
+
+    await detectHostingerMailBackend();
+    if (!recipientEmail) {
+      setTimeout(() => el.mailToInput.focus(), 60);
+    }
+  }
+
+  function closeHostingerMailModal() {
+    if (el.mailModalBackdrop) el.mailModalBackdrop.hidden = true;
+  }
+
+  function insertPaymentLinkIntoOption1() {
+    const rawUrl = (el.salePayLinkInput.value || "").trim();
+    if (!rawUrl) {
+      el.salePayLinkInput.focus();
+      showSimpleToast("Hãy dán đường link thanh toán Payoneer / Stripe vào ô trước!");
+      return;
+    }
+    const safeHref = /^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`;
+    let slot = el.mailEditorContent.querySelector("#mailOption1Slot");
+    if (!slot) {
+      slot = document.createElement("div");
+      slot.id = "mailOption1Slot";
+      el.mailEditorContent.appendChild(slot);
+    }
+    // Xóa thẻ <br> trống ban đầu nếu có và chèn link thanh toán xanh chuẩn mẫu
+    if (slot.innerHTML.trim() === "<br>") slot.innerHTML = "";
+    const linkDiv = document.createElement("div");
+    const a = document.createElement("a");
+    a.href = safeHref;
+    a.target = "_blank";
+    a.style.color = "#1373D6";
+    a.textContent = safeHref;
+    linkDiv.appendChild(a);
+    slot.prepend(linkDiv);
+    el.salePayLinkInput.value = "";
+    showSimpleToast("🔗 Đã chèn Link thanh toán vào dưới mục Option 1!");
+  }
+
+  function insertQrDataUrlIntoOption1(dataUrl) {
+    if (!dataUrl) return;
+    let slot = el.mailEditorContent.querySelector("#mailOption1Slot");
+    if (!slot) {
+      slot = document.createElement("div");
+      slot.id = "mailOption1Slot";
+      el.mailEditorContent.appendChild(slot);
+    }
+    if (slot.innerHTML.trim() === "<br>") slot.innerHTML = "";
+    const imgWrap = document.createElement("div");
+    imgWrap.style.marginTop = "8px";
+    const img = document.createElement("img");
+    img.src = dataUrl;
+    img.alt = "Payment QR Code";
+    img.style.width = "180px";
+    img.style.height = "auto";
+    img.style.display = "block";
+    imgWrap.appendChild(img);
+    slot.appendChild(imgWrap);
+    showSimpleToast("📷 Đã chèn ảnh Mã QR vào dưới mục Option 1!");
+  }
+
+  async function copyComposedRichEmail() {
+    const htmlContent = el.mailEditorContent.innerHTML;
+    const plainContent = el.mailEditorContent.innerText;
+    try {
+      if (navigator.clipboard && window.ClipboardItem) {
+        const item = new ClipboardItem({
+          "text/html": new Blob([htmlContent], { type: "text/html" }),
+          "text/plain": new Blob([plainContent], { type: "text/plain" })
+        });
+        await navigator.clipboard.write([item]);
+      } else {
+        await navigator.clipboard.writeText(plainContent);
+      }
+      showSimpleToast("📋 Đã copy toàn bộ nội dung Email (giữ nguyên chữ đậm & ảnh QR)!");
+    } catch (e) {
+      await copyTextWithFeedback(plainContent, el.btnCopyRichEmail, "✓ Đã copy");
+    }
+  }
+
+  async function sendHostingerEmailNow() {
+    const toVal = (el.mailToInput.value || "").trim();
+    if (!toVal || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(toVal.split(/[,;]/)[0].trim())) {
+      el.mailSendStatusMsg.hidden = false;
+      el.mailSendStatusMsg.className = "mail-status-banner is-err";
+      el.mailSendStatusMsg.textContent = "⚠️ Vui lòng nhập địa chỉ Email khách hàng hợp lệ ở ô 'Tới (To)'.";
+      el.mailToInput.focus();
+      return;
+    }
+
+    if (!state.mailEndpoints.ready) {
+      await detectHostingerMailBackend();
+    }
+    if (!state.mailEndpoints.ready || !state.mailEndpoints.sendUrl) {
+      el.mailSendStatusMsg.hidden = false;
+      el.mailSendStatusMsg.className = "mail-status-banner is-err";
+      el.mailSendStatusMsg.textContent = "⚠️ Không tìm thấy máy chủ gửi SMTP (server.ps1 hoặc Hosting api.php). Bạn có thể mở ⚙️ Cấu hình SMTP để nhập URL máy chủ hoặc bấm '📋 Copy Nội Dung Email' để dán vào Hostinger Webmail.";
+      return;
+    }
+
+    const subjectVal = (el.mailSubjectInput.value || "").trim() || "Invoice from Simple Marketing US";
+    const htmlBody = el.mailEditorContent.innerHTML;
+    const textBody = el.mailEditorContent.innerText;
+
+    el.btnSendHostingerNow.disabled = true;
+    const origBtnHtml = el.btnSendHostingerNow.innerHTML;
+    el.btnSendHostingerNow.innerHTML = "⏳ Đang gửi qua Hostinger SMTP...";
+    el.mailSendStatusMsg.hidden = false;
+    el.mailSendStatusMsg.className = "mail-status-banner";
+    el.mailSendStatusMsg.textContent = "⏳ Đang kết nối SSL tới smtp.hostinger.com và gửi thư kèm tài liệu đính kèm...";
+
+    try {
+      const reqBody = {
+        to: toVal,
+        cc: (el.mailCcInput.value || "").trim(),
+        bcc: (el.mailBccInput.value || "").trim(),
+        subject: subjectVal,
+        htmlBody,
+        textBody,
+        attachments: state.mailAttachments
+      };
+      const overridePass = (el.smtpPassOverrideInput.value || "").trim();
+      const overrideUser = (el.smtpUserOverrideInput.value || "").trim();
+      if (overridePass) reqBody.smtpPass = overridePass;
+      if (overrideUser) reqBody.smtpUser = overrideUser;
+
+      const res = await fetch(state.mailEndpoints.sendUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(reqBody)
+      });
+      const data = await res.json();
+
+      if (data && data.ok) {
+        el.mailSendStatusMsg.className = "mail-status-banner";
+        el.mailSendStatusMsg.textContent = `✅ Đã gửi Email thành công từ ${data.fromEmail || "info@simplemarketingus.com"} tới ${toVal}!`;
+
+        // Đồng bộ ngược lại Email & ghi nhận vào Timeline khách hàng trong CRM
+        if (state.mailActiveLeadId && state.leadMap.has(state.mailActiveLeadId)) {
+          const lead = state.leadMap.get(state.mailActiveLeadId);
+          const nowIso = new Date().toISOString();
+          const repName = window.NailCRMDB.getRepName();
+          if (!lead.email) lead.email = toVal.split(/[,;]/)[0].trim();
+          lead.updatedAt = nowIso;
+          lead.updatedBy = repName;
+          const attNote = state.mailAttachments.length > 0
+            ? ` (Đính kèm: ${state.mailAttachments.map((a) => a.filename).join(", ")})`
+            : "";
+          if (!Array.isArray(lead.callLogs)) lead.callLogs = [];
+          lead.callLogs.unshift({
+            id: `log_mail_${Date.now()}`,
+            at: nowIso,
+            by: repName,
+            note: `✉️ Đã gửi Email Hostinger (${data.fromEmail || "info@simplemarketingus.com"}) tới ${toVal} — Tiêu đề: "${subjectVal}"${attNote}`,
+            tags: Array.isArray(lead.tags) ? [...lead.tags] : [],
+            stageTo: lead.status
+          });
+          enrichLeadRuntime(lead);
+          await window.NailCRMDB.putLead(lead);
+          refreshDashboardAndTabs();
+          renderTablePage();
+          if (state.activeDrawerLeadId === lead.id) renderDrawerContent();
+        }
+
+        showSimpleToast(`✉️ Đã gửi Email thành công tới ${toVal}!`);
+        setTimeout(() => {
+          closeHostingerMailModal();
+        }, 1400);
+      } else {
+        el.mailSendStatusMsg.className = "mail-status-banner is-err";
+        el.mailSendStatusMsg.textContent = `❌ ${data && data.error ? data.error : "Gửi email thất bại. Vui lòng kiểm tra cấu hình SMTP."}`;
+      }
+    } catch (err) {
+      el.mailSendStatusMsg.className = "mail-status-banner is-err";
+      el.mailSendStatusMsg.textContent = `❌ Lỗi kết nối tới máy chủ gửi Mail: ${err.message || err}`;
+    } finally {
+      el.btnSendHostingerNow.disabled = false;
+      el.btnSendHostingerNow.innerHTML = origBtnHtml;
     }
   }
 
@@ -3180,6 +3654,8 @@
         openCallDrawer(actionEl.dataset.id);
       } else if (action === "open-invoice") {
         openInvoiceGeneratorModal(actionEl.dataset.id);
+      } else if (action === "open-hostinger-mail") {
+        openHostingerMailModal({ leadId: actionEl.dataset.id });
       } else if (action === "inline-edit") {
         startInlineEdit(actionEl, actionEl.dataset.id, actionEl.dataset.field);
       } else if (action === "claim-lead") {
@@ -3247,6 +3723,13 @@
       const val = el.drawerEmail.value.trim();
       if (val) copyTextWithFeedback(val, el.btnCopyDrawerEmail, "✓ Đã copy");
     });
+    if (el.btnSendDrawerHostinger) {
+      el.btnSendDrawerHostinger.addEventListener("click", () => {
+        if (state.activeDrawerLeadId) {
+          openHostingerMailModal({ leadId: state.activeDrawerLeadId });
+        }
+      });
+    }
 
     if (el.drawerAssignedTo) {
       el.drawerAssignedTo.addEventListener("change", () => {
@@ -3391,8 +3874,162 @@
         }
       } else if (msg.type === "SIMPLE_CRM_INVOICE_EXPORTED") {
         handleInvoiceExportedMessage(msg.payload);
+      } else if (msg.type === "SIMPLE_CRM_OPEN_HOSTINGER_MAIL") {
+        handleInvoiceExportedMessage(Object.assign({}, msg.payload, { format: "Soạn Email Hostinger" }));
+        openHostingerMailModal({
+          leadId: (msg.payload && msg.payload.leadId) || state.activeInvoiceLeadId,
+          invoicePayload: msg.payload
+        });
       }
     });
+
+    // Hostinger Mail Modal Event Listeners
+    if (el.btnOpenMailHeader) {
+      el.btnOpenMailHeader.addEventListener("click", () => {
+        openHostingerMailModal({ leadId: state.activeDrawerLeadId || state.activeInvoiceLeadId || null });
+      });
+    }
+    if (el.btnTriggerInvoiceMailTop) {
+      el.btnTriggerInvoiceMailTop.addEventListener("click", () => {
+        if (el.invoiceGeneratorFrame && el.invoiceGeneratorFrame.contentWindow) {
+          el.invoiceGeneratorFrame.contentWindow.postMessage({ type: "SIMPLE_CRM_TRIGGER_COMPOSE_MAIL" }, "*");
+        }
+      });
+    }
+    if (el.btnCloseMailModal) el.btnCloseMailModal.addEventListener("click", closeHostingerMailModal);
+    if (el.btnCancelMailModal) el.btnCancelMailModal.addEventListener("click", closeHostingerMailModal);
+
+    if (el.btnToggleCcRow) {
+      el.btnToggleCcRow.addEventListener("click", () => {
+        el.mailCcBccRow.hidden = !el.mailCcBccRow.hidden;
+      });
+    }
+    if (el.btnToggleSmtpSettings) {
+      el.btnToggleSmtpSettings.addEventListener("click", () => {
+        el.mailSmtpSettingsBox.hidden = !el.mailSmtpSettingsBox.hidden;
+      });
+    }
+    if (el.btnSaveSmtpSettings) {
+      el.btnSaveSmtpSettings.addEventListener("click", async () => {
+        const relayVal = (el.smtpRelayUrlInput.value || "").trim().replace(/\/+$/, "");
+        const userVal = (el.smtpUserOverrideInput.value || "").trim() || "info@simplemarketingus.com";
+        const passVal = (el.smtpPassOverrideInput.value || "").trim();
+        if (relayVal) localStorage.setItem(LS_MAIL_RELAY, relayVal);
+        else localStorage.removeItem(LS_MAIL_RELAY);
+        localStorage.setItem(LS_MAIL_USER, userVal);
+
+        const ep = await detectHostingerMailBackend();
+        if (ep.ready && ep.saveCfgUrl && (passVal || userVal)) {
+          try {
+            await fetch(ep.saveCfgUrl, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ user: userVal, pass: passVal, fromName: "Simple Marketing US" })
+            });
+            el.smtpPassOverrideInput.value = "";
+            await detectHostingerMailBackend();
+          } catch (e) {}
+        }
+        el.mailSmtpSettingsBox.hidden = true;
+        showSimpleToast("✓ Đã lưu cấu hình kết nối Hostinger SMTP!");
+      });
+    }
+
+    if (el.btnInsertPayLink) {
+      el.btnInsertPayLink.addEventListener("click", insertPaymentLinkIntoOption1);
+    }
+    if (el.btnInsertQrImage && el.saleQrFileInput) {
+      el.btnInsertQrImage.addEventListener("click", () => el.saleQrFileInput.click());
+      el.saleQrFileInput.addEventListener("change", () => {
+        const file = el.saleQrFileInput.files && el.saleQrFileInput.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => insertQrDataUrlIntoOption1(ev.target.result);
+        reader.readAsDataURL(file);
+        el.saleQrFileInput.value = "";
+      });
+    }
+
+    // Cho phép Sale bấm Ctrl+V dán thẳng ảnh chụp Mã QR vào khung soạn thảo Email
+    if (el.mailEditorContent) {
+      el.mailEditorContent.addEventListener("paste", (e) => {
+        const items = e.clipboardData && e.clipboardData.items;
+        if (!items) return;
+        for (let i = 0; i < items.length; i++) {
+          if (items[i].type && items[i].type.startsWith("image/")) {
+            e.preventDefault();
+            const blob = items[i].getAsFile();
+            if (!blob) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+              const sel = window.getSelection();
+              if (sel && sel.rangeCount > 0 && el.mailEditorContent.contains(sel.anchorNode)) {
+                const img = document.createElement("img");
+                img.src = ev.target.result;
+                img.alt = "Payment QR Code";
+                img.style.width = "180px";
+                img.style.height = "auto";
+                img.style.display = "block";
+                img.style.marginTop = "8px";
+                const range = sel.getRangeAt(0);
+                range.deleteContents();
+                range.insertNode(img);
+                range.collapse(false);
+                showSimpleToast("📷 Đã dán ảnh Mã QR trực tiếp vào Email!");
+              } else {
+                insertQrDataUrlIntoOption1(ev.target.result);
+              }
+            };
+            reader.readAsDataURL(blob);
+            return;
+          }
+        }
+      });
+    }
+
+    if (el.mailAttachmentsList) {
+      el.mailAttachmentsList.addEventListener("click", (e) => {
+        const rm = e.target.closest("[data-remove-att]");
+        if (!rm) return;
+        const idx = parseInt(rm.dataset.removeAtt, 10);
+        if (!isNaN(idx)) {
+          state.mailAttachments.splice(idx, 1);
+          renderMailAttachmentChips();
+        }
+      });
+    }
+    if (el.btnAttachExtraFile && el.mailExtraFileInput) {
+      el.btnAttachExtraFile.addEventListener("click", () => el.mailExtraFileInput.click());
+      el.mailExtraFileInput.addEventListener("change", () => {
+        const files = el.mailExtraFileInput.files;
+        if (!files || !files.length) return;
+        Array.from(files).forEach((f) => {
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            state.mailAttachments.push({
+              filename: f.name,
+              contentType: f.type || "application/octet-stream",
+              base64: ev.target.result
+            });
+            renderMailAttachmentChips();
+          };
+          reader.readAsDataURL(f);
+        });
+        el.mailExtraFileInput.value = "";
+      });
+    }
+    if (el.btnJumpToInvoiceFromMail) {
+      el.btnJumpToInvoiceFromMail.addEventListener("click", () => {
+        closeHostingerMailModal();
+        openInvoiceGeneratorModal(state.mailActiveLeadId);
+      });
+    }
+    if (el.btnCopyRichEmail) {
+      el.btnCopyRichEmail.addEventListener("click", copyComposedRichEmail);
+    }
+    if (el.btnSendHostingerNow) {
+      el.btnSendHostingerNow.addEventListener("click", sendHostingerEmailNow);
+    }
 
     // Import Modal
     el.btnOpenImport.addEventListener("click", () => { el.importModalBackdrop.hidden = false; });
@@ -3477,6 +4114,7 @@
         el.searchInput.focus();
       } else if (e.key === "Escape") {
         if (!el.wonModalBackdrop.hidden) cancelClosedWonModal();
+        else if (el.mailModalBackdrop && !el.mailModalBackdrop.hidden) closeHostingerMailModal();
         else if (el.invoiceModalBackdrop && !el.invoiceModalBackdrop.hidden) closeInvoiceGeneratorModal();
         else if (el.teamModalBackdrop && !el.teamModalBackdrop.hidden) el.teamModalBackdrop.hidden = true;
         else if (!el.pushModalBackdrop.hidden) el.pushModalBackdrop.hidden = true;
