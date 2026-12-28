@@ -395,7 +395,7 @@
 
     let cleanRep = (nextRepValue || "").trim();
     if (cleanRep === "__ADD_NEW_REP__") {
-      const entered = window.prompt("Nhập tên Nhân viên Sale mới để gán phụ trách khách hàng này (VD: Sale Lan, Sale Ngọc...):");
+      const entered = window.prompt("Nhập tên Nhân viên Sale mới để gán phụ trách khách hàng này (VD: Leon, Sully...):");
       if (!entered || !entered.trim()) {
         renderTablePage();
         if (state.activeDrawerLeadId === lead.id) renderDrawerContent();

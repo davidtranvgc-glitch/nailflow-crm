@@ -12,7 +12,14 @@
   const LS_CLOUD_URL = "nailflow_cloud_db_url";
   const LS_CLOUD_ROOM = "nailflow_cloud_room";
   const LS_REP_NAME = "nailflow_rep_name";
-  const DEFAULT_SALES_TEAM = ["Sale Admin", "Sale Hương", "Sale Tuấn", "Sale Minh"];
+  const DEFAULT_SALES_TEAM = ["Leon", "Sully"];
+  const LEGACY_REP_MAP = {
+    "Sale Admin": "Leon",
+    "Sale Hương": "Sully",
+    "Sale Tuấn": "Leon",
+    "Sale Minh": "Sully",
+    "Sale Lan": "Leon"
+  };
 
   let dbInstance = null;
   let salesTeamCache = [...DEFAULT_SALES_TEAM];
@@ -33,12 +40,39 @@
   let isSyncing = false;
   let lastKnownRevision = 0;
 
+  function normalizeTeamRoster(rawList) {
+    const out = [];
+    const seen = new Set();
+    for (const item of rawList || []) {
+      const trimmed = String(item || "").trim();
+      if (!trimmed) continue;
+      const mapped = LEGACY_REP_MAP[trimmed] || trimmed;
+      if (!seen.has(mapped)) {
+        seen.add(mapped);
+        out.push(mapped);
+      }
+    }
+    for (const defName of DEFAULT_SALES_TEAM) {
+      if (!seen.has(defName)) {
+        seen.add(defName);
+        out.push(defName);
+      }
+    }
+    return out;
+  }
+
   function getRepName() {
-    return localStorage.getItem(LS_REP_NAME) || "Sale Admin";
+    const saved = localStorage.getItem(LS_REP_NAME);
+    if (!saved || LEGACY_REP_MAP[saved]) {
+      const mapped = saved && LEGACY_REP_MAP[saved] ? LEGACY_REP_MAP[saved] : "Leon";
+      localStorage.setItem(LS_REP_NAME, mapped);
+      return mapped;
+    }
+    return saved;
   }
 
   function setRepName(name) {
-    const clean = (name || "").trim() || "Sale Admin";
+    const clean = (name || "").trim() || "Leon";
     localStorage.setItem(LS_REP_NAME, clean);
     return clean;
   }
@@ -292,7 +326,7 @@
         salonName: "Luxury Bolsa Nails & Spa [MẪU]",
         ownerName: "Chị Hương (Tracy)",
         email: "tracy.bolsanails@gmail.com",
-        assignedTo: "Sale Hương",
+        assignedTo: "Leon",
         region: "California (Orange County / Little Saigon)",
         stateCode: "CA",
         status: "callback",
@@ -301,14 +335,14 @@
         callCount: 2,
         lastCalledAt: isoNowMinus(95),
         updatedAt: isoNowMinus(95),
-        updatedBy: "Sale Admin",
+        updatedBy: "Leon",
         dealValue: 0,
         dealPackage: "",
         callLogs: [
           {
             id: "log_d1_2",
             at: isoNowMinus(95),
-            by: "Sale Admin",
+            by: "Leon",
             note: "Chị Hương bắt máy rất vui vẻ nhưng đang làm bột cho khách Mỹ, hẹn gọi lại trong hôm nay.",
             tags: ["Đang làm khách", "Chủ tiệm thân thiện"],
             stageTo: "callback"
@@ -316,7 +350,7 @@
           {
             id: "log_d1_1",
             at: isoNowMinus(1440),
-            by: "Sale Admin",
+            by: "Leon",
             note: "Gọi lần 1 gặp lễ tân, báo chị chủ nghỉ thứ Tư.",
             tags: [],
             stageTo: "callback"
@@ -331,7 +365,7 @@
         salonName: "Bellaire Star Nails [MẪU]",
         ownerName: "Anh Tuấn",
         email: "tuannails.houston@yahoo.com",
-        assignedTo: "Sale Admin",
+        assignedTo: "Sully",
         region: "Texas (Houston)",
         stateCode: "TX",
         status: "callback",
@@ -340,14 +374,14 @@
         callCount: 1,
         lastCalledAt: isoNowMinus(180),
         updatedAt: isoNowMinus(180),
-        updatedBy: "Sale Admin",
+        updatedBy: "Sully",
         dealValue: 0,
         dealPackage: "",
         callLogs: [
           {
             id: "log_d2_1",
             at: isoNowMinus(180),
-            by: "Sale Admin",
+            by: "Sully",
             note: "Tiệm đang đông khách walk-in, anh Tuấn dặn lát nữa gọi lại báo giá nhanh.",
             tags: ["Đang làm khách"],
             stageTo: "callback"
@@ -362,7 +396,7 @@
         salonName: "Peach Blossom Nail Lounge [MẪU]",
         ownerName: "Chị Thảo",
         email: "",
-        assignedTo: "Sale Tuấn",
+        assignedTo: "Leon",
         region: "Georgia (Atlanta)",
         stateCode: "GA",
         status: "callback",
@@ -371,14 +405,14 @@
         callCount: 1,
         lastCalledAt: isoNowMinus(300),
         updatedAt: isoNowMinus(300),
-        updatedBy: "Sale Admin",
+        updatedBy: "Leon",
         dealValue: 0,
         dealPackage: "",
         callLogs: [
           {
             id: "log_d3_1",
             at: isoNowMinus(300),
-            by: "Sale Admin",
+            by: "Leon",
             note: "Không bắt máy sau 4 hồi chuông, đã để lại lời nhắn ngắn hẹn mai gọi lại.",
             tags: ["Gọi lại đầu tuần"],
             stageTo: "callback"
@@ -393,7 +427,7 @@
         salonName: "Philly Glam Nails [MẪU]",
         ownerName: "Anh Minh",
         email: "phillyglamnails@gmail.com",
-        assignedTo: "Sale Minh",
+        assignedTo: "Sully",
         region: "Pennsylvania (Philadelphia Metro)",
         stateCode: "PA",
         status: "low",
@@ -402,14 +436,14 @@
         callCount: 1,
         lastCalledAt: isoNowMinus(420),
         updatedAt: isoNowMinus(420),
-        updatedBy: "Sale Admin",
+        updatedBy: "Sully",
         dealValue: 0,
         dealPackage: "",
         callLogs: [
           {
             id: "log_d4_1",
             at: isoNowMinus(420),
-            by: "Sale Admin",
+            by: "Sully",
             note: "Tiệm mới ký hợp đồng POS bên khác còn 4 tháng nữa mới hết hạn, lưu lại chăm sóc quý sau.",
             tags: ["Đang dùng bên khác"],
             stageTo: "low"
@@ -424,7 +458,7 @@
         salonName: "Golden Rose Nails & Lashes [MẪU]",
         ownerName: "Chị Lan",
         email: "",
-        assignedTo: "Sale Hương",
+        assignedTo: "Leon",
         region: "California (Sacramento / Elk Grove)",
         stateCode: "CA",
         status: "low",
@@ -433,14 +467,14 @@
         callCount: 1,
         lastCalledAt: isoNowMinus(1500),
         updatedAt: isoNowMinus(1500),
-        updatedBy: "Sale Admin",
+        updatedBy: "Leon",
         dealValue: 0,
         dealPackage: "",
         callLogs: [
           {
             id: "log_d5_1",
             at: isoNowMinus(1500),
-            by: "Sale Admin",
+            by: "Leon",
             note: "Mùa này tiệm hơi vắng thợ nên chưa muốn mở rộng quảng cáo ngay, nói chuyện rất lịch sự.",
             tags: ["Chủ tiệm thân thiện"],
             stageTo: "low"
@@ -455,7 +489,7 @@
         salonName: "Eden Luxe Nail Bar [MẪU]",
         ownerName: "Chị Vy (Vivian)",
         email: "vivian.edenluxe@gmail.com",
-        assignedTo: "Sale Hương",
+        assignedTo: "Sully",
         region: "Virginia (Arlington / Fairfax / Eden Center)",
         stateCode: "VA",
         status: "warm",
@@ -464,14 +498,14 @@
         callCount: 2,
         lastCalledAt: isoNowMinus(60),
         updatedAt: isoNowMinus(60),
-        updatedBy: "Sale Admin",
+        updatedBy: "Sully",
         dealValue: 0,
         dealPackage: "",
         callLogs: [
           {
             id: "log_d6_1",
             at: isoNowMinus(60),
-            by: "Sale Admin",
+            by: "Sully",
             note: "Chị Vy rất quan tâm gói tăng review Google Maps cho tiệm mới sang nhượng, yêu cầu gửi bảng giá qua Email & SMS.",
             tags: ["Xin gửi SMS", "Xin gửi Email", "Chủ tiệm thân thiện"],
             stageTo: "warm"
@@ -486,7 +520,7 @@
         salonName: "Silicon Polish Spa [MẪU]",
         ownerName: "Anh Khoa (Kevin)",
         email: "kevin.siliconpolish@gmail.com",
-        assignedTo: "Sale Tuấn",
+        assignedTo: "Leon",
         region: "California (San Jose / Silicon Valley)",
         stateCode: "CA",
         status: "warm",
@@ -495,14 +529,14 @@
         callCount: 1,
         lastCalledAt: isoNowMinus(130),
         updatedAt: isoNowMinus(130),
-        updatedBy: "Sale Admin",
+        updatedBy: "Leon",
         dealValue: 0,
         dealPackage: "",
         callLogs: [
           {
             id: "log_d7_1",
             at: isoNowMinus(130),
-            by: "Sale Admin",
+            by: "Leon",
             note: "Đã gửi demo giao diện Booking Online qua email & SMS, anh Khoa hẹn bàn thêm với bà xã.",
             tags: ["Xin gửi SMS"],
             stageTo: "warm"
@@ -517,7 +551,7 @@
         salonName: "Diamond Westminster Nails [MẪU]",
         ownerName: "Chị Ngọc (Nancy)",
         email: "nancy.diamondnails@gmail.com",
-        assignedTo: "Sale Admin",
+        assignedTo: "Leon",
         region: "California (Orange County / Little Saigon)",
         stateCode: "CA",
         status: "hot",
@@ -526,14 +560,14 @@
         callCount: 3,
         lastCalledAt: isoNowMinus(35),
         updatedAt: isoNowMinus(35),
-        updatedBy: "Sale Admin",
+        updatedBy: "Leon",
         dealValue: 0,
         dealPackage: "",
         callLogs: [
           {
             id: "log_d8_2",
             at: isoNowMinus(35),
-            by: "Sale Admin",
+            by: "Leon",
             note: "Chị Ngọc rất ưng gói Combo POS + SMS Check-in 14 bàn nail! Đang xin giảm thêm 10% phí setup năm đầu là chốt luôn.",
             tags: ["Chủ tiệm thân thiện"],
             stageTo: "hot"
@@ -541,7 +575,7 @@
           {
             id: "log_d8_1",
             at: isoNowMinus(1320),
-            by: "Sale Admin",
+            by: "Leon",
             note: "Đã gửi video demo qua SMS, chị khen dễ bấm cho thợ lớn tuổi.",
             tags: ["Xin gửi SMS"],
             stageTo: "warm"
@@ -556,7 +590,7 @@
         salonName: "Sunshine Broward Nail Spa [MẪU]",
         ownerName: "Anh Hùng",
         email: "hung.sunshinespa@outlook.com",
-        assignedTo: "Sale Minh",
+        assignedTo: "Sully",
         region: "Florida (Fort Lauderdale / Broward)",
         stateCode: "FL",
         status: "hot",
@@ -565,14 +599,14 @@
         callCount: 2,
         lastCalledAt: isoNowMinus(75),
         updatedAt: isoNowMinus(75),
-        updatedBy: "Sale Admin",
+        updatedBy: "Sully",
         dealValue: 0,
         dealPackage: "",
         callLogs: [
           {
             id: "log_d9_1",
             at: isoNowMinus(75),
-            by: "Sale Admin",
+            by: "Sully",
             note: "Anh Hùng đồng ý gói Marketing 6 tháng cho 2 tiệm ở Florida, đang chờ kế toán kiểm tra hợp đồng qua email.",
             tags: ["Chủ tiệm thân thiện"],
             stageTo: "hot"
@@ -587,7 +621,7 @@
         salonName: "Pasadena Royal Nails & Spa [MẪU]",
         ownerName: "Chị Mai (Michelle)",
         email: "michelle.royalnails@gmail.com",
-        assignedTo: "Sale Hương",
+        assignedTo: "Leon",
         region: "California (Pasadena / San Gabriel Valley)",
         stateCode: "CA",
         status: "won",
@@ -596,7 +630,7 @@
         callCount: 3,
         lastCalledAt: isoNowMinus(25),
         updatedAt: isoNowMinus(25),
-        updatedBy: "Sale Admin",
+        updatedBy: "Leon",
         wonAt: isoNowMinus(25),
         dealValue: 1290,
         dealPackage: "Combo POS Check-in & Marketing Google Maps (12 tháng)",
@@ -604,7 +638,7 @@
           {
             id: "log_d10_1",
             at: isoNowMinus(25),
-            by: "Sale Admin",
+            by: "Leon",
             note: "🎉 ĐÃ CHỐT THÀNH CÔNG! Chị Mai thanh toán đủ gói $1,290/năm và nhận hóa đơn qua email.",
             tags: ["Chủ tiệm thân thiện"],
             stageTo: "won"
@@ -619,7 +653,7 @@
         salonName: "Sugar Land Orchid Nails [MẪU]",
         ownerName: "Anh Phúc",
         email: "orchidnails.tx@gmail.com",
-        assignedTo: "Sale Admin",
+        assignedTo: "Sully",
         region: "Texas (Houston Suburbs / Sugar Land)",
         stateCode: "TX",
         status: "won",
@@ -628,7 +662,7 @@
         callCount: 2,
         lastCalledAt: isoNowMinus(110),
         updatedAt: isoNowMinus(110),
-        updatedBy: "Sale Admin",
+        updatedBy: "Sully",
         wonAt: isoNowMinus(110),
         dealValue: 799,
         dealPackage: "Gói Website Booking & SMS Tự Động Tiệm Nail",
@@ -636,7 +670,7 @@
           {
             id: "log_d11_1",
             at: isoNowMinus(110),
-            by: "Sale Admin",
+            by: "Sully",
             note: "🎉 Chốt đơn ngay cuộc gọi thứ 2 sau khi anh Phúc xem bản demo trên điện thoại ($799).",
             tags: ["Xin gửi SMS", "Chủ tiệm thân thiện"],
             stageTo: "won"
@@ -651,7 +685,7 @@
         salonName: "Số cũ đã sang tiệm [MẪU]",
         ownerName: "",
         email: "",
-        assignedTo: "Sale Tuấn",
+        assignedTo: "Sully",
         region: "North Carolina (Raleigh / Durham / Cary)",
         stateCode: "NC",
         status: "lost",
@@ -660,14 +694,14 @@
         callCount: 1,
         lastCalledAt: isoNowMinus(210),
         updatedAt: isoNowMinus(210),
-        updatedBy: "Sale Admin",
+        updatedBy: "Sully",
         dealValue: 0,
         dealPackage: "",
         callLogs: [
           {
             id: "log_d12_1",
             at: isoNowMinus(210),
-            by: "Sale Admin",
+            by: "Sully",
             note: "Số điện thoại hiện đã đổi chủ cá nhân không còn mở tiệm Nail, chuyển vào Lưu trữ.",
             tags: [],
             stageTo: "lost"
@@ -832,7 +866,7 @@
       fbRoomRef.child("salesTeam").on("value", async (snap) => {
         const arr = snap.val();
         if (Array.isArray(arr) && arr.length > 0) {
-          salesTeamCache = Array.from(new Set(arr.map((s) => String(s || "").trim()).filter(Boolean)));
+          salesTeamCache = normalizeTeamRoster(arr);
           await setMeta("sales_team_v1", salesTeamCache);
           if (typeof remoteChangeCallback === "function") {
             remoteChangeCallback({ upserted: [], deletedIds: [], salesTeamUpdated: true });
@@ -1001,9 +1035,9 @@
       if (typeof remotePayload.revision === "number") lastKnownRevision = remotePayload.revision;
 
       if (Array.isArray(remotePayload.salesTeam) && remotePayload.salesTeam.length > 0) {
-        const mergedTeam = Array.from(new Set([...salesTeamCache, ...remotePayload.salesTeam.map((s) => String(s || "").trim()).filter(Boolean)]));
-        if (mergedTeam.length !== salesTeamCache.length) {
-          salesTeamCache = mergedTeam;
+        const normalizedRemote = normalizeTeamRoster(remotePayload.salesTeam);
+        if (JSON.stringify(normalizedRemote) !== JSON.stringify(salesTeamCache)) {
+          salesTeamCache = normalizedRemote;
           await setMeta("sales_team_v1", salesTeamCache);
         }
       }
@@ -1149,18 +1183,18 @@
 
     const savedTeam = await getMeta("sales_team_v1");
     if (Array.isArray(savedTeam) && savedTeam.length > 0) {
-      salesTeamCache = savedTeam;
+      salesTeamCache = normalizeTeamRoster(savedTeam);
     } else {
       salesTeamCache = [...DEFAULT_SALES_TEAM];
-      await setMeta("sales_team_v1", salesTeamCache);
     }
     const curRep = getRepName();
     if (curRep && !salesTeamCache.includes(curRep)) {
       salesTeamCache.unshift(curRep);
-      await setMeta("sales_team_v1", salesTeamCache);
     }
+    await setMeta("sales_team_v1", salesTeamCache);
 
     const isSeeded = await getMeta("seeded_v1");
+    const migratedLeonSully = await getMeta("migrated_leon_sully_v1");
     let existing = await getAllLeads();
 
     if (!isSeeded && (!existing || existing.length === 0)) {
@@ -1176,6 +1210,7 @@
       await putLeadsBatchLocalOnly(toInsert, onProgress);
       await setMeta("seeded_v1", true);
       await setMeta("include_demo", true);
+      await setMeta("migrated_leon_sully_v1", true);
       existing = toInsert;
     } else if (existing && existing.length > 0) {
       const demoDefaults = new Map(buildDemoLeads().map((d) => [d.id, d]));
@@ -1192,9 +1227,34 @@
           item.assignedTo = dMatch ? dMatch.assignedTo : "";
           needPatch = true;
         }
+        if (!migratedLeonSully) {
+          if (item.assignedTo && LEGACY_REP_MAP[item.assignedTo]) {
+            if (!item.isDemo && item.status === "raw" && (!item.callCount || item.callCount === 0)) {
+              item.assignedTo = "";
+            } else {
+              const dMatch = demoDefaults.get(item.id);
+              item.assignedTo = dMatch ? dMatch.assignedTo : LEGACY_REP_MAP[item.assignedTo];
+            }
+            needPatch = true;
+          }
+          if (item.updatedBy && LEGACY_REP_MAP[item.updatedBy]) {
+            const dMatch = demoDefaults.get(item.id);
+            item.updatedBy = dMatch ? dMatch.updatedBy : LEGACY_REP_MAP[item.updatedBy];
+            needPatch = true;
+          }
+          if (Array.isArray(item.callLogs)) {
+            for (const lg of item.callLogs) {
+              if (lg && lg.by && LEGACY_REP_MAP[lg.by]) {
+                lg.by = LEGACY_REP_MAP[lg.by];
+                needPatch = true;
+              }
+            }
+          }
+        }
         if (needPatch) toPatch.push(item);
       }
       if (toPatch.length > 0) await putLeadsBatchLocalOnly(toPatch);
+      if (!migratedLeonSully) await setMeta("migrated_leon_sully_v1", true);
     }
 
     if (syncMode !== "local") {
