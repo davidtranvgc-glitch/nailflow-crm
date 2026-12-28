@@ -2328,26 +2328,56 @@
     showSimpleToast("🔗 Đã chèn Link thanh toán vào dưới mục Option 1!");
   }
 
+  function compressQrImageDataUrl(rawDataUrl, callback) {
+    if (!rawDataUrl || !rawDataUrl.startsWith("data:image/")) {
+      callback(rawDataUrl);
+      return;
+    }
+    const imgObj = new Image();
+    imgObj.onload = () => {
+      const maxDim = 420;
+      if (imgObj.width <= maxDim && imgObj.height <= maxDim && rawDataUrl.length < 180000) {
+        callback(rawDataUrl);
+        return;
+      }
+      const ratio = Math.min(1, maxDim / Math.max(imgObj.width, imgObj.height));
+      const w = Math.max(1, Math.round(imgObj.width * ratio));
+      const h = Math.max(1, Math.round(imgObj.height * ratio));
+      const cvs = document.createElement("canvas");
+      cvs.width = w;
+      cvs.height = h;
+      const ctx = cvs.getContext("2d");
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(imgObj, 0, 0, w, h);
+      callback(cvs.toDataURL("image/png"));
+    };
+    imgObj.onerror = () => callback(rawDataUrl);
+    imgObj.src = rawDataUrl;
+  }
+
   function insertQrDataUrlIntoOption1(dataUrl) {
     if (!dataUrl) return;
-    let slot = el.mailEditorContent.querySelector("#mailOption1Slot");
-    if (!slot) {
-      slot = document.createElement("div");
-      slot.id = "mailOption1Slot";
-      el.mailEditorContent.appendChild(slot);
-    }
-    if (slot.innerHTML.trim() === "<br>") slot.innerHTML = "";
-    const imgWrap = document.createElement("div");
-    imgWrap.style.marginTop = "8px";
-    const img = document.createElement("img");
-    img.src = dataUrl;
-    img.alt = "Payment QR Code";
-    img.style.width = "180px";
-    img.style.height = "auto";
-    img.style.display = "block";
-    imgWrap.appendChild(img);
-    slot.appendChild(imgWrap);
-    showSimpleToast("📷 Đã chèn ảnh Mã QR vào dưới mục Option 1!");
+    compressQrImageDataUrl(dataUrl, (optimizedUrl) => {
+      let slot = el.mailEditorContent.querySelector("#mailOption1Slot");
+      if (!slot) {
+        slot = document.createElement("div");
+        slot.id = "mailOption1Slot";
+        el.mailEditorContent.appendChild(slot);
+      }
+      if (slot.innerHTML.trim() === "<br>") slot.innerHTML = "";
+      const imgWrap = document.createElement("div");
+      imgWrap.style.marginTop = "8px";
+      const img = document.createElement("img");
+      img.src = optimizedUrl;
+      img.alt = "Payment QR Code";
+      img.style.width = "180px";
+      img.style.height = "auto";
+      img.style.display = "block";
+      imgWrap.appendChild(img);
+      slot.appendChild(imgWrap);
+      showSimpleToast("📷 Đã chèn ảnh Mã QR vào dưới mục Option 1!");
+    });
   }
 
   async function copyComposedRichEmail() {
@@ -2416,11 +2446,28 @@
       if (overridePass) reqBody.smtpPass = overridePass;
       if (overrideUser) reqBody.smtpUser = overrideUser;
 
-      const res = await fetch(state.mailEndpoints.sendUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(reqBody)
-      });
+      const jsonBodyStr = JSON.stringify(reqBody);
+      let res = null;
+      try {
+        res = await fetch(state.mailEndpoints.sendUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: jsonBodyStr
+        });
+      } catch (firstNetErr) {
+        // Tự động dò lại máy chủ gửi Mail & thử gửi lại 1 lần nếu kết nối vừa thay đổi/tạm gián đoạn
+        el.mailSendStatusMsg.textContent = "🔄 Đang kết nối lại máy chủ gửi Mail Hostinger và thử lại...";
+        const freshEp = await detectHostingerMailBackend();
+        if (freshEp && freshEp.ready && freshEp.sendUrl) {
+          res = await fetch(freshEp.sendUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: jsonBodyStr
+          });
+        } else {
+          throw firstNetErr;
+        }
+      }
       const data = await res.json();
 
       if (data && data.ok) {
@@ -4272,23 +4319,25 @@
             if (!blob) return;
             const reader = new FileReader();
             reader.onload = (ev) => {
-              const sel = window.getSelection();
-              if (sel && sel.rangeCount > 0 && el.mailEditorContent.contains(sel.anchorNode)) {
-                const img = document.createElement("img");
-                img.src = ev.target.result;
-                img.alt = "Payment QR Code";
-                img.style.width = "180px";
-                img.style.height = "auto";
-                img.style.display = "block";
-                img.style.marginTop = "8px";
-                const range = sel.getRangeAt(0);
-                range.deleteContents();
-                range.insertNode(img);
-                range.collapse(false);
-                showSimpleToast("📷 Đã dán ảnh Mã QR trực tiếp vào Email!");
-              } else {
-                insertQrDataUrlIntoOption1(ev.target.result);
-              }
+              compressQrImageDataUrl(ev.target.result, (optimizedUrl) => {
+                const sel = window.getSelection();
+                if (sel && sel.rangeCount > 0 && el.mailEditorContent.contains(sel.anchorNode)) {
+                  const img = document.createElement("img");
+                  img.src = optimizedUrl;
+                  img.alt = "Payment QR Code";
+                  img.style.width = "180px";
+                  img.style.height = "auto";
+                  img.style.display = "block";
+                  img.style.marginTop = "8px";
+                  const range = sel.getRangeAt(0);
+                  range.deleteContents();
+                  range.insertNode(img);
+                  range.collapse(false);
+                  showSimpleToast("📷 Đã dán ảnh Mã QR trực tiếp vào Email!");
+                } else {
+                  insertQrDataUrlIntoOption1(optimizedUrl);
+                }
+              });
             };
             reader.readAsDataURL(blob);
             return;
