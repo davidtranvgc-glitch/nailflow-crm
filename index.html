@@ -75,8 +75,12 @@
         </div>
       </div>
 
-      <!-- Cụm nút Thao tác: Đội Sale, Thông báo đẩy, Chia sẻ Link Online & Quản lý Data -->
+      <!-- Cụm nút Thao tác: Tạo Invoice, Đội Sale, Thông báo đẩy, Chia sẻ Link Online & Quản lý Data -->
       <div class="header-actions">
+        <button type="button" class="btn btn-invoice-header" id="btnOpenInvoiceHeader" title="Mở công cụ Simple Marketing US - Tạo Invoice Chuẩn Mỹ (PDF & Ảnh)">
+          🧾 <span>Tạo Invoice</span>
+        </button>
+
         <button type="button" class="btn btn-team-manage" id="btnOpenTeamModal" title="Thêm nhân viên Sale mới, xem hiệu suất & chia data hàng loạt">
           👥 <span>Đội Sale</span>
         </button>
@@ -512,6 +516,9 @@
           <a href="#" id="drawerSmsLink" class="btn-big-sms" title="Mở ứng dụng nhắn tin SMS tới số này">
             💬 Gửi SMS
           </a>
+          <button type="button" class="btn-big-invoice" id="btnDrawerInvoice" title="Tạo Invoice chuẩn Mỹ tự động điền thông tin khách hàng này">
+            🧾 Tạo Invoice
+          </button>
         </div>
       </div>
 
@@ -566,7 +573,10 @@
             <span>🎉 Hợp đồng đã chốt: <strong id="drawerDealValueText">$0</strong></span>
             <span id="drawerDealPkgText" class="drawer-deal-pkg"></span>
           </div>
-          <button type="button" class="btn-edit-deal" id="btnEditWonDeal">Sửa HĐ</button>
+          <div class="drawer-deal-actions">
+            <button type="button" class="btn-edit-deal btn-deal-invoice" id="btnCreateWonInvoice">🧾 Xuất Invoice</button>
+            <button type="button" class="btn-edit-deal" id="btnEditWonDeal">Sửa HĐ</button>
+          </div>
         </div>
       </div>
 
@@ -801,36 +811,40 @@
           <label for="wonValueInput">💰 Giá trị hợp đồng (USD)</label>
           <div class="currency-input-wrap">
             <span class="currency-prefix">$</span>
-            <input type="number" id="wonValueInput" min="0" step="1" placeholder="VD: 799" required />
+            <input type="number" id="wonValueInput" min="0" step="1" placeholder="VD: 749" required />
           </div>
           <div class="quick-price-chips">
-            <button type="button" class="price-chip" data-price="299">$299</button>
+            <button type="button" class="price-chip" data-price="149">$149</button>
+            <button type="button" class="price-chip" data-price="279">$279</button>
+            <button type="button" class="price-chip" data-price="397">$397</button>
             <button type="button" class="price-chip" data-price="499">$499</button>
-            <button type="button" class="price-chip" data-price="799">$799</button>
-            <button type="button" class="price-chip" data-price="1290">$1,290</button>
-            <button type="button" class="price-chip" data-price="1990">$1,990</button>
+            <button type="button" class="price-chip" data-price="749">$749</button>
+            <button type="button" class="price-chip" data-price="1399">$1,399</button>
           </div>
         </div>
 
         <div class="form-field">
-          <label for="wonPackageInput">📦 Gói dịch vụ / Sản phẩm đã chốt</label>
-          <input type="text" id="wonPackageInput" placeholder="Chọn gợi ý bên dưới hoặc tự nhập gói dịch vụ..." required />
+          <label for="wonPackageInput">📦 Gói dịch vụ / Sản phẩm đã chốt (Simple Marketing US)</label>
+          <input type="text" id="wonPackageInput" placeholder="Chọn gói dịch vụ bên dưới hoặc tự nhập..." required />
           <div class="quick-pkg-chips">
-            <button type="button" class="pkg-chip" data-pkg="Gói POS Check-in & Quản Lý Tiệm Nail (12 tháng)">POS &amp; Check-in (12T)</button>
-            <button type="button" class="pkg-chip" data-pkg="Gói Marketing Google Maps & Tăng Review 5 Sao">Google Maps &amp; Review</button>
-            <button type="button" class="pkg-chip" data-pkg="Gói Website Booking Online & SMS Reminder">Website Booking &amp; SMS</button>
-            <button type="button" class="pkg-chip" data-pkg="Combo Toàn Diện POS + Marketing Tiệm Nail VIP">Combo VIP Toàn Diện</button>
+            <button type="button" class="pkg-chip" data-pkg="Nail Salon Solution - 3 Months Package" data-price="397">Gói 3 Tháng ($397)</button>
+            <button type="button" class="pkg-chip" data-pkg="Nail Salon Solution - 6 Months Package" data-price="749">Gói 6 Tháng + Ello POS ($749)</button>
+            <button type="button" class="pkg-chip" data-pkg="Nail Salon Solution - 12 Months Package" data-price="1399">Gói 12 Tháng + Ello POS ($1,399)</button>
+            <button type="button" class="pkg-chip" data-pkg="Google Business Review Growth - 50 Reviews" data-price="149">50 Google Reviews ($149)</button>
+            <button type="button" class="pkg-chip" data-pkg="Google Business Review Growth - 100 Reviews" data-price="279">100 Google Reviews ($279)</button>
+            <button type="button" class="pkg-chip" data-pkg="Custom Website Design & Local SEO Setup" data-price="499">Website &amp; Local SEO ($499)</button>
           </div>
         </div>
 
         <div class="form-field">
           <label for="wonNoteInput">📝 Ghi chú bàn giao / Thanh toán</label>
-          <textarea id="wonNoteInput" rows="2" placeholder="VD: Khách thanh toán qua thẻ Visa, hẹn thứ 3 cài đặt máy..."></textarea>
+          <textarea id="wonNoteInput" rows="2" placeholder="VD: Khách chuyển Zelle, hẹn thứ 3 triển khai..."></textarea>
         </div>
 
         <div class="modal-actions">
           <button type="button" class="btn btn-ghost" id="btnCancelWon">Hủy bỏ</button>
-          <button type="submit" class="btn btn-won-confirm">🎉 Xác Nhận Chốt Đơn &amp; Chuyển Trang</button>
+          <button type="button" class="btn btn-won-invoice" id="btnWonAndInvoice">🧾 Chốt &amp; Tạo Invoice</button>
+          <button type="submit" class="btn btn-won-confirm">🎉 Xác Nhận Chốt Đơn</button>
         </div>
       </form>
     </div>
@@ -1105,6 +1119,56 @@
       </div>
       <div class="modal-actions">
         <button type="button" class="btn btn-ghost" id="btnDoneDataTools">Đóng</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL TÍCH HỢP SIMPLE MARKETING US - INVOICE GENERATOR -->
+  <div id="invoiceModalBackdrop" class="modal-backdrop invoice-modal-backdrop" hidden>
+    <div class="invoice-workspace-modal" role="dialog" aria-modal="true" aria-labelledby="invoiceModalTitle">
+      <div class="invoice-modal-topbar">
+        <div class="invoice-modal-brand">
+          <span class="invoice-badge-pill">🧾 Simple Marketing US</span>
+          <strong id="invoiceModalTitle">Invoice Generator</strong>
+          <span id="invoiceCurrentLeadBadge" class="invoice-lead-pill" hidden></span>
+        </div>
+
+        <div class="invoice-lead-picker">
+          <input
+            type="text"
+            id="invoiceLeadSearchInput"
+            placeholder="🔍 Tìm SĐT / Tên tiệm trong CRM để điền tự động vào Invoice..."
+            autocomplete="off"
+          />
+          <div id="invoiceLeadDropdown" class="invoice-lead-dropdown" hidden></div>
+        </div>
+
+        <div class="invoice-modal-actions">
+          <a
+            href="invoice-generator.html"
+            target="_blank"
+            rel="noopener"
+            class="btn btn-ghost btn-xs"
+            id="btnOpenInvoiceStandalone"
+            title="Mở trình tạo Invoice toàn màn hình trong tab trình duyệt mới"
+          >↗ Mở Tab Mới</a>
+          <a
+            href="https://sites.google.com/view/simple-marketing-us-invoice-ge/full-page-embed"
+            target="_blank"
+            rel="noopener"
+            class="btn btn-soft-blue btn-xs"
+            title="Mở đường dẫn Google Sites gốc của Simple Marketing US - Invoice Generator"
+          >🌐 Google Sites</a>
+          <button type="button" class="drawer-close" id="btnCloseInvoiceModal" title="Đóng (Esc)">✕</button>
+        </div>
+      </div>
+
+      <div class="invoice-iframe-wrap">
+        <iframe
+          id="invoiceGeneratorFrame"
+          src="about:blank"
+          title="Simple Marketing US - Invoice Generator"
+        ></iframe>
       </div>
     </div>
   </div>

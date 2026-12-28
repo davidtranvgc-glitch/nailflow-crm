@@ -114,6 +114,10 @@
     autoNextOnRoute: true,
     hideDemoBanner: false,
     pendingWonContext: null,
+    openInvoiceAfterWon: false,
+    invoiceFrameReady: false,
+    pendingInvoicePayload: null,
+    activeInvoiceLeadId: null,
     importParsed: null
   };
 
@@ -123,7 +127,7 @@
     const ids = [
       "bootLoader", "bootStatus", "bootProgressBar", "dbStatusBadge",
       "pushAlertStack", "btnRepName", "repNameText",
-      "btnOpenTeamModal",
+      "btnOpenInvoiceHeader", "btnOpenTeamModal",
       "btnOpenPushModal", "pushBellIcon", "pushBtnLabel", "pushStatusDot",
       "btnOpenShareModal",
       "clockET", "clockCT", "clockPT",
@@ -145,12 +149,12 @@
       "drawerBackdrop", "callDrawer", "btnPrevLead", "btnNextLead", "drawerPosLabel",
       "chkAutoNext", "btnCloseDrawer", "drawerRawPhone", "drawerCallCountBadge",
       "drawerFormattedPhone", "drawerRegionInfo", "drawerCurrentStageBadge",
-      "drawerCallLink", "btnDrawerCopy10", "btnDrawerCopyPlus1", "drawerSmsLink",
+      "drawerCallLink", "btnDrawerCopy10", "btnDrawerCopyPlus1", "drawerSmsLink", "btnDrawerInvoice",
       "drawerSalonName", "drawerOwnerName", "drawerEmail", "drawerEmailActions",
       "btnCopyDrawerEmail", "btnSendDrawerEmail",
       "drawerAssignedTo", "btnAssignToMeDrawer", "btnAddRepFromDrawer",
       "drawerRegionInput", "drawerAutosaveHint",
-      "drawerDealBox", "drawerDealValueText", "drawerDealPkgText", "btnEditWonDeal",
+      "drawerDealBox", "drawerDealValueText", "drawerDealPkgText", "btnCreateWonInvoice", "btnEditWonDeal",
       "drawerQuickTags", "drawerNoteInput", "drawerFollowUpInput", "btnSaveCallLog",
       "drawerStageGrid", "drawerLogCountText", "drawerTimeline",
       "pushModalBackdrop", "btnClosePushModal", "pushPermBox", "pushPermTitle",
@@ -162,7 +166,10 @@
       "btnConnectCloudRoom", "btnPushAll7445Cloud", "btnDisconnectCloudRoom", "cloudStatusMsg", "btnDoneShareModal",
       "wonModalBackdrop", "wonModalTitle", "wonModalSubtitle", "wonForm",
       "wonSalonInput", "wonOwnerInput", "wonEmailInput", "wonValueInput", "wonPackageInput",
-      "wonNoteInput", "btnCancelWon",
+      "wonNoteInput", "btnWonAndInvoice", "btnCancelWon",
+      "invoiceModalBackdrop", "invoiceModalTitle", "invoiceCurrentLeadBadge",
+      "invoiceLeadSearchInput", "invoiceLeadDropdown", "btnOpenInvoiceStandalone",
+      "btnCloseInvoiceModal", "invoiceGeneratorFrame",
       "importModalBackdrop", "btnCloseImport", "importDropzone", "importFileInput",
       "btnTriggerFileSelect", "importPreviewArea", "importFileSummary",
       "mapColPhone", "mapColSalon", "mapColOwner", "mapColEmail", "mapColRegion", "mapColNote", "mapColAssignee",
@@ -1142,9 +1149,14 @@
               <select class="stage-select st-${l.status}" data-action="route-select" data-id="${escapeHtml(l.id)}" aria-label="Cập nhật mức độ tiềm năng">
                 ${stageOptions}
               </select>
-              <button type="button" class="btn-open-cockpit" data-action="open-drawer" data-id="${escapeHtml(l.id)}">
-                📝 Ghi chú &amp; Lịch sử (${l.callLogs ? l.callLogs.length : 0})
-              </button>
+              <div class="routing-actions-row">
+                <button type="button" class="btn-open-cockpit" data-action="open-drawer" data-id="${escapeHtml(l.id)}">
+                  📝 Ghi chú (${l.callLogs ? l.callLogs.length : 0})
+                </button>
+                <button type="button" class="btn-row-invoice" data-action="open-invoice" data-id="${escapeHtml(l.id)}" title="Tạo Invoice chuẩn Mỹ cho khách hàng này">
+                  🧾 Invoice
+                </button>
+              </div>
             </div>
           </td>
         </tr>
@@ -1535,6 +1547,8 @@
 
     const fullWonNote = `🎉 CHỐT ĐƠN THÀNH CÔNG! Gói: ${dealPackage} — Giá trị HĐ: ${formatCurrencyUSD(dealValue)}${extraNote ? "\nGhi chú: " + extraNote : ""}`;
 
+    const shouldOpenInvoice = Boolean(state.openInvoiceAfterWon);
+    state.openInvoiceAfterWon = false;
     state.pendingWonContext = null;
     el.wonModalBackdrop.hidden = true;
 
@@ -1549,6 +1563,189 @@
         dealPackage
       }
     });
+
+    if (shouldOpenInvoice) {
+      openInvoiceGeneratorModal(lead.id);
+    }
+  }
+
+  // ==================== SIMPLE MARKETING US - INVOICE GENERATOR WORKSPACE ====================
+  function buildInvoiceLeadPayload(lead) {
+    if (!lead) return null;
+    return {
+      leadId: lead.id,
+      salonName: lead.salonName || "",
+      ownerName: lead.ownerName || "",
+      phone: lead.phone || "",
+      formattedPhone: lead._formattedPhone || window.NailAreaEngine.formatUSPhone(lead.phone),
+      email: lead.email || "",
+      region: lead.region || "",
+      dealPackage: lead.dealPackage || "",
+      dealValue: Number(lead.dealValue) || 0,
+      status: lead.status || "raw",
+      autoIncrement: true
+    };
+  }
+
+  function buildStandaloneInvoiceUrl(lead) {
+    if (!lead) return "invoice-generator.html";
+    const p = new URLSearchParams({
+      crm: "1",
+      leadId: lead.id,
+      salon: lead.salonName || "",
+      owner: lead.ownerName || "",
+      phone: lead.phone || "",
+      fphone: lead._formattedPhone || "",
+      email: lead.email || "",
+      region: lead.region || "",
+      pkg: lead.dealPackage || "",
+      val: String(Number(lead.dealValue) || 0),
+      status: lead.status || "raw"
+    });
+    return `invoice-generator.html?${p.toString()}`;
+  }
+
+  function dispatchPayloadToInvoiceIframe(payload) {
+    if (!payload || !el.invoiceGeneratorFrame) return;
+    if (state.invoiceFrameReady && el.invoiceGeneratorFrame.contentWindow) {
+      el.invoiceGeneratorFrame.contentWindow.postMessage({
+        type: "SIMPLE_CRM_LOAD_LEAD",
+        payload
+      }, "*");
+      state.pendingInvoicePayload = null;
+    } else {
+      state.pendingInvoicePayload = payload;
+    }
+  }
+
+  function updateInvoiceLeadBadgeUI(lead) {
+    if (!el.invoiceCurrentLeadBadge || !el.btnOpenInvoiceStandalone) return;
+    if (lead) {
+      const label = lead.salonName
+        ? `${lead.salonName} • ${lead._formattedPhone}`
+        : `${lead._formattedPhone}${lead.ownerName ? " • " + lead.ownerName : ""}`;
+      el.invoiceCurrentLeadBadge.textContent = `💅 ${label}`;
+      el.invoiceCurrentLeadBadge.hidden = false;
+      el.btnOpenInvoiceStandalone.href = buildStandaloneInvoiceUrl(lead);
+    } else {
+      el.invoiceCurrentLeadBadge.hidden = true;
+      el.btnOpenInvoiceStandalone.href = "invoice-generator.html";
+    }
+  }
+
+  function openInvoiceGeneratorModal(leadId) {
+    if (!el.invoiceModalBackdrop || !el.invoiceGeneratorFrame) return;
+    const lead = leadId ? state.leadMap.get(leadId) : null;
+    state.activeInvoiceLeadId = lead ? lead.id : null;
+
+    if (!el.invoiceGeneratorFrame.src || el.invoiceGeneratorFrame.src.endsWith("about:blank")) {
+      state.invoiceFrameReady = false;
+      el.invoiceGeneratorFrame.src = "invoice-generator.html";
+    }
+
+    updateInvoiceLeadBadgeUI(lead);
+    if (el.invoiceLeadSearchInput) el.invoiceLeadSearchInput.value = "";
+    if (el.invoiceLeadDropdown) el.invoiceLeadDropdown.hidden = true;
+
+    if (lead) {
+      dispatchPayloadToInvoiceIframe(buildInvoiceLeadPayload(lead));
+    }
+
+    el.invoiceModalBackdrop.hidden = false;
+  }
+
+  function closeInvoiceGeneratorModal() {
+    if (!el.invoiceModalBackdrop) return;
+    el.invoiceModalBackdrop.hidden = true;
+    if (el.invoiceLeadDropdown) el.invoiceLeadDropdown.hidden = true;
+  }
+
+  function renderInvoiceQuickPickerResults(query) {
+    if (!el.invoiceLeadDropdown) return;
+    const raw = (query || "").trim();
+    if (!raw) {
+      el.invoiceLeadDropdown.hidden = true;
+      return;
+    }
+    const qLow = raw.toLowerCase();
+    const qNorm = removeVietnameseTones(raw);
+    const qDigits = raw.replace(/\D/g, "");
+    const isDigits = qDigits.length >= 3 && /^[\d\s()+-]+$/.test(raw);
+
+    const hits = [];
+    for (let i = 0; i < state.allLeads.length; i++) {
+      const l = state.allLeads[i];
+      if ((isDigits && l.phone.includes(qDigits)) || l._searchRaw.includes(qLow) || l._searchNorm.includes(qNorm)) {
+        hits.push(l);
+        if (hits.length >= 10) break;
+      }
+    }
+
+    if (hits.length === 0) {
+      el.invoiceLeadDropdown.innerHTML = `<div class="inv-pick-item"><span class="inv-pick-sub">Không tìm thấy khách hàng khớp "${escapeHtml(raw)}"</span></div>`;
+      el.invoiceLeadDropdown.hidden = false;
+      return;
+    }
+
+    el.invoiceLeadDropdown.innerHTML = hits.map((l) => {
+      const title = l.salonName ? `${l.salonName} (${l._formattedPhone})` : l._formattedPhone;
+      const sub = [
+        l.ownerName ? `👤 ${l.ownerName}` : "",
+        l.email ? `✉️ ${l.email}` : "",
+        l.region || "",
+        STAGES[l.status] ? STAGES[l.status].shortName : ""
+      ].filter(Boolean).join(" • ");
+      return `
+        <button type="button" class="inv-pick-item" data-inv-lead-id="${escapeHtml(l.id)}">
+          <div class="inv-pick-top">
+            <span>${escapeHtml(title)}</span>
+            <span style="color:#1373D6;">Điền vào Invoice →</span>
+          </div>
+          <div class="inv-pick-sub">${escapeHtml(sub)}</div>
+        </button>
+      `;
+    }).join("");
+    el.invoiceLeadDropdown.hidden = false;
+  }
+
+  async function handleInvoiceExportedMessage(payload) {
+    if (!payload) return;
+    let lead = payload.leadId ? state.leadMap.get(payload.leadId) : null;
+    if (!lead && payload.clientPhone) {
+      const cleanPh = window.NailAreaEngine.normalizeUSPhone(payload.clientPhone);
+      if (cleanPh && state.phoneMap.has(cleanPh)) {
+        lead = state.phoneMap.get(cleanPh);
+      }
+    }
+    if (!lead) return;
+
+    const nowIso = new Date().toISOString();
+    const repName = window.NailCRMDB.getRepName();
+    if (payload.clientName && !lead.salonName) lead.salonName = payload.clientName;
+    if (payload.clientAttn && !lead.ownerName) lead.ownerName = payload.clientAttn;
+    if (payload.clientEmail && !lead.email) lead.email = payload.clientEmail;
+    lead.updatedAt = nowIso;
+    lead.updatedBy = repName;
+
+    const totalFormatted = "$" + (Number(payload.total) || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    if (!Array.isArray(lead.callLogs)) lead.callLogs = [];
+    lead.callLogs.unshift({
+      id: `log_inv_${Date.now()}`,
+      at: nowIso,
+      by: repName,
+      note: `🧾 Đã tạo Invoice ${payload.invNumber || ""} (${payload.format || "PDF/PNG"}) — Tổng: ${totalFormatted} • Gói: ${payload.itemsSummary || "Simple Marketing US"}`,
+      tags: Array.isArray(lead.tags) ? [...lead.tags] : [],
+      stageTo: lead.status,
+      isSystemOnly: true
+    });
+
+    enrichLeadRuntime(lead);
+    await window.NailCRMDB.putLead(lead);
+    updateInvoiceLeadBadgeUI(lead);
+    renderTablePage();
+    if (state.activeDrawerLeadId === lead.id) {
+      renderDrawerContent();
+    }
   }
 
   // ==================== CALL COCKPIT SLIDE-OVER DRAWER ====================
@@ -2981,6 +3178,8 @@
         openCallDrawer(actionEl.dataset.id);
       } else if (action === "open-drawer") {
         openCallDrawer(actionEl.dataset.id);
+      } else if (action === "open-invoice") {
+        openInvoiceGeneratorModal(actionEl.dataset.id);
       } else if (action === "inline-edit") {
         startInlineEdit(actionEl, actionEl.dataset.id, actionEl.dataset.field);
       } else if (action === "claim-lead") {
@@ -3082,6 +3281,20 @@
     el.drawerEmail.addEventListener("input", onDrawerInfoInput);
     el.drawerRegionInput.addEventListener("input", onDrawerInfoInput);
 
+    if (el.btnDrawerInvoice) {
+      el.btnDrawerInvoice.addEventListener("click", () => {
+        if (state.activeDrawerLeadId) {
+          openInvoiceGeneratorModal(state.activeDrawerLeadId);
+        }
+      });
+    }
+    if (el.btnCreateWonInvoice) {
+      el.btnCreateWonInvoice.addEventListener("click", () => {
+        if (state.activeDrawerLeadId) {
+          openInvoiceGeneratorModal(state.activeDrawerLeadId);
+        }
+      });
+    }
     el.btnEditWonDeal.addEventListener("click", () => {
       const lead = state.leadMap.get(state.activeDrawerLeadId);
       if (lead) requestStageChange(lead.id, "won", { forceEditWon: true });
@@ -3114,12 +3327,71 @@
 
     // Closed Won Modal
     el.wonForm.addEventListener("submit", submitClosedWonForm);
-    el.btnCancelWon.addEventListener("click", cancelClosedWonModal);
+    if (el.btnWonAndInvoice) {
+      el.btnWonAndInvoice.addEventListener("click", () => {
+        state.openInvoiceAfterWon = true;
+        if (typeof el.wonForm.requestSubmit === "function") {
+          el.wonForm.requestSubmit();
+        } else {
+          el.wonForm.dispatchEvent(new Event("submit", { cancelable: true }));
+        }
+      });
+    }
+    el.btnCancelWon.addEventListener("click", () => {
+      state.openInvoiceAfterWon = false;
+      cancelClosedWonModal();
+    });
     document.querySelectorAll(".price-chip").forEach((chip) => {
       chip.addEventListener("click", () => { el.wonValueInput.value = chip.dataset.price; });
     });
     document.querySelectorAll(".pkg-chip").forEach((chip) => {
-      chip.addEventListener("click", () => { el.wonPackageInput.value = chip.dataset.pkg; });
+      chip.addEventListener("click", () => {
+        el.wonPackageInput.value = chip.dataset.pkg;
+        if (chip.dataset.price) {
+          el.wonValueInput.value = chip.dataset.price;
+        }
+      });
+    });
+
+    // Invoice Generator Workspace Modal & 2-Way Message Listener
+    if (el.btnOpenInvoiceHeader) {
+      el.btnOpenInvoiceHeader.addEventListener("click", () => {
+        openInvoiceGeneratorModal(state.activeDrawerLeadId || null);
+      });
+    }
+    if (el.btnCloseInvoiceModal) {
+      el.btnCloseInvoiceModal.addEventListener("click", closeInvoiceGeneratorModal);
+    }
+    if (el.invoiceLeadSearchInput) {
+      el.invoiceLeadSearchInput.addEventListener("input", () => {
+        renderInvoiceQuickPickerResults(el.invoiceLeadSearchInput.value);
+      });
+    }
+    if (el.invoiceLeadDropdown) {
+      el.invoiceLeadDropdown.addEventListener("click", (e) => {
+        const pickBtn = e.target.closest("[data-inv-lead-id]");
+        if (!pickBtn) return;
+        const lead = state.leadMap.get(pickBtn.dataset.invLeadId);
+        if (lead) {
+          state.activeInvoiceLeadId = lead.id;
+          updateInvoiceLeadBadgeUI(lead);
+          dispatchPayloadToInvoiceIframe(buildInvoiceLeadPayload(lead));
+          el.invoiceLeadSearchInput.value = "";
+          el.invoiceLeadDropdown.hidden = true;
+        }
+      });
+    }
+    window.addEventListener("message", (event) => {
+      const msg = event.data;
+      if (!msg || typeof msg !== "object") return;
+      if (msg.type === "SIMPLE_CRM_INVOICE_READY") {
+        state.invoiceFrameReady = true;
+        if (state.pendingInvoicePayload) {
+          dispatchPayloadToInvoiceIframe(state.pendingInvoicePayload);
+        }
+      } else if (msg.type === "SIMPLE_CRM_INVOICE_EXPORTED") {
+        handleInvoiceExportedMessage(msg.payload);
+      }
     });
 
     // Import Modal
@@ -3205,6 +3477,7 @@
         el.searchInput.focus();
       } else if (e.key === "Escape") {
         if (!el.wonModalBackdrop.hidden) cancelClosedWonModal();
+        else if (el.invoiceModalBackdrop && !el.invoiceModalBackdrop.hidden) closeInvoiceGeneratorModal();
         else if (el.teamModalBackdrop && !el.teamModalBackdrop.hidden) el.teamModalBackdrop.hidden = true;
         else if (!el.pushModalBackdrop.hidden) el.pushModalBackdrop.hidden = true;
         else if (!el.shareModalBackdrop.hidden) el.shareModalBackdrop.hidden = true;

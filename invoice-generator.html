@@ -1,0 +1,2344 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simple Marketing US - Tạo Invoice Chuẩn Mỹ (PDF & Ảnh)</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <!-- html2canvas & jsPDF for High-Res PNG & US-Letter PDF Export -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+          },
+          colors: {
+            smNavy: '#191053',
+            smBlue: '#1373D6',
+            smBlueLight: '#EBF4FD',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #F1F5F9;
+      color: #0F172A;
+    }
+
+    /* Custom Scrollbar for smooth workspace experience */
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #F1F5F9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94A3B8;
+    }
+
+    /* Authentic US-Letter Sheet Dimensions: 8.5in x 11in at 96 DPI = 816px x 1056px */
+    .invoice-paper {
+      width: 816px;
+      min-height: 1056px;
+      background-color: #FFFFFF;
+      color: #0F172A;
+      box-sizing: border-box;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transform-origin: top center;
+    }
+
+    /* Crisp numbers alignment on invoice */
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Dedicated Print Styles for Vector PDF / Direct Printing */
+    @media print {
+      @page {
+        size: letter portrait;
+        margin: 0;
+      }
+      html, body {
+        background: #FFFFFF !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 100% !important;
+        height: auto !important;
+        overflow: visible !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      #preview-outer-wrap,
+      #preview-scale-box {
+        padding: 0 !important;
+        margin: 0 !important;
+        width: 100% !important;
+        height: auto !important;
+        overflow: visible !important;
+        display: block !important;
+        background: #FFFFFF !important;
+      }
+      #invoice-sheet {
+        transform: none !important;
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        width: 100% !important;
+        max-width: 8.5in !important;
+        min-height: 10.95in !important;
+        margin: 0 auto !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ======================= TOP STICKY ACTION BAR ======================= -->
+  <header class="no-print sticky top-0 z-40 bg-smNavy text-white shadow-lg border-b border-white/10">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Left: Brand Identity -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-white flex items-center justify-center p-1.5 shadow-sm shrink-0">
+          <!-- Mini SM Vector Icon -->
+          <svg viewBox="0 0 260 190" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <mask id="sm-nav-mask">
+                <rect width="260" height="190" fill="white" />
+                <path d="M 103 10 L 114 10 L 114 78 L 103 78 Z" fill="black" />
+                <path d="M 60 88 C 80 94, 128 106, 128 148" fill="none" stroke="black" stroke-width="46" stroke-linecap="round" />
+              </mask>
+            </defs>
+            <g fill="#1373D6">
+              <path mask="url(#sm-nav-mask)" d="M 114 18 L 142 18 Q 146 18 148 22 L 180 79 L 212 22 Q 214 18 218 18 L 242 18 Q 248 18 248 24 L 248 166 Q 248 172 242 172 L 222 172 Q 216 172 216 166 L 216 83 L 187 132 Q 184 137 180 137 Q 176 137 173 132 L 144 83 L 144 130 L 114 130 Z" />
+              <path d="M 103 21 C 93 17, 81 16, 70 16 C 36 16, 15 35, 15 62 C 15 88, 35 100, 64 109 C 85 115, 94 122, 94 134 C 94 146, 82 154, 65 154 C 46 154, 36 144, 34 132 C 33.5 129, 31 127, 28 127 L 13 127 C 9.5 127, 7 130, 7.5 134 C 10 160, 32 178, 66 178 C 102 178, 126 159, 126 131 C 126 102, 103 90, 73 81 C 54 75, 45 69, 45 58 C 45 48, 55 41, 70 41 C 83 41, 94 45, 103 50 L 103 21 Z" />
+            </g>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">Simple Marketing US</h1>
+            <span class="hidden sm:inline-block text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-smBlue/30 text-blue-200 border border-blue-400/30">US Invoice Standard</span>
+          </div>
+          <p class="text-xs text-slate-300">Trình tạo hóa đơn tiếng Anh chuẩn Mỹ • Tải Ảnh PNG & PDF miễn phí</p>
+        </div>
+      </div>
+
+      <!-- Right: Action Buttons -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btn-new-invoice" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-white/10 hover:bg-white/20 text-white border border-white/15 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+          </svg>
+          <span>Tạo mới</span>
+        </button>
+
+        <button id="btn-open-history" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-white/10 hover:bg-white/20 text-white border border-white/15 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+          </svg>
+          <span>Lưu / Lịch sử</span>
+          <span id="history-count-badge" class="ml-0.5 px-1.5 py-0.2 rounded-full text-[11px] bg-smBlue text-white font-bold">0</span>
+        </button>
+
+        <button id="btn-download-png" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-emerald-500 hover:bg-emerald-600 text-white shadow-sm transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+          </svg>
+          <span id="txt-download-png">Tải Ảnh (PNG)</span>
+        </button>
+
+        <button id="btn-download-pdf" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-smBlue hover:bg-blue-600 text-white shadow-sm transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+          </svg>
+          <span id="txt-download-pdf">Tải PDF (Chuẩn Mỹ)</span>
+        </button>
+
+        <button id="btn-print" type="button" title="In hoặc Lưu PDF chất lượng Vector" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-white text-smNavy hover:bg-slate-100 shadow-sm transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/>
+          </svg>
+          <span class="hidden md:inline">In / PDF Vector</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ======================= MOBILE VIEW SWITCHER ======================= -->
+  <div class="no-print lg:hidden sticky top-[64px] z-30 bg-white border-b border-slate-200 px-4 py-2 flex gap-2">
+    <button id="tab-btn-editor" type="button" class="flex-1 py-2 rounded-lg text-sm font-semibold bg-smNavy text-white transition">
+      1. Nhập thông tin (Tiếng Việt)
+    </button>
+    <button id="tab-btn-preview" type="button" class="flex-1 py-2 rounded-lg text-sm font-semibold bg-slate-100 text-slate-700 transition">
+      2. Xem Invoice (English)
+    </button>
+  </div>
+
+  <!-- ======================= MAIN TWO-COLUMN WORKSPACE ======================= -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 p-4 sm:p-6">
+
+    <!-- ================= LEFT COLUMN: VIETNAMESE CONTROL PANEL ================= -->
+    <section id="editor-panel" class="no-print lg:col-span-5 xl:col-span-5 space-y-5">
+
+      <!-- Quick Helper Banner -->
+      <div class="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200/80 rounded-2xl p-4 flex items-start gap-3">
+        <div class="w-8 h-8 rounded-lg bg-smBlue text-white flex items-center justify-center shrink-0 mt-0.5 font-bold text-sm">✓</div>
+        <div class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+          Điền thông tin khách hàng & dịch vụ bên dưới. Bản <strong>Invoice chuẩn tiếng Anh (US Letter)</strong> bên phải sẽ tự động cập nhật theo thời gian thực để sẵn sàng tải Ảnh hoặc PDF gửi khách.
+        </div>
+      </div>
+
+      <!-- SECTION 1: THÔNG TIN HÓA ĐƠN (INVOICE META) -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/90 p-5 space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-full bg-smNavy text-white text-xs font-bold flex items-center justify-center">1</span>
+            <h2 class="font-bold text-slate-800 text-base">Thông tin Hóa đơn (Invoice Info)</h2>
+          </div>
+          <span class="text-xs text-emerald-600 font-medium flex items-center gap-1" id="autosave-indicator">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span> Tự động lưu
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Số hóa đơn (Invoice #)</label>
+            <input id="inp-inv-number" type="text" value="INV-2026-001" placeholder="VD: INV-2026-001"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-smBlue focus:border-smBlue" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Đóng dấu trạng thái (Status Stamp)</label>
+            <select id="inp-inv-status"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-medium text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-smBlue">
+              <option value="NONE">Không hiển thị dấu</option>
+              <option value="UNPAID">UNPAID (Chưa thanh toán)</option>
+              <option value="PAID">PAID (Đã thanh toán đủ)</option>
+              <option value="PARTIAL">PARTIAL (Đã cọc một phần)</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Ngày lập hóa đơn (Invoice Date)</label>
+            <input id="inp-inv-date" type="date"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-smBlue" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Điều khoản (Payment Terms)</label>
+            <select id="inp-inv-terms"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-smBlue">
+              <option value="Due on Receipt" selected>Due on Receipt (Thanh toán ngay)</option>
+              <option value="Net 7">Net 7 (Trong vòng 7 ngày)</option>
+              <option value="Net 15">Net 15 (Trong vòng 15 ngày)</option>
+              <option value="Net 30">Net 30 (Trong vòng 30 ngày)</option>
+              <option value="Custom">Custom (Tùy chỉnh ngày hạn)</option>
+            </select>
+          </div>
+
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Hạn thanh toán (Due Date)</label>
+            <input id="inp-inv-due" type="date"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-smBlue" />
+          </div>
+        </div>
+      </div>
+
+      <!-- SECTION 2: THÔNG TIN KHÁCH HÀNG MỸ (BILL TO) -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/90 p-5 space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-full bg-smNavy text-white text-xs font-bold flex items-center justify-center">2</span>
+            <h2 class="font-bold text-slate-800 text-base">Thông tin Khách hàng (Bill To)</h2>
+          </div>
+          <button id="btn-clear-client" type="button" class="text-xs font-medium text-slate-500 hover:text-red-600 transition">
+            Xóa trắng khách
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Tên Tiệm / Tên Doanh nghiệp / Khách hàng *</label>
+            <input id="inp-client-name" type="text" placeholder="VD: Luxury Nails & Spa LLC"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-smBlue" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Người đại diện (Attn / Contact - Tùy chọn)</label>
+            <input id="inp-client-attn" type="text" placeholder="VD: Emily Nguyen"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-smBlue" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Số điện thoại Mỹ (US Phone)</label>
+            <input id="inp-client-phone" type="text" placeholder="VD: (713) 555-0198"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-smBlue" />
+          </div>
+
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Email khách hàng</label>
+            <input id="inp-client-email" type="email" placeholder="VD: owner@luxurynailsspa.com"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-smBlue" />
+          </div>
+
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Địa chỉ tại Mỹ (Street, City, State, ZIP Code)</label>
+            <textarea id="inp-client-address" rows="2" placeholder="VD: 8520 Bellaire Blvd, Suite 102&#10;Houston, TX 77036"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-smBlue"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <!-- SECTION 3: DỊCH VỤ / SẢN PHẨM & GIÁ TIỀN (LINE ITEMS) -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/90 p-5 space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-full bg-smNavy text-white text-xs font-bold flex items-center justify-center">3</span>
+            <h2 class="font-bold text-slate-800 text-base">Sản phẩm / Dịch vụ & Giá tiền (USD)</h2>
+          </div>
+        </div>
+
+        <!-- Quick-Add Presets from simplemarketingus.com -->
+        <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3">
+          <label class="block text-xs font-semibold text-slate-700 mb-2">
+            ⚡ Chọn nhanh gói dịch vụ của Simple Marketing US (Hoặc tự nhập bên dưới):
+          </label>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <select id="preset-service-select"
+              class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-smBlue">
+              <option value="">-- Chọn gói dịch vụ mẫu để chèn nhanh --</option>
+              <option value="0">Nail Salon Solution - 3 Months Package ($397.00)</option>
+              <option value="1">Nail Salon Solution - 6 Months Package ($749.00)</option>
+              <option value="2">Nail Salon Solution - 12 Months Package ($1,399.00)</option>
+              <option value="3">Google Business Review Growth - 30 Reviews ($109.00)</option>
+              <option value="4">Google Business Review Growth - 50 Reviews ($149.00)</option>
+              <option value="5">Google Business Review Growth - 100 Reviews ($279.00)</option>
+              <option value="6">Website Design & SEO Optimization ($499.00)</option>
+            </select>
+            <button id="btn-add-preset" type="button"
+              class="px-3.5 py-2 rounded-xl bg-smBlue hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold shrink-0 transition">
+              + Chèn gói
+            </button>
+          </div>
+        </div>
+
+        <!-- Dynamic Items Container -->
+        <div id="items-editor-list" class="space-y-3"></div>
+
+        <!-- Add Blank Custom Line Button -->
+        <button id="btn-add-custom-item" type="button"
+          class="w-full py-2.5 px-4 rounded-xl border-2 border-dashed border-blue-300 hover:border-smBlue hover:bg-blue-50/50 text-smBlue font-semibold text-sm flex items-center justify-center gap-1.5 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+          </svg>
+          <span>Thêm dòng sản phẩm / dịch vụ mới</span>
+        </button>
+      </div>
+
+      <!-- SECTION 4: GIẢM GIÁ, THUẾ & ĐẶT CỌC -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/90 p-5 space-y-4">
+        <div class="flex items-center gap-2 border-b border-slate-100 pb-3">
+          <span class="w-6 h-6 rounded-full bg-smNavy text-white text-xs font-bold flex items-center justify-center">4</span>
+          <h2 class="font-bold text-slate-800 text-base">Giảm giá, Thuế Mỹ (Sales Tax) & Đặt cọc</h2>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+          <!-- Discount -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Giảm giá (Discount)</label>
+            <div class="flex rounded-xl border border-slate-300 overflow-hidden focus-within:ring-2 focus-within:ring-smBlue">
+              <input id="inp-discount-val" type="number" min="0" step="0.01" value="0"
+                class="w-full px-3 py-2 text-sm text-slate-800 focus:outline-none" />
+              <select id="inp-discount-type" class="bg-slate-100 border-l border-slate-300 px-2.5 text-xs font-bold text-slate-700 focus:outline-none">
+                <option value="USD">$</option>
+                <option value="PERCENT">%</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Sales Tax -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Sales Tax (%)</label>
+            <div class="relative">
+              <input id="inp-tax-rate" type="number" min="0" max="100" step="0.01" value="0"
+                class="w-full px-3 py-2 pr-8 rounded-xl border border-slate-300 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-smBlue" />
+              <span class="absolute right-3 top-2 text-sm text-slate-400 font-semibold">%</span>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-1">Để 0% nếu miễn thuế dịch vụ</p>
+          </div>
+
+          <!-- Amount Paid / Deposit -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Khách đã trả / Cọc ($)</label>
+            <div class="relative">
+              <span class="absolute left-3 top-2 text-sm text-slate-400 font-semibold">$</span>
+              <input id="inp-amount-paid" type="number" min="0" step="0.01" value="0"
+                class="w-full pl-7 pr-3 py-2 rounded-xl border border-slate-300 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-smBlue" />
+            </div>
+          </div>
+        </div>
+
+        <label class="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none">
+          <input id="inp-show-zero-tax" type="checkbox" class="rounded text-smBlue focus:ring-smBlue" />
+          <span>Luôn hiển thị dòng Sales Tax ($0.00) ngay cả khi thuế bằng 0%</span>
+        </label>
+      </div>
+
+      <!-- SECTION 5: PHƯƠNG THỨC THANH TOÁN & GHI CHÚ -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/90 p-5 space-y-4">
+        <div class="flex items-center gap-2 border-b border-slate-100 pb-3">
+          <span class="w-6 h-6 rounded-full bg-smNavy text-white text-xs font-bold flex items-center justify-center">5</span>
+          <h2 class="font-bold text-slate-800 text-base">Hướng dẫn Thanh toán & Ghi chú cuối đơn</h2>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+              <input id="inp-show-payment-info" type="checkbox" checked class="rounded text-smBlue focus:ring-smBlue" />
+              <span>Hiển thị mục Payment Instructions (Zelle / ACH / Card)</span>
+            </label>
+          </div>
+          <textarea id="inp-payment-info" rows="3"
+            placeholder="VD: Zelle: info@simplemarketingus.com (Simple Marketing US)&#10;Please include the Invoice # in the payment memo."
+            class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-smBlue"></textarea>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Ghi chú & Cam kết (Notes & Terms - Tiếng Anh)</label>
+          <textarea id="inp-notes" rows="3"
+            class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-smBlue"></textarea>
+        </div>
+      </div>
+
+      <!-- SECTION 6: THÔNG TIN DOANH NGHIỆP & LOGO (COLLAPSIBLE) -->
+      <details class="bg-white rounded-2xl shadow-sm border border-slate-200/90 overflow-hidden group">
+        <summary class="p-5 cursor-pointer list-none flex items-center justify-between select-none hover:bg-slate-50 transition">
+          <div class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-full bg-smBlue text-white text-xs font-bold flex items-center justify-center">6</span>
+            <div>
+              <h2 class="font-bold text-slate-800 text-base">Thông tin Simple Marketing US & Logo</h2>
+              <p class="text-xs text-slate-500">Đã cài sẵn theo website simplemarketingus.com (Bấm để chỉnh sửa thêm địa chỉ/EIN)</p>
+            </div>
+          </div>
+          <svg class="w-5 h-5 text-slate-400 group-open:rotate-180 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+          </svg>
+        </summary>
+
+        <div class="px-5 pb-5 pt-2 border-t border-slate-100 space-y-4">
+          <!-- Logo Upload / Reset -->
+          <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
+            <div>
+              <p class="text-xs font-semibold text-slate-700">Logo hiển thị trên Invoice</p>
+              <p class="text-[11px] text-slate-500">Mặc định: Logo Vector SM xanh chuẩn nét cao</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <label class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer transition">
+                Tải logo khác...
+                <input id="inp-logo-upload" type="file" accept="image/*" class="hidden" />
+              </label>
+              <button id="btn-reset-logo" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-smBlue hover:bg-blue-50 hidden">
+                Dùng lại Logo SM gốc
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Tên công ty (Company Name)</label>
+              <input id="inp-biz-name" type="text" value="Simple Marketing US"
+                class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-smBlue" />
+            </div>
+
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Khẩu hiệu / Mô tả ngắn (Tagline - Tùy chọn)</label>
+              <input id="inp-biz-tagline" type="text" value="Digital Marketing & Salon Growth Solutions"
+                class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-smBlue" />
+            </div>
+
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Địa chỉ công ty (Business Address)</label>
+              <input id="inp-biz-address" type="text" value="Houston, TX, United States"
+                class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-smBlue" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Hotline / Sale</label>
+              <input id="inp-biz-phone" type="text" value="713-972-6667"
+                class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-smBlue" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Email</label>
+              <input id="inp-biz-email" type="text" value="info@simplemarketingus.com"
+                class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-smBlue" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Website</label>
+              <input id="inp-biz-web" type="text" value="www.simplemarketingus.com"
+                class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-smBlue" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">EIN / Tax ID (Tùy chọn)</label>
+              <input id="inp-biz-ein" type="text" placeholder="Để trống nếu không cần hiển thị"
+                class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-smBlue" />
+            </div>
+
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Tông màu chủ đạo của Invoice</label>
+              <select id="inp-theme-color"
+                class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-smBlue">
+                <option value="sm_brand" selected>Simple Marketing Navy & Blue (#191053 & #1373D6)</option>
+                <option value="royal_blue">Classic Corporate Blue (#1373D6)</option>
+                <option value="minimal_slate">Minimal Executive Slate (#0F172A)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </details>
+
+    </section>
+
+    <!-- ================= RIGHT COLUMN: LIVE US-LETTER INVOICE PREVIEW ================= -->
+    <section id="preview-panel" class="lg:col-span-7 xl:col-span-7 hidden lg:block">
+      <div class="lg:sticky lg:top-[76px]">
+        <!-- Preview Toolbar Info -->
+        <div class="no-print flex flex-wrap items-center justify-between gap-2 mb-3 px-1">
+          <div class="flex items-center gap-2">
+            <span class="inline-block w-2.5 h-2.5 rounded-full bg-smBlue"></span>
+            <span class="text-xs sm:text-sm font-bold text-slate-700">Bản xem trước trực tiếp — Khổ giấy Mỹ US Letter (8.5" × 11")</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btn-quick-png-2" type="button" class="text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2.5 py-1 rounded-lg transition">
+              ⬇ Ảnh PNG
+            </button>
+            <button id="btn-quick-pdf-2" type="button" class="text-xs font-semibold text-smBlue bg-blue-50 hover:bg-blue-100 border border-blue-200 px-2.5 py-1 rounded-lg transition">
+              ⬇ File PDF
+            </button>
+          </div>
+        </div>
+
+        <!-- Outer Responsive Scaling Container -->
+        <div id="preview-outer-wrap" class="w-full bg-slate-200/80 border border-slate-300/80 rounded-2xl p-3 sm:p-6 overflow-x-hidden flex justify-center">
+          <div id="preview-scale-box" class="relative flex justify-center w-full">
+
+            <!-- ==================== ACTUAL US-LETTER INVOICE SHEET (816px x 1056px) ==================== -->
+            <div id="invoice-sheet" class="invoice-paper shadow-2xl rounded-sm overflow-hidden">
+
+              <!-- Top Main Content Area -->
+              <div>
+                <!-- Top Brand Accent Bar -->
+                <div id="inv-top-bar" class="h-3 w-full" style="background: linear-gradient(90deg, #191053 0%, #1373D6 100%);"></div>
+
+                <div class="px-12 pt-10 pb-8">
+                  <!-- HEADER ROW: Brand Logo/Sender on Left, INVOICE Title & Status Stamp on Right -->
+                  <div class="flex justify-between items-start gap-8 pb-8 border-b border-slate-200">
+                    <!-- Left: SM Logo + Business Details -->
+                    <div class="max-w-[390px]">
+                      <div class="mb-3 flex items-center">
+                        <!-- Default Crisp Inline SVG Logo replicating uploaded SM Blue Logo -->
+                        <div id="inv-default-svg-wrap" class="h-16 w-auto flex items-center">
+                          <svg viewBox="0 0 260 185" class="h-16 w-auto" xmlns="http://www.w3.org/2000/svg">
+                            <defs>
+                              <mask id="sm-main-logo-mask">
+                                <rect width="260" height="185" fill="white" />
+                                <!-- Top clean vertical separation between S top terminal and M left stem -->
+                                <rect x="103" y="8" width="11" height="72" fill="black" />
+                                <!-- Curved white gap hugging S's middle-to-lower-right spine so M's left stem terminates cleanly along S's curve -->
+                                <path d="M 60 88 C 80 94, 128 106, 128 148" fill="none" stroke="black" stroke-width="46" stroke-linecap="round" />
+                              </mask>
+                            </defs>
+                            <g fill="#1373D6">
+                              <!-- Interlocked M -->
+                              <path mask="url(#sm-main-logo-mask)" d="M 114 18 L 142 18 Q 146 18 148 22 L 180 79 L 212 22 Q 214 18 218 18 L 242 18 Q 248 18 248 24 L 248 166 Q 248 172 242 172 L 222 172 Q 216 172 216 166 L 216 83 L 187 132 Q 184 137 180 137 Q 176 137 173 132 L 144 83 L 144 130 L 114 130 Z" />
+                              <!-- Bold Geometric S -->
+                              <path d="M 103 21 C 93 17, 81 16, 70 16 C 36 16, 15 35, 15 62 C 15 88, 35 100, 64 109 C 85 115, 94 122, 94 134 C 94 146, 82 154, 65 154 C 46 154, 36 144, 34 132 C 33.5 129, 31 127, 28 127 L 13 127 C 9.5 127, 7 130, 7.5 134 C 10 160, 32 178, 66 178 C 102 178, 126 159, 126 131 C 126 102, 103 90, 73 81 C 54 75, 45 69, 45 58 C 45 48, 55 41, 70 41 C 83 41, 94 45, 103 50 L 103 21 Z" />
+                            </g>
+                          </svg>
+                        </div>
+                        <!-- Uploaded Custom Logo Image (hidden unless user uploads custom image) -->
+                        <img id="inv-custom-logo-img" src="" alt="Company Logo" class="max-h-16 w-auto object-contain hidden" />
+                      </div>
+
+                      <h2 id="out-biz-name" class="text-xl font-extrabold tracking-tight text-[#191053]">Simple Marketing US</h2>
+                      <p id="out-biz-tagline" class="text-xs font-medium text-[#1373D6] mt-0.5">Digital Marketing & Salon Growth Solutions</p>
+
+                      <div class="mt-2.5 text-xs text-slate-600 space-y-0.5 leading-relaxed">
+                        <p id="out-biz-address">Houston, TX, United States</p>
+                        <p>
+                          <span class="font-semibold text-slate-700">Phone:</span> <span id="out-biz-phone">713-972-6667</span>
+                        </p>
+                        <p>
+                          <span class="font-semibold text-slate-700">Email:</span> <span id="out-biz-email">info@simplemarketingus.com</span>
+                        </p>
+                        <p id="out-biz-web-row">
+                          <span class="font-semibold text-slate-700">Web:</span> <span id="out-biz-web">www.simplemarketingus.com</span>
+                        </p>
+                        <p id="out-biz-ein-row" class="hidden">
+                          <span class="font-semibold text-slate-700">EIN / Tax ID:</span> <span id="out-biz-ein"></span>
+                        </p>
+                      </div>
+                    </div>
+
+                    <!-- Right: INVOICE Heading + Meta Table -->
+                    <div class="text-right flex flex-col items-end">
+                      <h1 id="inv-heading-title" class="text-4xl font-black tracking-tight uppercase text-[#191053]">INVOICE</h1>
+                      <p class="text-xs font-semibold text-slate-400 tracking-widest uppercase mt-0.5">Currency: USD ($)</p>
+
+                      <!-- Optional Status Badge -->
+                      <div id="out-status-badge" class="hidden mt-2.5 px-3.5 py-1 rounded-md text-xs font-extrabold tracking-widest uppercase border-2">
+                        UNPAID
+                      </div>
+
+                      <!-- Meta Grid -->
+                      <div class="mt-5 bg-slate-50 border border-slate-200/90 rounded-lg px-4 py-3 min-w-[248px]">
+                        <div class="flex justify-between items-center text-xs py-1">
+                          <span class="font-semibold text-slate-500 uppercase tracking-wider">Invoice #</span>
+                          <span id="out-inv-number" class="font-bold text-slate-900 tabular-nums">INV-2026-001</span>
+                        </div>
+                        <div class="flex justify-between items-center text-xs py-1 border-t border-slate-200/70">
+                          <span class="font-semibold text-slate-500 uppercase tracking-wider">Invoice Date</span>
+                          <span id="out-inv-date" class="font-medium text-slate-800 tabular-nums">Dec 28, 2026</span>
+                        </div>
+                        <div class="flex justify-between items-center text-xs py-1 border-t border-slate-200/70">
+                          <span class="font-semibold text-slate-500 uppercase tracking-wider">Terms</span>
+                          <span id="out-inv-terms" class="font-medium text-slate-800">Due on Receipt</span>
+                        </div>
+                        <div class="flex justify-between items-center text-xs py-1 border-t border-slate-200/70">
+                          <span class="font-semibold text-slate-500 uppercase tracking-wider">Due Date</span>
+                          <span id="out-inv-due" class="font-bold text-[#1373D6] tabular-nums">Dec 28, 2026</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- BILL TO & BALANCE SUMMARY HIGHLIGHT -->
+                  <div class="grid grid-cols-12 gap-6 py-7 items-start">
+                    <!-- Bill To -->
+                    <div class="col-span-7">
+                      <p class="text-[11px] font-bold uppercase tracking-widest text-[#1373D6] mb-1.5">Bill To</p>
+                      <h3 id="out-client-name" class="text-base font-bold text-slate-900">Valued Customer</h3>
+                      <p id="out-client-attn-row" class="text-xs text-slate-700 font-medium mt-0.5 hidden">
+                        Attn: <span id="out-client-attn"></span>
+                      </p>
+                      <p id="out-client-address" class="text-xs text-slate-600 whitespace-pre-line mt-1 leading-relaxed"></p>
+                      <div class="mt-1.5 text-xs text-slate-600 space-y-0.5">
+                        <p id="out-client-phone-row" class="hidden">Phone: <span id="out-client-phone" class="text-slate-800 font-medium"></span></p>
+                        <p id="out-client-email-row" class="hidden">Email: <span id="out-client-email" class="text-slate-800 font-medium"></span></p>
+                      </div>
+                    </div>
+
+                    <!-- Amount Due Highlight Box -->
+                    <div class="col-span-5 flex justify-end">
+                      <div id="inv-amount-due-card" class="w-full rounded-xl p-4 text-right border" style="background-color: #F8FAFC; border-color: #E2E8F0;">
+                        <p class="text-[11px] font-bold uppercase tracking-widest text-slate-500">Balance Due (USD)</p>
+                        <p id="out-top-balance-due" class="text-2xl font-black text-[#191053] mt-1 tabular-nums">$0.00</p>
+                        <p class="text-[11px] text-slate-500 mt-1">Due by <span id="out-top-due-date" class="font-semibold text-slate-700">Dec 28, 2026</span></p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- LINE ITEMS TABLE -->
+                  <div class="mt-1">
+                    <table class="w-full border-collapse">
+                      <thead>
+                        <tr id="inv-table-header" style="background-color: #191053;" class="text-white text-[11px] font-bold uppercase tracking-wider">
+                          <th class="py-3 pl-4 pr-2 text-left rounded-tl-lg w-10">#</th>
+                          <th class="py-3 px-3 text-left">Item & Description</th>
+                          <th class="py-3 px-3 text-center w-20">Qty</th>
+                          <th class="py-3 px-3 text-right w-28">Rate</th>
+                          <th class="py-3 pl-3 pr-4 text-right rounded-tr-lg w-32">Amount</th>
+                        </tr>
+                      </thead>
+                      <tbody id="out-items-tbody" class="divide-y divide-slate-200 text-xs">
+                        <!-- Dynamically rendered invoice items -->
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <!-- TOTALS & PAYMENT SUMMARY SECTION -->
+                  <div class="mt-6 grid grid-cols-12 gap-8 items-start">
+                    <!-- Left: Payment Instructions -->
+                    <div class="col-span-7 space-y-4 pt-1">
+                      <div id="out-payment-box" class="bg-slate-50 border border-slate-200/90 rounded-lg p-3.5">
+                        <p class="text-[11px] font-bold uppercase tracking-wider text-[#191053] mb-1">Payment Instructions</p>
+                        <p id="out-payment-info" class="text-xs text-slate-600 whitespace-pre-line leading-relaxed"></p>
+                      </div>
+
+                      <div id="out-notes-box">
+                        <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Notes & Terms</p>
+                        <p id="out-notes" class="text-xs text-slate-600 whitespace-pre-line leading-relaxed"></p>
+                      </div>
+                    </div>
+
+                    <!-- Right: Financial Summary -->
+                    <div class="col-span-5">
+                      <div class="space-y-2 text-xs">
+                        <div class="flex justify-between items-center py-1 text-slate-600">
+                          <span class="font-medium">Subtotal</span>
+                          <span id="out-subtotal" class="font-semibold text-slate-900 tabular-nums">$0.00</span>
+                        </div>
+
+                        <div id="out-discount-row" class="hidden flex justify-between items-center py-1 text-emerald-700">
+                          <span id="out-discount-label" class="font-medium">Discount</span>
+                          <span id="out-discount-amount" class="font-semibold tabular-nums">-$0.00</span>
+                        </div>
+
+                        <div id="out-tax-row" class="hidden flex justify-between items-center py-1 text-slate-600">
+                          <span id="out-tax-label" class="font-medium">Sales Tax (0%)</span>
+                          <span id="out-tax-amount" class="font-semibold text-slate-900 tabular-nums">$0.00</span>
+                        </div>
+
+                        <div class="flex justify-between items-center py-2 border-t border-slate-300 text-slate-900">
+                          <span class="font-bold text-sm">Total</span>
+                          <span id="out-total" class="font-bold text-sm tabular-nums">$0.00</span>
+                        </div>
+
+                        <div id="out-paid-row" class="hidden flex justify-between items-center py-1 text-slate-600">
+                          <span class="font-medium">Amount Paid</span>
+                          <span id="out-amount-paid" class="font-semibold text-emerald-700 tabular-nums">-$0.00</span>
+                        </div>
+
+                        <!-- Final Balance Due Bar -->
+                        <div id="inv-bottom-balance-bar" style="background-color: #191053;" class="flex justify-between items-center px-4 py-3 rounded-lg text-white mt-2">
+                          <span class="font-bold text-xs uppercase tracking-wider">Balance Due (USD)</span>
+                          <span id="out-balance-due" class="font-extrabold text-base tabular-nums">$0.00</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Bottom Branded Footer Strip (Matches provided contact banner #191053) -->
+              <div id="inv-footer-strip" style="background-color: #191053;" class="text-white px-12 py-4 mt-6">
+                <div class="flex items-center justify-between text-[11px]">
+                  <div class="font-semibold tracking-wide text-blue-200">
+                    Thank you for choosing <span id="out-footer-biz-name" class="text-white font-bold">Simple Marketing US</span>!
+                  </div>
+                  <div class="flex items-center gap-4 text-slate-200 tabular-nums">
+                    <span id="out-footer-phone">Hotline/Sale: 713-972-6667</span>
+                    <span class="text-blue-400">•</span>
+                    <span id="out-footer-email">info@simplemarketingus.com</span>
+                    <span class="text-blue-400">•</span>
+                    <span id="out-footer-web">www.simplemarketingus.com</span>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+            <!-- ==================== END ACTUAL US-LETTER INVOICE SHEET ==================== -->
+
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ======================= SAVED INVOICES / HISTORY DRAWER MODAL ======================= -->
+  <div id="history-modal" class="no-print fixed inset-0 z-50 hidden">
+    <div id="history-backdrop" class="absolute inset-0 bg-slate-900/50 backdrop-blur-xs"></div>
+    <div class="absolute right-0 top-0 bottom-0 w-full max-w-md bg-white shadow-2xl flex flex-col">
+      <div class="p-5 bg-smNavy text-white flex items-center justify-between">
+        <div>
+          <h3 class="font-bold text-base">Lưu trữ & Lịch sử Hóa đơn</h3>
+          <p class="text-xs text-slate-300">Lưu trực tiếp trên trình duyệt của bạn (Miễn phí & Bảo mật)</p>
+        </div>
+        <button id="btn-close-history" type="button" class="p-1.5 rounded-lg hover:bg-white/10 text-white">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-4 border-b border-slate-200 bg-slate-50">
+        <button id="btn-save-current-snapshot" type="button"
+          class="w-full py-2.5 px-4 rounded-xl bg-smBlue hover:bg-blue-700 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-xs transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/>
+          </svg>
+          <span>Lưu hóa đơn hiện tại vào danh sách</span>
+        </button>
+      </div>
+
+      <div id="history-list-container" class="flex-1 overflow-y-auto p-4 space-y-3">
+        <!-- Populated via JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================= CONFIRM NEW INVOICE MODAL (NO NATIVE ALERT/CONFIRM) ======================= -->
+  <div id="new-inv-modal" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4">
+    <div id="new-inv-backdrop" class="absolute inset-0 bg-slate-900/50 backdrop-blur-xs"></div>
+    <div class="relative bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
+      <h3 class="text-lg font-bold text-slate-900">Tạo hóa đơn mới?</h3>
+      <p class="text-sm text-slate-600 leading-relaxed">
+        Thông tin khách hàng và danh sách dịch vụ sẽ được làm mới, đồng thời số hóa đơn sẽ tự động tăng lên số tiếp theo (thông tin công ty Simple Marketing US vẫn được giữ nguyên).
+      </p>
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button id="btn-cancel-new" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition">
+          Hủy
+        </button>
+        <button id="btn-confirm-new" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold bg-smBlue hover:bg-blue-700 text-white transition">
+          Đồng ý tạo mới
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================= TOAST NOTIFICATION ======================= -->
+  <div id="toast-box" class="no-print fixed bottom-5 right-5 z-50 pointer-events-none opacity-0 translate-y-2 transition-all duration-300">
+    <div class="bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl text-sm font-medium flex items-center gap-2.5 border border-white/10">
+      <span id="toast-icon" class="w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center text-xs font-bold">✓</span>
+      <span id="toast-msg">Đã hoàn tất!</span>
+    </div>
+  </div>
+
+  <!-- ======================= APPLICATION LOGIC ======================= -->
+  <script>
+    (function () {
+      'use strict';
+
+      // --- SERVICE PRESETS FROM SIMPLEMARKETINGUS.COM ---
+      const SERVICE_PRESETS = [
+        {
+          title: 'Nail Salon Solution - 3 Months Package',
+          description: 'Full Digital Marketing Package: Google Maps SEO, Social Media Management, Custom Graphic Design & Dedicated Support (No Contract).',
+          qty: 1,
+          rate: 397.00
+        },
+        {
+          title: 'Nail Salon Solution - 6 Months Package',
+          description: '6-Month Digital Marketing & Salon Growth Package + Complimentary Ello POS System Bundle (No Contract, No Hidden Fees).',
+          qty: 1,
+          rate: 749.00
+        },
+        {
+          title: 'Nail Salon Solution - 12 Months Package',
+          description: '12-Month Comprehensive Marketing, Google Maps SEO & Social Branding + Free Ello POS System Bundle.',
+          qty: 1,
+          rate: 1399.00
+        },
+        {
+          title: 'Google Business Review Growth - 30 Reviews',
+          description: '30 Authentic 5-Star Google Business Profile Reviews with Lifetime Non-Drop Warranty.',
+          qty: 1,
+          rate: 109.00
+        },
+        {
+          title: 'Google Business Review Growth - 50 Reviews',
+          description: '50 Authentic 5-Star Google Business Profile Reviews with Lifetime Non-Drop Warranty.',
+          qty: 1,
+          rate: 149.00
+        },
+        {
+          title: 'Google Business Review Growth - 100 Reviews',
+          description: '100 Authentic 5-Star Google Business Profile Reviews with Lifetime Non-Drop Warranty.',
+          qty: 1,
+          rate: 279.00
+        },
+        {
+          title: 'Custom Website Design & Local SEO Setup',
+          description: 'Mobile-responsive US business website design, online booking integration, and Google search indexing.',
+          qty: 1,
+          rate: 499.00
+        }
+      ];
+
+      const STORAGE_DRAFT_KEY = 'sm_us_invoice_current_draft_v1';
+      const STORAGE_BIZ_KEY = 'sm_us_invoice_biz_profile_v1';
+      const STORAGE_HISTORY_KEY = 'sm_us_invoice_saved_list_v1';
+
+      const usdFormatter = new Intl.NumberFormat('en-US', {
+        style: 'currency',
+        currency: 'USD',
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+
+      // Helper: Today YYYY-MM-DD in local timezone
+      function getTodayISO() {
+        const now = new Date();
+        const yyyy = now.getFullYear();
+        const mm = String(now.getMonth() + 1).padStart(2, '0');
+        const dd = String(now.getDate()).padStart(2, '0');
+        return `${yyyy}-${mm}-${dd}`;
+      }
+
+      // Helper: Add days to YYYY-MM-DD
+      function addDaysISO(isoDate, days) {
+        if (!isoDate) return getTodayISO();
+        const parts = isoDate.split('-').map(Number);
+        const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+        dt.setDate(dt.getDate() + days);
+        const yyyy = dt.getFullYear();
+        const mm = String(dt.getMonth() + 1).padStart(2, '0');
+        const dd = String(dt.getDate()).padStart(2, '0');
+        return `${yyyy}-${mm}-${dd}`;
+      }
+
+      // Helper: Format YYYY-MM-DD to standard US English "MMM DD, YYYY"
+      function formatUSDate(isoDate) {
+        if (!isoDate) return '';
+        const parts = isoDate.split('-').map(Number);
+        if (parts.length !== 3 || isNaN(parts[0])) return isoDate;
+        const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+        return dt.toLocaleDateString('en-US', {
+          month: 'short',
+          day: '2-digit',
+          year: 'numeric'
+        });
+      }
+
+      // Generate unique row ID
+      function uid() {
+        return 'item_' + Math.random().toString(36).substring(2, 9);
+      }
+
+      // Default Application State
+      const todayISO = getTodayISO();
+      let state = {
+        invNumber: `INV-${todayISO.slice(0, 4)}-001`,
+        invStatus: 'NONE',
+        invDate: todayISO,
+        invTerms: 'Due on Receipt',
+        invDue: todayISO,
+
+        clientName: 'Luxury Nails & Spa',
+        clientAttn: '',
+        clientPhone: '(713) 555-0198',
+        clientEmail: 'contact@luxurynailsspa.com',
+        clientAddress: '8520 Bellaire Blvd, Suite 102\nHouston, TX 77036',
+
+        items: [
+          {
+            id: uid(),
+            title: 'Nail Salon Solution - 6 Months Package',
+            description: '6-Month Digital Marketing & Salon Growth Package + Complimentary Ello POS System Bundle (No Contract).',
+            qty: 1,
+            rate: 749.00
+          }
+        ],
+
+        discountVal: 0,
+        discountType: 'USD',
+        taxRate: 0,
+        showZeroTax: false,
+        amountPaid: 0,
+
+        showPaymentInfo: true,
+        paymentInfo: 'Zelle: info@simplemarketingus.com (Simple Marketing US)\nPlease include your Invoice # in the payment memo. Contact 713-972-6667 for Credit/Debit Card or ACH payment link.',
+        notes: 'Thank you for your business! Service Guarantee: No contract, no hidden fees, and no cancellation fees. If you have any questions concerning this invoice, please contact us at 713-972-6667 or info@simplemarketingus.com.',
+
+        biz: {
+          name: 'Simple Marketing US',
+          tagline: 'Digital Marketing & Salon Growth Solutions',
+          address: 'Houston, TX, United States',
+          phone: '713-972-6667',
+          email: 'info@simplemarketingus.com',
+          web: 'www.simplemarketingus.com',
+          ein: '',
+          theme: 'sm_brand',
+          customLogoDataUrl: ''
+        }
+      };
+
+      // --- DOM REFERENCES ---
+      const els = {
+        invNumber: document.getElementById('inp-inv-number'),
+        invStatus: document.getElementById('inp-inv-status'),
+        invDate: document.getElementById('inp-inv-date'),
+        invTerms: document.getElementById('inp-inv-terms'),
+        invDue: document.getElementById('inp-inv-due'),
+
+        clientName: document.getElementById('inp-client-name'),
+        clientAttn: document.getElementById('inp-client-attn'),
+        clientPhone: document.getElementById('inp-client-phone'),
+        clientEmail: document.getElementById('inp-client-email'),
+        clientAddress: document.getElementById('inp-client-address'),
+
+        presetSelect: document.getElementById('preset-service-select'),
+        btnAddPreset: document.getElementById('btn-add-preset'),
+        itemsEditorList: document.getElementById('items-editor-list'),
+        btnAddCustomItem: document.getElementById('btn-add-custom-item'),
+
+        discountVal: document.getElementById('inp-discount-val'),
+        discountType: document.getElementById('inp-discount-type'),
+        taxRate: document.getElementById('inp-tax-rate'),
+        showZeroTax: document.getElementById('inp-show-zero-tax'),
+        amountPaid: document.getElementById('inp-amount-paid'),
+
+        showPaymentInfo: document.getElementById('inp-show-payment-info'),
+        paymentInfo: document.getElementById('inp-payment-info'),
+        notes: document.getElementById('inp-notes'),
+
+        bizName: document.getElementById('inp-biz-name'),
+        bizTagline: document.getElementById('inp-biz-tagline'),
+        bizAddress: document.getElementById('inp-biz-address'),
+        bizPhone: document.getElementById('inp-biz-phone'),
+        bizEmail: document.getElementById('inp-biz-email'),
+        bizWeb: document.getElementById('inp-biz-web'),
+        bizEin: document.getElementById('inp-biz-ein'),
+        themeColor: document.getElementById('inp-theme-color'),
+        logoUpload: document.getElementById('inp-logo-upload'),
+        btnResetLogo: document.getElementById('btn-reset-logo'),
+
+        // Preview Outputs
+        invSheet: document.getElementById('invoice-sheet'),
+        invTopBar: document.getElementById('inv-top-bar'),
+        invHeadingTitle: document.getElementById('inv-heading-title'),
+        invTableHeader: document.getElementById('inv-table-header'),
+        invBottomBalanceBar: document.getElementById('inv-bottom-balance-bar'),
+        invFooterStrip: document.getElementById('inv-footer-strip'),
+        defaultSvgWrap: document.getElementById('inv-default-svg-wrap'),
+        customLogoImg: document.getElementById('inv-custom-logo-img'),
+
+        outBizName: document.getElementById('out-biz-name'),
+        outBizTagline: document.getElementById('out-biz-tagline'),
+        outBizAddress: document.getElementById('out-biz-address'),
+        outBizPhone: document.getElementById('out-biz-phone'),
+        outBizEmail: document.getElementById('out-biz-email'),
+        outBizWebRow: document.getElementById('out-biz-web-row'),
+        outBizWeb: document.getElementById('out-biz-web'),
+        outBizEinRow: document.getElementById('out-biz-ein-row'),
+        outBizEin: document.getElementById('out-biz-ein'),
+
+        outStatusBadge: document.getElementById('out-status-badge'),
+        outInvNumber: document.getElementById('out-inv-number'),
+        outInvDate: document.getElementById('out-inv-date'),
+        outInvTerms: document.getElementById('out-inv-terms'),
+        outInvDue: document.getElementById('out-inv-due'),
+
+        outClientName: document.getElementById('out-client-name'),
+        outClientAttnRow: document.getElementById('out-client-attn-row'),
+        outClientAttn: document.getElementById('out-client-attn'),
+        outClientAddress: document.getElementById('out-client-address'),
+        outClientPhoneRow: document.getElementById('out-client-phone-row'),
+        outClientPhone: document.getElementById('out-client-phone'),
+        outClientEmailRow: document.getElementById('out-client-email-row'),
+        outClientEmail: document.getElementById('out-client-email'),
+
+        outTopBalanceDue: document.getElementById('out-top-balance-due'),
+        outTopDueDate: document.getElementById('out-top-due-date'),
+        outItemsTbody: document.getElementById('out-items-tbody'),
+
+        outPaymentBox: document.getElementById('out-payment-box'),
+        outPaymentInfo: document.getElementById('out-payment-info'),
+        outNotesBox: document.getElementById('out-notes-box'),
+        outNotes: document.getElementById('out-notes'),
+
+        outSubtotal: document.getElementById('out-subtotal'),
+        outDiscountRow: document.getElementById('out-discount-row'),
+        outDiscountLabel: document.getElementById('out-discount-label'),
+        outDiscountAmount: document.getElementById('out-discount-amount'),
+        outTaxRow: document.getElementById('out-tax-row'),
+        outTaxLabel: document.getElementById('out-tax-label'),
+        outTaxAmount: document.getElementById('out-tax-amount'),
+        outTotal: document.getElementById('out-total'),
+        outPaidRow: document.getElementById('out-paid-row'),
+        outAmountPaid: document.getElementById('out-amount-paid'),
+        outBalanceDue: document.getElementById('out-balance-due'),
+
+        outFooterBizName: document.getElementById('out-footer-biz-name'),
+        outFooterPhone: document.getElementById('out-footer-phone'),
+        outFooterEmail: document.getElementById('out-footer-email'),
+        outFooterWeb: document.getElementById('out-footer-web'),
+      };
+
+      // --- TOAST NOTIFICATION ---
+      let toastTimer = null;
+      function showToast(message, isError = false) {
+        const box = document.getElementById('toast-box');
+        const icon = document.getElementById('toast-icon');
+        const msg = document.getElementById('toast-msg');
+        msg.textContent = message;
+        icon.textContent = isError ? '!' : '✓';
+        icon.className = `w-5 h-5 rounded-full text-white flex items-center justify-center text-xs font-bold ${isError ? 'bg-red-500' : 'bg-emerald-500'}`;
+        box.classList.remove('opacity-0', 'translate-y-2');
+        box.classList.add('opacity-100', 'translate-y-0');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          box.classList.add('opacity-0', 'translate-y-2');
+          box.classList.remove('opacity-100', 'translate-y-0');
+        }, 3200);
+      }
+
+      // --- STORAGE PERSISTENCE ---
+      function loadSavedState() {
+        try {
+          const savedDraft = localStorage.getItem(STORAGE_DRAFT_KEY);
+          if (savedDraft) {
+            const parsed = JSON.parse(savedDraft);
+            state = Object.assign({}, state, parsed);
+          }
+          const savedBiz = localStorage.getItem(STORAGE_BIZ_KEY);
+          if (savedBiz) {
+            state.biz = Object.assign({}, state.biz, JSON.parse(savedBiz));
+          }
+          if (!Array.isArray(state.items) || state.items.length === 0) {
+            state.items = [{ id: uid(), title: '', description: '', qty: 1, rate: 0 }];
+          }
+        } catch (err) {
+          console.warn('Could not load saved draft from localStorage:', err);
+        }
+      }
+
+      function saveDraftToStorage() {
+        try {
+          localStorage.setItem(STORAGE_DRAFT_KEY, JSON.stringify(state));
+          localStorage.setItem(STORAGE_BIZ_KEY, JSON.stringify(state.biz));
+        } catch (err) {
+          console.warn('Could not save draft to localStorage:', err);
+        }
+      }
+
+      // --- SYNC INPUTS FROM STATE ---
+      function syncFormFromState() {
+        els.invNumber.value = state.invNumber || '';
+        els.invStatus.value = state.invStatus || 'NONE';
+        els.invDate.value = state.invDate || getTodayISO();
+        els.invTerms.value = state.invTerms || 'Due on Receipt';
+        els.invDue.value = state.invDue || state.invDate;
+
+        els.clientName.value = state.clientName || '';
+        els.clientAttn.value = state.clientAttn || '';
+        els.clientPhone.value = state.clientPhone || '';
+        els.clientEmail.value = state.clientEmail || '';
+        els.clientAddress.value = state.clientAddress || '';
+
+        els.discountVal.value = state.discountVal || 0;
+        els.discountType.value = state.discountType || 'USD';
+        els.taxRate.value = state.taxRate || 0;
+        els.showZeroTax.checked = !!state.showZeroTax;
+        els.amountPaid.value = state.amountPaid || 0;
+
+        els.showPaymentInfo.checked = state.showPaymentInfo !== false;
+        els.paymentInfo.value = state.paymentInfo || '';
+        els.notes.value = state.notes || '';
+
+        els.bizName.value = state.biz.name || 'Simple Marketing US';
+        els.bizTagline.value = state.biz.tagline || '';
+        els.bizAddress.value = state.biz.address || '';
+        els.bizPhone.value = state.biz.phone || '';
+        els.bizEmail.value = state.biz.email || '';
+        els.bizWeb.value = state.biz.web || '';
+        els.bizEin.value = state.biz.ein || '';
+        els.themeColor.value = state.biz.theme || 'sm_brand';
+
+        if (state.biz.customLogoDataUrl) {
+          els.btnResetLogo.classList.remove('hidden');
+        } else {
+          els.btnResetLogo.classList.add('hidden');
+        }
+      }
+
+      // --- RENDER LINE ITEM EDITOR ROWS ---
+      function renderEditorItems() {
+        els.itemsEditorList.innerHTML = '';
+
+        state.items.forEach((item, index) => {
+          const lineTotal = (Number(item.qty) || 0) * (Number(item.rate) || 0);
+
+          const card = document.createElement('div');
+          card.className = 'p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2.5 relative transition hover:border-slate-300';
+
+          card.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-smNavy uppercase tracking-wider">Mục #${index + 1}</span>
+              <div class="flex items-center gap-3">
+                <span class="text-xs font-bold text-smBlue tabular-nums" data-role="row-total">${usdFormatter.format(lineTotal)}</span>
+                <button type="button" data-action="remove" class="text-slate-400 hover:text-red-600 p-1 rounded-lg transition" title="Xóa dòng này">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <input type="text" data-field="title" placeholder="Tên sản phẩm / dịch vụ (Tiếng Anh, VD: Nail Salon Solution - 6 Months)"
+                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-smBlue" />
+            </div>
+
+            <div>
+              <textarea rows="2" data-field="description" placeholder="Mô tả chi tiết dịch vụ (Tùy chọn - hiển thị chữ nhỏ bên dưới tên dịch vụ)"
+                class="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-smBlue"></textarea>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-500 mb-1">Số lượng (Qty)</label>
+                <input type="number" min="0" step="1" data-field="qty"
+                  class="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-smBlue" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-500 mb-1">Đơn giá USD ($)</label>
+                <div class="relative">
+                  <span class="absolute left-3 top-1.5 text-sm text-slate-400 font-semibold">$</span>
+                  <input type="number" min="0" step="0.01" data-field="rate"
+                    class="w-full pl-7 pr-3 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-smBlue" />
+                </div>
+              </div>
+            </div>
+          `;
+
+          const titleInp = card.querySelector('[data-field="title"]');
+          const descInp = card.querySelector('[data-field="description"]');
+          const qtyInp = card.querySelector('[data-field="qty"]');
+          const rateInp = card.querySelector('[data-field="rate"]');
+          const totalSpan = card.querySelector('[data-role="row-total"]');
+          const removeBtn = card.querySelector('[data-action="remove"]');
+
+          titleInp.value = item.title || '';
+          descInp.value = item.description || '';
+          qtyInp.value = item.qty;
+          rateInp.value = item.rate;
+
+          titleInp.addEventListener('input', (e) => {
+            item.title = e.target.value;
+            renderInvoicePreview();
+            saveDraftToStorage();
+          });
+
+          descInp.addEventListener('input', (e) => {
+            item.description = e.target.value;
+            renderInvoicePreview();
+            saveDraftToStorage();
+          });
+
+          qtyInp.addEventListener('input', (e) => {
+            item.qty = parseFloat(e.target.value) || 0;
+            totalSpan.textContent = usdFormatter.format(item.qty * (Number(item.rate) || 0));
+            renderInvoicePreview();
+            saveDraftToStorage();
+          });
+
+          rateInp.addEventListener('input', (e) => {
+            item.rate = parseFloat(e.target.value) || 0;
+            totalSpan.textContent = usdFormatter.format((Number(item.qty) || 0) * item.rate);
+            renderInvoicePreview();
+            saveDraftToStorage();
+          });
+
+          removeBtn.addEventListener('click', () => {
+            if (state.items.length <= 1) {
+              state.items[0] = { id: uid(), title: '', description: '', qty: 1, rate: 0 };
+            } else {
+              state.items = state.items.filter((it) => it.id !== item.id);
+            }
+            renderEditorItems();
+            renderInvoicePreview();
+            saveDraftToStorage();
+          });
+
+          els.itemsEditorList.appendChild(card);
+        });
+      }
+
+      // --- CALCULATE TOTALS ---
+      function calculateFinancials() {
+        const subtotal = state.items.reduce((acc, it) => {
+          const q = Number(it.qty) || 0;
+          const r = Number(it.rate) || 0;
+          return acc + q * r;
+        }, 0);
+
+        let discountAmount = 0;
+        const dVal = Math.max(0, Number(state.discountVal) || 0);
+        if (state.discountType === 'PERCENT') {
+          discountAmount = subtotal * (Math.min(100, dVal) / 100);
+        } else {
+          discountAmount = Math.min(subtotal, dVal);
+        }
+
+        const taxableAmount = Math.max(0, subtotal - discountAmount);
+        const tRate = Math.max(0, Number(state.taxRate) || 0);
+        const taxAmount = taxableAmount * (tRate / 100);
+        const total = taxableAmount + taxAmount;
+        const paid = Math.max(0, Number(state.amountPaid) || 0);
+        const balanceDue = Math.max(0, total - paid);
+
+        return {
+          subtotal,
+          discountAmount,
+          taxRate: tRate,
+          taxAmount,
+          total,
+          paid,
+          balanceDue
+        };
+      }
+
+      // --- APPLY THEME ACCENTS ---
+      function applyThemeColors() {
+        const theme = state.biz.theme || 'sm_brand';
+        let primary = '#191053';
+        let accent = '#1373D6';
+        let gradient = 'linear-gradient(90deg, #191053 0%, #1373D6 100%)';
+
+        if (theme === 'royal_blue') {
+          primary = '#1373D6';
+          accent = '#0F5BB0';
+          gradient = 'linear-gradient(90deg, #1373D6 0%, #38BDF8 100%)';
+        } else if (theme === 'minimal_slate') {
+          primary = '#0F172A';
+          accent = '#334155';
+          gradient = 'linear-gradient(90deg, #0F172A 0%, #475569 100%)';
+        }
+
+        els.invTopBar.style.background = gradient;
+        els.invHeadingTitle.style.color = primary;
+        els.outBizName.style.color = primary;
+        els.outBizTagline.style.color = accent;
+        els.outTopBalanceDue.style.color = primary;
+        els.invTableHeader.style.backgroundColor = primary;
+        els.invBottomBalanceBar.style.backgroundColor = primary;
+        els.invFooterStrip.style.backgroundColor = primary;
+      }
+
+      // --- RENDER LIVE US-LETTER INVOICE PREVIEW ---
+      function renderInvoicePreview() {
+        applyThemeColors();
+
+        // Logo Handling
+        if (state.biz.customLogoDataUrl) {
+          els.defaultSvgWrap.classList.add('hidden');
+          els.customLogoImg.src = state.biz.customLogoDataUrl;
+          els.customLogoImg.classList.remove('hidden');
+        } else {
+          els.customLogoImg.classList.add('hidden');
+          els.defaultSvgWrap.classList.remove('hidden');
+        }
+
+        // Sender Info
+        els.outBizName.textContent = state.biz.name || 'Simple Marketing US';
+        els.outBizTagline.textContent = state.biz.tagline || '';
+        els.outBizTagline.classList.toggle('hidden', !state.biz.tagline);
+        els.outBizAddress.textContent = state.biz.address || '';
+        els.outBizAddress.classList.toggle('hidden', !state.biz.address);
+        els.outBizPhone.textContent = state.biz.phone || '';
+        els.outBizEmail.textContent = state.biz.email || '';
+
+        if (state.biz.web && state.biz.web.trim()) {
+          els.outBizWebRow.classList.remove('hidden');
+          els.outBizWeb.textContent = state.biz.web.trim();
+        } else {
+          els.outBizWebRow.classList.add('hidden');
+        }
+
+        if (state.biz.ein && state.biz.ein.trim()) {
+          els.outBizEinRow.classList.remove('hidden');
+          els.outBizEin.textContent = state.biz.ein.trim();
+        } else {
+          els.outBizEinRow.classList.add('hidden');
+        }
+
+        // Footer Strip Info
+        els.outFooterBizName.textContent = state.biz.name || 'Simple Marketing US';
+        els.outFooterPhone.textContent = state.biz.phone ? `Hotline/Sale: ${state.biz.phone}` : '';
+        els.outFooterEmail.textContent = state.biz.email || '';
+        els.outFooterWeb.textContent = state.biz.web || '';
+
+        // Invoice Meta
+        els.outInvNumber.textContent = state.invNumber || 'INV-001';
+        els.outInvDate.textContent = formatUSDate(state.invDate);
+        els.outInvTerms.textContent = state.invTerms === 'Custom' ? 'Custom Due Date' : state.invTerms;
+        els.outInvDue.textContent = formatUSDate(state.invDue);
+        els.outTopDueDate.textContent = formatUSDate(state.invDue);
+
+        // Status Stamp Badge
+        if (state.invStatus === 'PAID') {
+          els.outStatusBadge.textContent = 'PAID IN FULL';
+          els.outStatusBadge.className = 'mt-2.5 px-3.5 py-1 rounded-md text-xs font-extrabold tracking-widest uppercase border-2 border-emerald-600 text-emerald-700 bg-emerald-50';
+        } else if (state.invStatus === 'UNPAID') {
+          els.outStatusBadge.textContent = 'UNPAID';
+          els.outStatusBadge.className = 'mt-2.5 px-3.5 py-1 rounded-md text-xs font-extrabold tracking-widest uppercase border-2 border-amber-500 text-amber-700 bg-amber-50';
+        } else if (state.invStatus === 'PARTIAL') {
+          els.outStatusBadge.textContent = 'PARTIALLY PAID';
+          els.outStatusBadge.className = 'mt-2.5 px-3.5 py-1 rounded-md text-xs font-extrabold tracking-widest uppercase border-2 border-blue-500 text-blue-700 bg-blue-50';
+        } else {
+          els.outStatusBadge.className = 'hidden';
+        }
+
+        // Client Bill To
+        els.outClientName.textContent = (state.clientName && state.clientName.trim()) ? state.clientName.trim() : 'Valued Customer';
+
+        if (state.clientAttn && state.clientAttn.trim()) {
+          els.outClientAttnRow.classList.remove('hidden');
+          els.outClientAttn.textContent = state.clientAttn.trim();
+        } else {
+          els.outClientAttnRow.classList.add('hidden');
+        }
+
+        els.outClientAddress.textContent = (state.clientAddress || '').trim();
+        els.outClientAddress.classList.toggle('hidden', !(state.clientAddress || '').trim());
+
+        if (state.clientPhone && state.clientPhone.trim()) {
+          els.outClientPhoneRow.classList.remove('hidden');
+          els.outClientPhone.textContent = state.clientPhone.trim();
+        } else {
+          els.outClientPhoneRow.classList.add('hidden');
+        }
+
+        if (state.clientEmail && state.clientEmail.trim()) {
+          els.outClientEmailRow.classList.remove('hidden');
+          els.outClientEmail.textContent = state.clientEmail.trim();
+        } else {
+          els.outClientEmailRow.classList.add('hidden');
+        }
+
+        // Line Items Table
+        els.outItemsTbody.innerHTML = '';
+        state.items.forEach((item, idx) => {
+          const qty = Number(item.qty) || 0;
+          const rate = Number(item.rate) || 0;
+          const amount = qty * rate;
+
+          const tr = document.createElement('tr');
+          tr.className = idx % 2 === 1 ? 'bg-slate-50/70' : 'bg-white';
+
+          const titleTd = document.createElement('td');
+          titleTd.className = 'py-3.5 px-3 align-top';
+
+          const titleDiv = document.createElement('div');
+          titleDiv.className = 'font-bold text-slate-900 text-[13px]';
+          titleDiv.textContent = (item.title && item.title.trim()) ? item.title.trim() : 'Service / Product Item';
+          titleTd.appendChild(titleDiv);
+
+          if (item.description && item.description.trim()) {
+            const descDiv = document.createElement('div');
+            descDiv.className = 'text-[11.5px] text-slate-500 mt-0.5 whitespace-pre-line leading-relaxed';
+            descDiv.textContent = item.description.trim();
+            titleTd.appendChild(descDiv);
+          }
+
+          const numTd = document.createElement('td');
+          numTd.className = 'py-3.5 pl-4 pr-2 text-slate-400 font-semibold align-top tabular-nums';
+          numTd.textContent = String(idx + 1).padStart(2, '0');
+
+          const qtyTd = document.createElement('td');
+          qtyTd.className = 'py-3.5 px-3 text-center text-slate-700 font-medium align-top tabular-nums';
+          qtyTd.textContent = qty;
+
+          const rateTd = document.createElement('td');
+          rateTd.className = 'py-3.5 px-3 text-right text-slate-700 font-medium align-top tabular-nums';
+          rateTd.textContent = usdFormatter.format(rate);
+
+          const amountTd = document.createElement('td');
+          amountTd.className = 'py-3.5 pl-3 pr-4 text-right font-bold text-slate-900 align-top tabular-nums';
+          amountTd.textContent = usdFormatter.format(amount);
+
+          tr.appendChild(numTd);
+          tr.appendChild(titleTd);
+          tr.appendChild(qtyTd);
+          tr.appendChild(rateTd);
+          tr.appendChild(amountTd);
+
+          els.outItemsTbody.appendChild(tr);
+        });
+
+        // Financial Totals
+        const fin = calculateFinancials();
+        els.outSubtotal.textContent = usdFormatter.format(fin.subtotal);
+
+        if (fin.discountAmount > 0) {
+          els.outDiscountRow.classList.remove('hidden');
+          els.outDiscountLabel.textContent = state.discountType === 'PERCENT'
+            ? `Discount (${Number(state.discountVal)}%)`
+            : 'Discount';
+          els.outDiscountAmount.textContent = `-${usdFormatter.format(fin.discountAmount)}`;
+        } else {
+          els.outDiscountRow.classList.add('hidden');
+        }
+
+        if (fin.taxRate > 0 || state.showZeroTax) {
+          els.outTaxRow.classList.remove('hidden');
+          els.outTaxLabel.textContent = `Sales Tax (${fin.taxRate}%)`;
+          els.outTaxAmount.textContent = usdFormatter.format(fin.taxAmount);
+        } else {
+          els.outTaxRow.classList.add('hidden');
+        }
+
+        els.outTotal.textContent = usdFormatter.format(fin.total);
+
+        if (fin.paid > 0) {
+          els.outPaidRow.classList.remove('hidden');
+          els.outAmountPaid.textContent = `-${usdFormatter.format(fin.paid)}`;
+        } else {
+          els.outPaidRow.classList.add('hidden');
+        }
+
+        els.outBalanceDue.textContent = usdFormatter.format(fin.balanceDue);
+        els.outTopBalanceDue.textContent = usdFormatter.format(fin.balanceDue);
+
+        // Payment Info & Notes
+        if (state.showPaymentInfo && state.paymentInfo && state.paymentInfo.trim()) {
+          els.outPaymentBox.classList.remove('hidden');
+          els.outPaymentInfo.textContent = state.paymentInfo.trim();
+        } else {
+          els.outPaymentBox.classList.add('hidden');
+        }
+
+        if (state.notes && state.notes.trim()) {
+          els.outNotesBox.classList.remove('hidden');
+          els.outNotes.textContent = state.notes.trim();
+        } else {
+          els.outNotesBox.classList.add('hidden');
+        }
+
+        // Recalculate responsive scale height after content updates
+        requestAnimationFrame(scalePreviewSheet);
+      }
+
+      // --- RESPONSIVE PREVIEW SCALING (Keeps 816px US-Letter intact on any screen) ---
+      function scalePreviewSheet() {
+        const outer = document.getElementById('preview-outer-wrap');
+        const scaleBox = document.getElementById('preview-scale-box');
+        const sheet = els.invSheet;
+        if (!outer || !scaleBox || !sheet) return;
+
+        // Available width inside outer container
+        const style = window.getComputedStyle(outer);
+        const padLeft = parseFloat(style.paddingLeft) || 0;
+        const padRight = parseFloat(style.paddingRight) || 0;
+        const availableWidth = outer.clientWidth - padLeft - padRight;
+
+        if (availableWidth <= 0) return;
+
+        const targetWidth = 816;
+        const scale = Math.min(1, availableWidth / targetWidth);
+
+        sheet.style.transformOrigin = scale < 1 ? 'top left' : 'top center';
+        sheet.style.transform = `scale(${scale})`;
+        const actualSheetHeight = sheet.offsetHeight;
+        scaleBox.style.width = scale < 1 ? `${Math.floor(targetWidth * scale)}px` : '100%';
+        scaleBox.style.margin = '0 auto';
+        scaleBox.style.height = `${Math.ceil(actualSheetHeight * scale)}px`;
+      }
+
+      window.addEventListener('resize', () => {
+        if (window.innerWidth >= 1024) {
+          const ed = document.getElementById('editor-panel');
+          const pr = document.getElementById('preview-panel');
+          if (ed) ed.classList.remove('hidden');
+          if (pr) pr.classList.remove('hidden');
+        }
+        scalePreviewSheet();
+      });
+
+      // --- DUE DATE CALCULATION FROM PAYMENT TERMS ---
+      function updateDueDateFromTerms() {
+        const terms = state.invTerms;
+        if (terms === 'Due on Receipt') {
+          state.invDue = state.invDate;
+        } else if (terms === 'Net 7') {
+          state.invDue = addDaysISO(state.invDate, 7);
+        } else if (terms === 'Net 15') {
+          state.invDue = addDaysISO(state.invDate, 15);
+        } else if (terms === 'Net 30') {
+          state.invDue = addDaysISO(state.invDate, 30);
+        }
+        els.invDue.value = state.invDue;
+      }
+
+      // --- US PHONE AUTO-FORMAT HELPER (Non-intrusive) ---
+      function formatUSPhoneInput(val) {
+        const digits = val.replace(/\D/g, '');
+        if (digits.length === 10) {
+          return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`;
+        }
+        return val;
+      }
+
+      // --- BIND ALL FORM EVENTS ---
+      function bindFormListeners() {
+        els.invNumber.addEventListener('input', (e) => {
+          state.invNumber = e.target.value;
+          renderInvoicePreview();
+          saveDraftToStorage();
+        });
+
+        els.invStatus.addEventListener('change', (e) => {
+          state.invStatus = e.target.value;
+          renderInvoicePreview();
+          saveDraftToStorage();
+        });
+
+        els.invDate.addEventListener('change', (e) => {
+          state.invDate = e.target.value;
+          if (state.invTerms !== 'Custom') {
+            updateDueDateFromTerms();
+          }
+          renderInvoicePreview();
+          saveDraftToStorage();
+        });
+
+        els.invTerms.addEventListener('change', (e) => {
+          state.invTerms = e.target.value;
+          if (state.invTerms !== 'Custom') {
+            updateDueDateFromTerms();
+          }
+          renderInvoicePreview();
+          saveDraftToStorage();
+        });
+
+        els.invDue.addEventListener('change', (e) => {
+          state.invDue = e.target.value;
+          state.invTerms = 'Custom';
+          els.invTerms.value = 'Custom';
+          renderInvoicePreview();
+          saveDraftToStorage();
+        });
+
+        // Client fields
+        els.clientName.addEventListener('input', (e) => {
+          state.clientName = e.target.value;
+          renderInvoicePreview();
+          saveDraftToStorage();
+        });
+        els.clientAttn.addEventListener('input', (e) => {
+          state.clientAttn = e.target.value;
+          renderInvoicePreview();
+          saveDraftToStorage();
+        });
+        els.clientPhone.addEventListener('input', (e) => {
+          state.clientPhone = e.target.value;
+          renderInvoicePreview();
+          saveDraftToStorage();
+        });
+        els.clientPhone.addEventListener('blur', (e) => {
+          const formatted = formatUSPhoneInput(e.target.value);
+          state.clientPhone = formatted;
+          e.target.value = formatted;
+          renderInvoicePreview();
+          saveDraftToStorage();
+        });
+        els.clientEmail.addEventListener('input', (e) => {
+          state.clientEmail = e.target.value;
+          renderInvoicePreview();
+          saveDraftToStorage();
+        });
+        els.clientAddress.addEventListener('input', (e) => {
+          state.clientAddress = e.target.value;
+          renderInvoicePreview();
+          saveDraftToStorage();
+        });
+
+        document.getElementById('btn-clear-client').addEventListener('click', () => {
+          state.clientName = '';
+          state.clientAttn = '';
+          state.clientPhone = '';
+          state.clientEmail = '';
+          state.clientAddress = '';
+          syncFormFromState();
+          renderInvoicePreview();
+          saveDraftToStorage();
+          els.clientName.focus();
+          showToast('Đã xóa trắng thông tin khách hàng');
+        });
+
+        // Add Preset Service
+        els.btnAddPreset.addEventListener('click', () => {
+          const idx = els.presetSelect.value;
+          if (idx === '') {
+            showToast('Vui lòng chọn một gói dịch vụ mẫu trước khi chèn', true);
+            return;
+          }
+          const preset = SERVICE_PRESETS[Number(idx)];
+          if (!preset) return;
+
+          // Replace single empty row if blank
+          if (state.items.length === 1 && !state.items[0].title && Number(state.items[0].rate) === 0) {
+            state.items[0] = {
+              id: uid(),
+              title: preset.title,
+              description: preset.description,
+              qty: preset.qty,
+              rate: preset.rate
+            };
+          } else {
+            state.items.push({
+              id: uid(),
+              title: preset.title,
+              description: preset.description,
+              qty: preset.qty,
+              rate: preset.rate
+            });
+          }
+
+          els.presetSelect.value = '';
+          renderEditorItems();
+          renderInvoicePreview();
+          saveDraftToStorage();
+          showToast(`Đã chèn: ${preset.title}`);
+        });
+
+        // Add Blank Custom Row
+        els.btnAddCustomItem.addEventListener('click', () => {
+          state.items.push({
+            id: uid(),
+            title: '',
+            description: '',
+            qty: 1,
+            rate: 0
+          });
+          renderEditorItems();
+          renderInvoicePreview();
+          saveDraftToStorage();
+        });
+
+        // Financials
+        els.discountVal.addEventListener('input', (e) => {
+          state.discountVal = parseFloat(e.target.value) || 0;
+          renderInvoicePreview();
+          saveDraftToStorage();
+        });
+        els.discountType.addEventListener('change', (e) => {
+          state.discountType = e.target.value;
+          renderInvoicePreview();
+          saveDraftToStorage();
+        });
+        els.taxRate.addEventListener('input', (e) => {
+          state.taxRate = parseFloat(e.target.value) || 0;
+          renderInvoicePreview();
+          saveDraftToStorage();
+        });
+        els.showZeroTax.addEventListener('change', (e) => {
+          state.showZeroTax = e.target.checked;
+          renderInvoicePreview();
+          saveDraftToStorage();
+        });
+        els.amountPaid.addEventListener('input', (e) => {
+          state.amountPaid = parseFloat(e.target.value) || 0;
+          renderInvoicePreview();
+          saveDraftToStorage();
+        });
+
+        // Payment & Notes
+        els.showPaymentInfo.addEventListener('change', (e) => {
+          state.showPaymentInfo = e.target.checked;
+          renderInvoicePreview();
+          saveDraftToStorage();
+        });
+        els.paymentInfo.addEventListener('input', (e) => {
+          state.paymentInfo = e.target.value;
+          renderInvoicePreview();
+          saveDraftToStorage();
+        });
+        els.notes.addEventListener('input', (e) => {
+          state.notes = e.target.value;
+          renderInvoicePreview();
+          saveDraftToStorage();
+        });
+
+        // Business Info & Logo
+        const bizMap = [
+          ['bizName', 'name'],
+          ['bizTagline', 'tagline'],
+          ['bizAddress', 'address'],
+          ['bizPhone', 'phone'],
+          ['bizEmail', 'email'],
+          ['bizWeb', 'web'],
+          ['bizEin', 'ein'],
+          ['themeColor', 'theme']
+        ];
+        bizMap.forEach(([elKey, prop]) => {
+          els[elKey].addEventListener('input', (e) => {
+            state.biz[prop] = e.target.value;
+            renderInvoicePreview();
+            saveDraftToStorage();
+          });
+        });
+
+        els.logoUpload.addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = function (ev) {
+            state.biz.customLogoDataUrl = ev.target.result;
+            els.btnResetLogo.classList.remove('hidden');
+            renderInvoicePreview();
+            saveDraftToStorage();
+            showToast('Đã cập nhật Logo mới!');
+          };
+          reader.readAsDataURL(file);
+        });
+
+        els.btnResetLogo.addEventListener('click', () => {
+          state.biz.customLogoDataUrl = '';
+          els.logoUpload.value = '';
+          els.btnResetLogo.classList.add('hidden');
+          renderInvoicePreview();
+          saveDraftToStorage();
+          showToast('Đã khôi phục Logo SM chuẩn gốc');
+        });
+      }
+
+      // --- CLEAN FILE NAME BUILDER ---
+      function buildExportFilename(ext) {
+        const cleanNum = (state.invNumber || 'INV-001').trim().replace(/[^a-zA-Z0-9-_]/g, '-');
+        const cleanClient = (state.clientName || 'Client').trim().replace(/[^a-zA-Z0-9-_ ]/g, '').replace(/\s+/g, '-').slice(0, 32);
+        return `Invoice-${cleanNum}${cleanClient ? '-' + cleanClient : ''}.${ext}`;
+      }
+
+      // --- HIGH-RESOLUTION OFFSCREEN CANVAS CAPTURE (2448px wide, scale: 3, zero scroll/transform issues) ---
+      async function captureCleanInvoiceCanvas() {
+        const offscreenWrap = document.createElement('div');
+        offscreenWrap.style.position = 'fixed';
+        offscreenWrap.style.left = '-10000px';
+        offscreenWrap.style.top = '0';
+        offscreenWrap.style.width = '816px';
+        offscreenWrap.style.backgroundColor = '#FFFFFF';
+        offscreenWrap.style.zIndex = '-1';
+
+        const clone = els.invSheet.cloneNode(true);
+        clone.style.transform = 'none';
+        clone.style.boxShadow = 'none';
+        clone.style.borderRadius = '0';
+        clone.style.width = '816px';
+        clone.style.minHeight = '1056px';
+        clone.style.margin = '0';
+
+        offscreenWrap.appendChild(clone);
+        document.body.appendChild(offscreenWrap);
+
+        // Wait a moment for fonts & SVG layout
+        if (document.fonts && document.fonts.ready) {
+          await document.fonts.ready;
+        }
+        await new Promise((r) => setTimeout(r, 80));
+
+        try {
+          const canvas = await html2canvas(clone, {
+            scale: 3,
+            useCORS: true,
+            allowTaint: true,
+            backgroundColor: '#FFFFFF',
+            width: 816,
+            windowWidth: 1200,
+            logging: false
+          });
+          return canvas;
+        } finally {
+          document.body.removeChild(offscreenWrap);
+        }
+      }
+
+      // --- EXPORT PNG ---
+      let isExporting = false;
+      async function exportInvoicePNG() {
+        if (isExporting) return;
+        isExporting = true;
+        const txtSpan = document.getElementById('txt-download-png');
+        const origText = txtSpan.textContent;
+        txtSpan.textContent = 'Đang xuất ảnh...';
+
+        try {
+          const canvas = await captureCleanInvoiceCanvas();
+          const dataUrl = canvas.toDataURL('image/png', 1.0);
+          const link = document.createElement('a');
+          link.download = buildExportFilename('png');
+          link.href = dataUrl;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          showToast('Đã tải Ảnh PNG sắc nét thành công!');
+          notifyParentCrmExport('Ảnh PNG');
+        } catch (err) {
+          console.error('PNG Export Error:', err);
+          showToast('Có lỗi khi tạo ảnh PNG. Vui lòng thử lại.', true);
+        } finally {
+          txtSpan.textContent = origText;
+          isExporting = false;
+        }
+      }
+
+      // --- EXPORT US-LETTER PDF (8.5 x 11 inches = 612 x 792 pt) ---
+      async function exportInvoicePDF() {
+        if (isExporting) return;
+        isExporting = true;
+        const txtSpan = document.getElementById('txt-download-pdf');
+        const origText = txtSpan.textContent;
+        txtSpan.textContent = 'Đang tạo PDF...';
+
+        try {
+          const canvas = await captureCleanInvoiceCanvas();
+          const imgData = canvas.toDataURL('image/png', 1.0);
+
+          const { jsPDF } = window.jspdf;
+          const pdf = new jsPDF({
+            orientation: 'portrait',
+            unit: 'pt',
+            format: 'letter',
+            compress: true
+          });
+
+          const pageWidth = pdf.internal.pageSize.getWidth();   // 612 pt
+          const pageHeight = pdf.internal.pageSize.getHeight(); // 792 pt
+
+          const imgWidth = pageWidth;
+          const imgHeight = (canvas.height * imgWidth) / canvas.width;
+
+          // Slight tolerance (6pt) so normal 1-page US Letter doesn't spill a blank 2nd page
+          if (imgHeight <= pageHeight + 6) {
+            pdf.addImage(imgData, 'PNG', 0, 0, imgWidth, Math.min(imgHeight, pageHeight), undefined, 'FAST');
+          } else {
+            let heightLeft = imgHeight;
+            let position = 0;
+
+            pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight, undefined, 'FAST');
+            heightLeft -= pageHeight;
+
+            while (heightLeft > 6) {
+              position = heightLeft - imgHeight;
+              pdf.addPage('letter', 'portrait');
+              pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight, undefined, 'FAST');
+              heightLeft -= pageHeight;
+            }
+          }
+
+          pdf.save(buildExportFilename('pdf'));
+          showToast('Đã tải file PDF khổ chuẩn Mỹ (US Letter)!');
+          notifyParentCrmExport('File PDF');
+        } catch (err) {
+          console.error('PDF Export Error:', err);
+          showToast('Có lỗi khi tạo PDF. Bạn có thể bấm nút "In / PDF Vector".', true);
+        } finally {
+          txtSpan.textContent = origText;
+          isExporting = false;
+        }
+      }
+
+      // --- AUTO-INCREMENT INVOICE NUMBER & NEW INVOICE WORKFLOW ---
+      function incrementInvoiceNumber(current) {
+        const match = (current || '').match(/^(.*?)(\d+)$/);
+        if (!match) {
+          return `INV-${getTodayISO().slice(0, 4)}-001`;
+        }
+        const prefix = match[1];
+        const numStr = match[2];
+        const nextNum = String(parseInt(numStr, 10) + 1).padStart(numStr.length, '0');
+        return `${prefix}${nextNum}`;
+      }
+
+      function setupNewInvoiceModal() {
+        const modal = document.getElementById('new-inv-modal');
+        const openBtn = document.getElementById('btn-new-invoice');
+        const cancelBtn = document.getElementById('btn-cancel-new');
+        const confirmBtn = document.getElementById('btn-confirm-new');
+        const backdrop = document.getElementById('new-inv-backdrop');
+
+        const close = () => {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+        };
+
+        openBtn.addEventListener('click', () => {
+          modal.classList.remove('hidden');
+          modal.classList.add('flex');
+        });
+        cancelBtn.addEventListener('click', close);
+        backdrop.addEventListener('click', close);
+
+        confirmBtn.addEventListener('click', () => {
+          const today = getTodayISO();
+          state.invNumber = incrementInvoiceNumber(state.invNumber);
+          state.invStatus = 'NONE';
+          state.invDate = today;
+          state.invTerms = 'Due on Receipt';
+          state.invDue = today;
+
+          state.clientName = '';
+          state.clientAttn = '';
+          state.clientPhone = '';
+          state.clientEmail = '';
+          state.clientAddress = '';
+
+          state.items = [
+            { id: uid(), title: '', description: '', qty: 1, rate: 0 }
+          ];
+          state.discountVal = 0;
+          state.amountPaid = 0;
+
+          syncFormFromState();
+          renderEditorItems();
+          renderInvoicePreview();
+          saveDraftToStorage();
+          close();
+          showToast(`Đã tạo hóa đơn mới: ${state.invNumber}`);
+        });
+      }
+
+      // --- HISTORY DRAWER (SAVE / LOAD INVOICES IN LOCALSTORAGE) ---
+      function getSavedHistoryList() {
+        try {
+          const raw = localStorage.getItem(STORAGE_HISTORY_KEY);
+          return raw ? JSON.parse(raw) : [];
+        } catch (e) {
+          return [];
+        }
+      }
+
+      function setSavedHistoryList(list) {
+        try {
+          localStorage.setItem(STORAGE_HISTORY_KEY, JSON.stringify(list));
+        } catch (e) {
+          console.warn('History storage full:', e);
+        }
+        updateHistoryBadge();
+      }
+
+      function updateHistoryBadge() {
+        const list = getSavedHistoryList();
+        document.getElementById('history-count-badge').textContent = list.length;
+      }
+
+      function renderHistoryList() {
+        const container = document.getElementById('history-list-container');
+        const list = getSavedHistoryList();
+        updateHistoryBadge();
+
+        if (list.length === 0) {
+          container.innerHTML = `
+            <div class="text-center py-12 px-4 text-slate-400">
+              <p class="text-sm font-semibold text-slate-600">Chưa có hóa đơn nào được lưu</p>
+              <p class="text-xs mt-1">Bấm nút "Lưu hóa đơn hiện tại" ở trên để lưu lại cho các lần đối chiếu hoặc tái sử dụng sau.</p>
+            </div>
+          `;
+          return;
+        }
+
+        container.innerHTML = '';
+        list.forEach((entry) => {
+          const card = document.createElement('div');
+          card.className = 'p-3.5 rounded-xl border border-slate-200 bg-white hover:border-smBlue transition shadow-2xs space-y-2';
+
+          card.innerHTML = `
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <span class="text-xs font-extrabold text-smNavy">${entry.invNumber || 'INV'}</span>
+                <h4 class="text-sm font-bold text-slate-800">${entry.clientName || 'Khách lẻ (Chưa điền tên)'}</h4>
+                <p class="text-[11px] text-slate-400">Ngày lập: ${formatUSDate(entry.invDate)} • Lưu lúc: ${entry.savedAt}</p>
+              </div>
+              <span class="text-sm font-extrabold text-smBlue tabular-nums">${usdFormatter.format(entry.balanceDue || 0)}</span>
+            </div>
+            <div class="flex items-center justify-end gap-2 pt-1 border-t border-slate-100">
+              <button type="button" data-act="load" class="px-3 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-smBlue text-xs font-semibold transition">
+                Mở lại đơn này
+              </button>
+              <button type="button" data-act="delete" class="px-2.5 py-1 rounded-lg hover:bg-red-50 text-slate-400 hover:text-red-600 text-xs font-medium transition">
+                Xóa
+              </button>
+            </div>
+          `;
+
+          card.querySelector('[data-act="load"]').addEventListener('click', () => {
+            const currentBiz = state.biz;
+            state = JSON.parse(JSON.stringify(entry.snapshot));
+            // Keep latest logo/company settings if missing
+            if (!state.biz) state.biz = currentBiz;
+            syncFormFromState();
+            renderEditorItems();
+            renderInvoicePreview();
+            saveDraftToStorage();
+            document.getElementById('history-modal').classList.add('hidden');
+            showToast(`Đã tải lại hóa đơn ${state.invNumber}`);
+          });
+
+          card.querySelector('[data-act="delete"]').addEventListener('click', () => {
+            const updated = getSavedHistoryList().filter((x) => x.savedId !== entry.savedId);
+            setSavedHistoryList(updated);
+            renderHistoryList();
+            showToast('Đã xóa khỏi danh sách lưu');
+          });
+
+          container.appendChild(card);
+        });
+      }
+
+      function setupHistoryDrawer() {
+        const modal = document.getElementById('history-modal');
+        const openBtn = document.getElementById('btn-open-history');
+        const closeBtn = document.getElementById('btn-close-history');
+        const backdrop = document.getElementById('history-backdrop');
+        const saveBtn = document.getElementById('btn-save-current-snapshot');
+
+        const open = () => {
+          renderHistoryList();
+          modal.classList.remove('hidden');
+        };
+        const close = () => modal.classList.add('hidden');
+
+        openBtn.addEventListener('click', open);
+        closeBtn.addEventListener('click', close);
+        backdrop.addEventListener('click', close);
+
+        saveBtn.addEventListener('click', () => {
+          const fin = calculateFinancials();
+          const list = getSavedHistoryList();
+          const nowStr = new Date().toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+
+          const snapshotCopy = JSON.parse(JSON.stringify(state));
+          // Avoid duplicating large custom base64 logo in every history item
+          if (snapshotCopy.biz) snapshotCopy.biz.customLogoDataUrl = state.biz.customLogoDataUrl;
+
+          const existingIdx = list.findIndex((x) => x.invNumber === state.invNumber && x.clientName === state.clientName);
+          const itemRecord = {
+            savedId: 'hist_' + Date.now(),
+            invNumber: state.invNumber,
+            clientName: state.clientName,
+            invDate: state.invDate,
+            balanceDue: fin.balanceDue,
+            savedAt: nowStr,
+            snapshot: snapshotCopy
+          };
+
+          if (existingIdx >= 0) {
+            list[existingIdx] = itemRecord;
+          } else {
+            list.unshift(itemRecord);
+          }
+
+          setSavedHistoryList(list.slice(0, 40));
+          renderHistoryList();
+          showToast(`Đã lưu hóa đơn ${state.invNumber}!`);
+          notifyParentCrmExport('Đã lưu bản ghi');
+        });
+
+        updateHistoryBadge();
+      }
+
+      // --- MOBILE TABS SWITCHER ---
+      function setupMobileTabs() {
+        const btnEditor = document.getElementById('tab-btn-editor');
+        const btnPreview = document.getElementById('tab-btn-preview');
+        const editorPanel = document.getElementById('editor-panel');
+        const previewPanel = document.getElementById('preview-panel');
+
+        btnEditor.addEventListener('click', () => {
+          editorPanel.classList.remove('hidden');
+          previewPanel.classList.add('hidden');
+          btnEditor.className = 'flex-1 py-2 rounded-lg text-sm font-semibold bg-smNavy text-white transition';
+          btnPreview.className = 'flex-1 py-2 rounded-lg text-sm font-semibold bg-slate-100 text-slate-700 transition';
+        });
+
+        btnPreview.addEventListener('click', () => {
+          editorPanel.classList.add('hidden');
+          previewPanel.classList.remove('hidden');
+          btnPreview.className = 'flex-1 py-2 rounded-lg text-sm font-semibold bg-smNavy text-white transition';
+          btnEditor.className = 'flex-1 py-2 rounded-lg text-sm font-semibold bg-slate-100 text-slate-700 transition';
+          requestAnimationFrame(scalePreviewSheet);
+        });
+      }
+
+      // --- ACTION BUTTON BINDINGS ---
+      function bindExportButtons() {
+        document.getElementById('btn-download-png').addEventListener('click', exportInvoicePNG);
+        document.getElementById('btn-quick-png-2').addEventListener('click', exportInvoicePNG);
+
+        document.getElementById('btn-download-pdf').addEventListener('click', exportInvoicePDF);
+        document.getElementById('btn-quick-pdf-2').addEventListener('click', exportInvoicePDF);
+
+        document.getElementById('btn-print').addEventListener('click', () => {
+          window.print();
+        });
+      }
+
+      // --- SIMPLE CRM 2-WAY INTEGRATION BRIDGE (AUTO-FILL LEAD & SYNC ACTIVITY) ---
+      let activeCrmLeadId = '';
+
+      function matchPresetOrBuildLineItem(dealPackage, dealValue) {
+        const val = Number(dealValue) || 0;
+        const pkgRaw = (dealPackage || '').trim();
+        const pkgLow = pkgRaw.toLowerCase();
+
+        // 1. Exact or keyword match against official Simple Marketing US presets
+        for (const p of SERVICE_PRESETS) {
+          if (pkgRaw && p.title.toLowerCase() === pkgLow) {
+            return { id: uid(), title: p.title, description: p.description, qty: 1, rate: val > 0 ? val : p.rate };
+          }
+        }
+        if (/3\s*(months|thang|tháng)/i.test(pkgRaw) || val === 397) {
+          const p = SERVICE_PRESETS[0];
+          return { id: uid(), title: p.title, description: p.description, qty: 1, rate: val > 0 ? val : p.rate };
+        }
+        if (/6\s*(months|thang|tháng)/i.test(pkgRaw) || val === 749) {
+          const p = SERVICE_PRESETS[1];
+          return { id: uid(), title: p.title, description: p.description, qty: 1, rate: val > 0 ? val : p.rate };
+        }
+        if (/12\s*(months|thang|tháng)/i.test(pkgRaw) || val === 1399) {
+          const p = SERVICE_PRESETS[2];
+          return { id: uid(), title: p.title, description: p.description, qty: 1, rate: val > 0 ? val : p.rate };
+        }
+        if (/30\s*review/i.test(pkgRaw) || val === 109) {
+          const p = SERVICE_PRESETS[3];
+          return { id: uid(), title: p.title, description: p.description, qty: 1, rate: val > 0 ? val : p.rate };
+        }
+        if (/50\s*review/i.test(pkgRaw) || val === 149) {
+          const p = SERVICE_PRESETS[4];
+          return { id: uid(), title: p.title, description: p.description, qty: 1, rate: val > 0 ? val : p.rate };
+        }
+        if (/100\s*review/i.test(pkgRaw) || val === 279) {
+          const p = SERVICE_PRESETS[5];
+          return { id: uid(), title: p.title, description: p.description, qty: 1, rate: val > 0 ? val : p.rate };
+        }
+        if (/website/i.test(pkgRaw) || val === 499) {
+          const p = SERVICE_PRESETS[6];
+          return { id: uid(), title: p.title, description: p.description, qty: 1, rate: val > 0 ? val : p.rate };
+        }
+
+        // 2. Custom package entered in CRM
+        if (pkgRaw || val > 0) {
+          return {
+            id: uid(),
+            title: pkgRaw || 'Nail Salon Digital Marketing Package',
+            description: 'Digital Marketing & Salon Growth Package by Simple Marketing US (No Contract, No Hidden Fees).',
+            qty: 1,
+            rate: val > 0 ? val : 749.00
+          };
+        }
+
+        // 3. Default popular 6-month package for quick quote/invoice
+        const defP = SERVICE_PRESETS[1];
+        return { id: uid(), title: defP.title, description: defP.description, qty: 1, rate: defP.rate };
+      }
+
+      function applyCrmLeadPayload(payload) {
+        if (!payload) return;
+        const prevPhone = (state.clientPhone || '').replace(/\D/g, '');
+        const nextPhone = (payload.phone || payload.formattedPhone || '').replace(/\D/g, '');
+        const isDifferentClient = Boolean(nextPhone && prevPhone && nextPhone !== prevPhone);
+
+        activeCrmLeadId = payload.leadId || '';
+        const today = getTodayISO();
+        if (isDifferentClient && payload.autoIncrement !== false) {
+          state.invNumber = incrementInvoiceNumber(state.invNumber);
+        }
+        state.invDate = today;
+        state.invTerms = 'Due on Receipt';
+        state.invDue = today;
+        state.invStatus = payload.status === 'won' ? (payload.invStatus || 'UNPAID') : 'UNPAID';
+
+        state.clientName = (payload.salonName || payload.ownerName || '').trim();
+        state.clientAttn = (payload.ownerName && payload.salonName) ? payload.ownerName.trim() : '';
+        state.clientPhone = (payload.formattedPhone || payload.phone || '').trim();
+        state.clientEmail = (payload.email || '').trim();
+        state.clientAddress = (payload.region || '').trim();
+
+        state.items = [matchPresetOrBuildLineItem(payload.dealPackage, payload.dealValue)];
+        state.discountVal = 0;
+        state.amountPaid = 0;
+
+        syncFormFromState();
+        renderEditorItems();
+        renderInvoicePreview();
+        saveDraftToStorage();
+        showToast(`Đã điền tự động khách hàng: ${state.clientName || state.clientPhone}`);
+      }
+
+      function notifyParentCrmExport(formatLabel) {
+        if (!window.parent || window.parent === window) return;
+        try {
+          const fin = calculateFinancials();
+          const itemSummary = state.items
+            .map((it) => (it.title || '').trim())
+            .filter(Boolean)
+            .join(', ');
+          window.parent.postMessage({
+            type: 'SIMPLE_CRM_INVOICE_EXPORTED',
+            payload: {
+              leadId: activeCrmLeadId,
+              invNumber: state.invNumber,
+              clientName: (state.clientName || '').trim(),
+              clientAttn: (state.clientAttn || '').trim(),
+              clientPhone: (state.clientPhone || '').trim(),
+              clientEmail: (state.clientEmail || '').trim(),
+              total: fin.total,
+              balanceDue: fin.balanceDue,
+              itemsSummary: itemSummary || 'Digital Marketing Service',
+              format: formatLabel
+            }
+          }, '*');
+        } catch (e) {}
+      }
+
+      function checkUrlParamsForCrmLead() {
+        try {
+          const params = new URLSearchParams(window.location.search);
+          if (params.get('crm') === '1') {
+            applyCrmLeadPayload({
+              leadId: params.get('leadId') || '',
+              salonName: params.get('salon') || '',
+              ownerName: params.get('owner') || '',
+              phone: params.get('phone') || '',
+              formattedPhone: params.get('fphone') || '',
+              email: params.get('email') || '',
+              region: params.get('region') || '',
+              dealPackage: params.get('pkg') || '',
+              dealValue: Number(params.get('val')) || 0,
+              status: params.get('status') || ''
+            });
+          }
+        } catch (e) {}
+      }
+
+      window.addEventListener('message', (event) => {
+        const msg = event.data;
+        if (msg && msg.type === 'SIMPLE_CRM_LOAD_LEAD') {
+          applyCrmLeadPayload(msg.payload);
+        }
+      });
+
+      // --- INITIALIZE APP ---
+      function init() {
+        loadSavedState();
+        syncFormFromState();
+        renderEditorItems();
+        bindFormListeners();
+        bindExportButtons();
+        setupNewInvoiceModal();
+        setupHistoryDrawer();
+        setupMobileTabs();
+        checkUrlParamsForCrmLead();
+        renderInvoicePreview();
+        if (window.parent && window.parent !== window) {
+          try {
+            window.parent.postMessage({ type: 'SIMPLE_CRM_INVOICE_READY' }, '*');
+          } catch (e) {}
+        }
+      }
+
+      window.addEventListener('DOMContentLoaded', init);
+    })();
+  </script>
+</body>
+</html>
