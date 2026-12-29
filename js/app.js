@@ -140,6 +140,7 @@
       "bootLoader", "bootStatus", "bootProgressBar", "dbStatusBadge",
       "btnTopQuickSyncReload", "topSyncSpinIcon", "topSyncBtnLabel", "autoSaveStatusPill",
       "pushAlertStack", "btnRepName", "repNameText",
+      "btnOpenSalesReportHeader", "kpiConversionCard", "btnFollowOpenSalesReport",
       "btnOpenInvoiceHeader", "btnOpenMailHeader", "btnOpenGalleryHeader", "galleryHeaderCount", "btnOpenTeamModal",
       "btnOpenPushModal", "pushBellIcon", "pushBtnLabel", "pushStatusDot",
       "btnOpenShareModal",
@@ -629,6 +630,10 @@
       el.demoCountText.textContent = String(demoCount);
     } else {
       el.demoBanner.hidden = true;
+    }
+
+    if (window.SimpleCRMSalesReport && typeof window.SimpleCRMSalesReport.refreshIfOpen === "function") {
+      window.SimpleCRMSalesReport.refreshIfOpen();
     }
   }
 
@@ -5496,6 +5501,52 @@
 
       bindEvents();
       startTenSecondAutoSaveEngine();
+
+      if (window.SimpleCRMSalesReport) {
+        window.SimpleCRMSalesReport.init({
+          getAllLeads: () => state.allLeads,
+          getSalesTeam: () => (window.NailCRMDB.getSalesTeam ? window.NailCRMDB.getSalesTeam() : state.salesTeam),
+          getDailyGoal: () => state.dailyGoal || 100,
+          toast: (msg) => showSimpleToast(msg),
+          onOpenLead: (leadId) => {
+            const targetLead = state.leadMap.get(leadId);
+            if (targetLead) {
+              state.activeTab = targetLead.status || "raw";
+              state.currentPage = 1;
+              applyFiltersAndRender();
+              openCallDrawer(targetLead.id);
+            }
+          },
+          onJumpToRepFollow: (repName) => {
+            openFollowWorkspaceForRep(repName, "active");
+          },
+          onJumpToStage: (stageKey) => {
+            if (STAGES[stageKey]) {
+              state.activeTab = stageKey;
+              state.currentPage = 1;
+              applyFiltersAndRender();
+            }
+          }
+        });
+        if (el.btnOpenSalesReportHeader) {
+          el.btnOpenSalesReportHeader.addEventListener("click", () => window.SimpleCRMSalesReport.open());
+        }
+        if (el.kpiConversionCard) {
+          el.kpiConversionCard.addEventListener("click", () => window.SimpleCRMSalesReport.open());
+          el.kpiConversionCard.addEventListener("keydown", (e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              window.SimpleCRMSalesReport.open();
+            }
+          });
+        }
+        if (el.btnFollowOpenSalesReport) {
+          el.btnFollowOpenSalesReport.addEventListener("click", () => {
+            window.SimpleCRMSalesReport.open({ rep: state.followSelectedRep || undefined });
+          });
+        }
+      }
+
       refreshDashboardAndTabs();
       populateDynamicFilterOptions();
       applyFiltersAndRender();

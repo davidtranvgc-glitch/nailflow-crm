@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=20261230b" />
+  <link rel="stylesheet" href="css/styles.css?v=20261230c" />
 </head>
 <body>
   <!-- Màn hình khởi tạo IndexedDB lần đầu -->
@@ -89,8 +89,12 @@
         </div>
       </div>
 
-      <!-- Cụm nút Thao tác: CRM Vận Hành, Tạo Invoice, Mail Hostinger, Kho Ảnh, Đội Sale, Thông báo đẩy, Chia sẻ Link Online & Quản lý Data -->
+      <!-- Cụm nút Thao tác: Báo Cáo Sale, CRM Vận Hành, Tạo Invoice, Mail Hostinger, Kho Ảnh, Đội Sale, Thông báo đẩy, Chia sẻ Link Online & Quản lý Data -->
       <div class="header-actions">
+        <button type="button" class="btn btn-sales-report-header" id="btnOpenSalesReportHeader" title="Mở Báo Cáo Sale Chi Tiết & Biểu Đồ Phân Tích Theo Thời Gian">
+          📊 <span>Báo Cáo Sale</span>
+        </button>
+
         <button type="button" class="btn btn-soft-emerald" id="btnOpenFulfillmentHeader" title="Mở sang ứng dụng Simple CRM Vận Hành & CSKH (Đồng bộ 2 chiều tự động khách đã chốt)">
           🚀 <span>CRM Vận Hành</span>
         </button>
@@ -200,8 +204,8 @@
         </div>
       </div>
 
-      <!-- KPI 4: Tỷ lệ chuyển đổi -->
-      <div class="kpi-card kpi-coral">
+      <!-- KPI 4: Tỷ lệ chuyển đổi (Bấm mở Báo Cáo Sale & Biểu Đồ) -->
+      <div class="kpi-card kpi-coral" id="kpiConversionCard" role="button" tabindex="0" title="Bấm để mở Báo Cáo Sale Chi Tiết & Biểu Đồ Phân Tích Theo Thời Gian">
         <div class="kpi-top">
           <div>
             <span class="kpi-label">Tỷ lệ chuyển đổi</span>
@@ -213,7 +217,8 @@
           <div class="kpi-icon kpi-icon-coral">📈</div>
         </div>
         <div class="kpi-foot">
-          <span>Tỷ lệ quan tâm (Warm+Hot+Won): <strong id="kpiInterestRate">0.0%</strong></span>
+          <span>Quan tâm (Warm+Hot+Won): <strong id="kpiInterestRate">0.0%</strong></span>
+          <span class="kpi-report-jump">📊 Xem biểu đồ →</span>
         </div>
       </div>
     </section>
@@ -347,7 +352,10 @@
             <strong>👩‍💼 Chọn Nhân Viên Sale để xem lại &amp; Follow danh sách khách đang Take Care:</strong>
             <span>Mỗi Sale bấm vào tên mình để theo dõi lịch hẹn hôm nay, khách Hot/Warm chờ chốt và lịch sử chăm sóc.</span>
           </div>
-          <button type="button" class="btn btn-soft-blue btn-xs" id="btnFollowManageTeam">➕ Thêm Sale / Chia Data</button>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-soft-aqua btn-xs" id="btnFollowOpenSalesReport">📊 Xem Báo Cáo &amp; Chart</button>
+            <button type="button" class="btn btn-soft-blue btn-xs" id="btnFollowManageTeam">➕ Thêm Sale / Chia Data</button>
+          </div>
         </div>
 
         <!-- Danh sách thẻ chọn nhanh Nhân viên Sale -->
@@ -1703,6 +1711,290 @@
     </form>
   </section>
 
+  <!-- TRUNG TÂM BÁO CÁO SALE CHI TIẾT & BIỂU ĐỒ TRỰC QUAN THEO THỜI GIAN -->
+  <div id="salesReportModalBackdrop" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="salesReportModalTitle">
+    <div class="modal-card sales-report-modal-card">
+      <header class="sr-modal-header">
+        <div class="sr-header-title-group">
+          <div class="sr-header-icon" aria-hidden="true">📊</div>
+          <div>
+            <div class="sr-title-row">
+              <h2 id="salesReportModalTitle">Báo Cáo Hiệu Suất Sale &amp; Phân Tích Biểu Đồ</h2>
+              <span id="srActiveRangeBadge" class="sr-range-badge">📅 7 ngày qua</span>
+            </div>
+            <p class="sr-subtitle">Thống kê trực quan cuộc gọi, phễu chuyển đổi, doanh thu hợp đồng và hiệu suất chi tiết từng Sale theo khung thời gian tùy chỉnh.</p>
+          </div>
+        </div>
+        <div class="sr-header-actions">
+          <button type="button" class="btn btn-soft-emerald btn-xs" id="btnExportSalesReportXlsx" title="Xuất báo cáo chi tiết theo bộ lọc thời gian hiện tại ra file Excel (.xlsx)">
+            📥 Xuất Excel Báo Cáo
+          </button>
+          <button type="button" class="btn btn-soft-blue btn-xs" id="btnRefreshSalesReport" title="Làm mới dữ liệu biểu đồ ngay lập tức">
+            🔄 Làm mới
+          </button>
+          <button type="button" class="drawer-close" id="btnCloseSalesReportModal" title="Đóng báo cáo (Esc)">✕</button>
+        </div>
+      </header>
+
+      <!-- Thanh Điều Chỉnh Thời Gian & Bộ Lọc Phân Tích -->
+      <div class="sr-filter-bar">
+        <div class="sr-presets-row" id="srPresetGroup" role="group" aria-label="Chọn nhanh khoảng thời gian báo cáo">
+          <button type="button" class="sr-preset-btn" data-sr-preset="today">Hôm nay</button>
+          <button type="button" class="sr-preset-btn" data-sr-preset="yesterday">Hôm qua</button>
+          <button type="button" class="sr-preset-btn active" data-sr-preset="7d">7 ngày qua</button>
+          <button type="button" class="sr-preset-btn" data-sr-preset="30d">30 ngày qua</button>
+          <button type="button" class="sr-preset-btn" data-sr-preset="this_month">Tháng này</button>
+          <button type="button" class="sr-preset-btn" data-sr-preset="last_month">Tháng trước</button>
+          <button type="button" class="sr-preset-btn" data-sr-preset="this_quarter">Quý này</button>
+          <button type="button" class="sr-preset-btn" data-sr-preset="all">Toàn thời gian</button>
+        </div>
+
+        <div class="sr-custom-controls-row">
+          <div class="sr-date-picker-group">
+            <button type="button" class="sr-step-btn" id="btnSrPrevPeriod" title="Lùi về kỳ trước tương ứng">◀</button>
+            <label class="sr-date-field">
+              <span>Từ ngày</span>
+              <input type="date" id="srDateFrom" />
+            </label>
+            <span class="sr-date-arrow">→</span>
+            <label class="sr-date-field">
+              <span>Đến ngày</span>
+              <input type="date" id="srDateTo" />
+            </label>
+            <button type="button" class="sr-step-btn" id="btnSrNextPeriod" title="Tiến tới kỳ tiếp theo">▶</button>
+          </div>
+
+          <div class="sr-dimension-group">
+            <label class="sr-select-wrap" title="Đơn vị chia mốc thời gian trên biểu đồ xu hướng">
+              <span>Nhóm theo:</span>
+              <select id="srGranularitySelect">
+                <option value="day">📅 Theo Ngày</option>
+                <option value="hour">🕒 Theo Giờ (0h–23h)</option>
+                <option value="week">📆 Theo Tuần</option>
+                <option value="month">🗓️ Theo Tháng</option>
+              </select>
+            </label>
+
+            <label class="sr-select-wrap" title="Lọc báo cáo theo từng Nhân viên Sale">
+              <span>Nhân sự:</span>
+              <select id="srRepFilterSelect">
+                <option value="ALL">👩‍💼 Tất cả Sale</option>
+              </select>
+            </label>
+
+            <label class="sr-demo-chk" title="Bật/tắt việc tính các khách hàng [MẪU] vào biểu đồ báo cáo">
+              <input type="checkbox" id="srIncludeDemoChk" checked />
+              <span>Tính data [MẪU]</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Nội dung Báo Cáo Cuộn Mượt -->
+      <div class="sr-body" id="salesReportBody">
+        <!-- Dải 6 KPI Tổng Hợp Trong Kỳ (+ So sánh % với kỳ liền trước) -->
+        <section class="sr-kpi-strip" aria-label="Chỉ số tổng hợp trong kỳ">
+          <div class="sr-kpi-card sr-kpi-blue">
+            <div class="sr-kpi-head">
+              <span>📞 Tổng cuộc gọi</span>
+              <span class="sr-delta-pill" id="srKpiCallsDelta">—</span>
+            </div>
+            <strong class="sr-kpi-num" id="srKpiCalls">0</strong>
+            <small class="sr-kpi-sub" id="srKpiCallsSub">0 khách được gọi • TB 0 cuộc/ngày</small>
+          </div>
+
+          <div class="sr-kpi-card sr-kpi-aqua">
+            <div class="sr-kpi-head">
+              <span>🎯 Khách quan tâm</span>
+              <span class="sr-delta-pill" id="srKpiInterestedDelta">—</span>
+            </div>
+            <strong class="sr-kpi-num" id="srKpiInterested">0</strong>
+            <small class="sr-kpi-sub" id="srKpiInterestedSub">Warm + Hot + Won trong kỳ</small>
+          </div>
+
+          <div class="sr-kpi-card sr-kpi-emerald">
+            <div class="sr-kpi-head">
+              <span>🎉 Đơn chốt (Won)</span>
+              <span class="sr-delta-pill" id="srKpiWonDelta">—</span>
+            </div>
+            <strong class="sr-kpi-num" id="srKpiWon">0</strong>
+            <small class="sr-kpi-sub" id="srKpiWonSub">Đơn ký thành công trong kỳ</small>
+          </div>
+
+          <div class="sr-kpi-card sr-kpi-cobalt">
+            <div class="sr-kpi-head">
+              <span>💰 Doanh thu chốt</span>
+              <span class="sr-delta-pill" id="srKpiRevenueDelta">—</span>
+            </div>
+            <strong class="sr-kpi-num" id="srKpiRevenue">$0</strong>
+            <small class="sr-kpi-sub" id="srKpiRevenueSub">Tổng giá trị HĐ trong kỳ</small>
+          </div>
+
+          <div class="sr-kpi-card sr-kpi-amber">
+            <div class="sr-kpi-head">
+              <span>💎 Trung bình / Đơn</span>
+              <span class="sr-badge-mini" id="srKpiMaxDealBadge">Max: $0</span>
+            </div>
+            <strong class="sr-kpi-num" id="srKpiAov">$0</strong>
+            <small class="sr-kpi-sub" id="srKpiAovSub">Giá trị hợp đồng trung bình</small>
+          </div>
+
+          <div class="sr-kpi-card sr-kpi-peach">
+            <div class="sr-kpi-head">
+              <span>⚡ Tỷ lệ chuyển đổi</span>
+              <span class="sr-badge-mini" id="srKpiInterestRateBadge">Quan tâm: 0%</span>
+            </div>
+            <strong class="sr-kpi-num" id="srKpiWinRate">0.0%</strong>
+            <small class="sr-kpi-sub" id="srKpiWinRateSub">Tỷ lệ Chốt / Khách đã gọi</small>
+          </div>
+        </section>
+
+        <!-- Hàng Biểu Đồ Chính: Diễn Biến Thời Gian & So Sánh Đội Sale -->
+        <section class="sr-charts-main-grid">
+          <!-- Chart 1: Biểu Đồ Xu Hướng Theo Thời Gian -->
+          <article class="sr-chart-card">
+            <div class="sr-chart-header">
+              <div>
+                <h3>📈 Biểu Đồ Xu Hướng Hoạt Động &amp; Kết Quả Theo Thời Gian</h3>
+                <p id="srTrendSubtitle">Diễn biến số cuộc gọi, khách quan tâm và đơn chốt qua từng mốc thời gian</p>
+              </div>
+              <div class="sr-seg-tabs" id="srTrendModeTabs">
+                <button type="button" class="sr-seg-btn active" data-trend-mode="calls">📞 Gọi &amp; Quan tâm</button>
+                <button type="button" class="sr-seg-btn" data-trend-mode="revenue">💰 Doanh thu &amp; Won</button>
+                <button type="button" class="sr-seg-btn" data-trend-mode="by_rep">👥 Theo từng Sale</button>
+              </div>
+            </div>
+            <div class="sr-chart-canvas" id="srTrendChartWrap"></div>
+          </article>
+
+          <!-- Chart 2: So Sánh Hiệu Suất Nhân Viên Sale -->
+          <article class="sr-chart-card">
+            <div class="sr-chart-header">
+              <div>
+                <h3>🏆 So Sánh Hiệu Suất Từng Sale</h3>
+                <p>Đối chiếu trực quan khối lượng gọi, khách tiềm năng &amp; doanh số</p>
+              </div>
+              <div class="sr-seg-tabs" id="srRepMetricTabs">
+                <button type="button" class="sr-seg-btn active" data-rep-metric="overview">Tổng hợp</button>
+                <button type="button" class="sr-seg-btn" data-rep-metric="revenue">Doanh số ($)</button>
+                <button type="button" class="sr-seg-btn" data-rep-metric="goal">KPI Ngày</button>
+              </div>
+            </div>
+            <div class="sr-chart-canvas" id="srRepCompareChartWrap"></div>
+          </article>
+        </section>
+
+        <!-- Hàng Biểu Đồ Phân Tích Chuyên Sâu (3 Cột Cân Đối) -->
+        <section class="sr-charts-sub-grid">
+          <!-- Chart 3: Phễu Chuyển Đổi Pipeline -->
+          <article class="sr-chart-card">
+            <div class="sr-chart-header">
+              <div>
+                <h3>🌪️ Phễu Chuyển Đổi Pipeline</h3>
+                <p>Tỷ lệ giữ chân &amp; chuyển đổi qua từng cấp độ tiềm năng</p>
+              </div>
+            </div>
+            <div class="sr-chart-canvas" id="srFunnelChartWrap"></div>
+          </article>
+
+          <!-- Chart 4: Biểu Đồ Tròn Donut Cơ Cấu Trạng Thái & Lý Do / Quick Tags -->
+          <article class="sr-chart-card">
+            <div class="sr-chart-header">
+              <div>
+                <h3>🍩 Cơ Cấu Kết Quả &amp; Phản Hồi</h3>
+                <p>Tỷ trọng trạng thái khách &amp; thẻ ghi chú thực tế nhiều nhất</p>
+              </div>
+            </div>
+            <div class="sr-chart-canvas" id="srDonutAndTagsWrap"></div>
+          </article>
+
+          <!-- Chart 5: Khung Giờ Vàng Gọi Điện & Top Tiểu Bang Mỹ -->
+          <article class="sr-chart-card">
+            <div class="sr-chart-header">
+              <div>
+                <h3>🕒 Khung Giờ &amp; Thị Trường Mỹ</h3>
+                <p>Giờ gọi bắt máy cao nhất &amp; Top bang nhiều khách tiềm năng</p>
+              </div>
+              <div class="sr-seg-tabs" id="srGeoHourTabs">
+                <button type="button" class="sr-seg-btn active" data-gh-mode="hour">🕒 Theo Giờ</button>
+                <button type="button" class="sr-seg-btn" data-gh-mode="state">🌎 Top Bang</button>
+              </div>
+            </div>
+            <div class="sr-chart-canvas" id="srHourlyAndStateWrap"></div>
+          </article>
+        </section>
+
+        <!-- Bảng Điểm Chi Tiết Từng Nhân Viên Sale -->
+        <section class="sr-table-card">
+          <div class="sr-table-header">
+            <div>
+              <h3>📋 Bảng Tổng Hợp Chi Tiết Theo Nhân Viên Sale (Trong Kỳ Đã Chọn)</h3>
+              <p>Bấm vào nút <strong>Xem danh sách →</strong> ở từng dòng để mở ngay tệp khách hàng của Sale đó.</p>
+            </div>
+          </div>
+          <div class="sr-table-scroll">
+            <table class="sr-data-table">
+              <thead>
+                <tr>
+                  <th>Nhân viên Sale</th>
+                  <th class="num">Tổng phụ trách</th>
+                  <th class="num">Cuộc gọi (Trong kỳ)</th>
+                  <th class="num">Khách đã gọi</th>
+                  <th class="num">TB Gọi / Ngày</th>
+                  <th class="num">Gọi lại (Callback)</th>
+                  <th class="num">Warm Leads</th>
+                  <th class="num">Hot Leads 🔥</th>
+                  <th class="num">Đơn Chốt 🎉</th>
+                  <th class="num">Doanh Thu ($)</th>
+                  <th class="num">Tỷ Lệ Chốt</th>
+                  <th>Chi tiết</th>
+                </tr>
+              </thead>
+              <tbody id="srRepScorecardBody"></tbody>
+              <tfoot id="srRepScorecardFoot"></tfoot>
+            </table>
+          </div>
+        </section>
+
+        <!-- Bảng Nhật Ký Đơn Chốt & Khách Hàng Tiềm Năng Trong Kỳ -->
+        <section class="sr-table-card">
+          <div class="sr-table-header">
+            <div>
+              <h3>🎉 Danh Sách Đơn Chốt &amp; Khách Nóng (Hot / Warm) Phát Sinh Trong Kỳ</h3>
+              <p>Theo dõi nhanh giá trị hợp đồng, gói dịch vụ và ghi chú cuộc gọi gần nhất.</p>
+            </div>
+            <div class="sr-seg-tabs" id="srDealListTabs">
+              <button type="button" class="sr-seg-btn active" data-deal-filter="all_high">Tất cả nổi bật</button>
+              <button type="button" class="sr-seg-btn" data-deal-filter="won">Chỉ Đơn Won 🎉</button>
+              <button type="button" class="sr-seg-btn" data-deal-filter="hot">Khách Hot 🔥</button>
+              <button type="button" class="sr-seg-btn" data-deal-filter="warm">Khách Warm 💌</button>
+            </div>
+          </div>
+          <div class="sr-table-scroll">
+            <table class="sr-data-table">
+              <thead>
+                <tr>
+                  <th>Thời gian</th>
+                  <th>Tiệm Nail &amp; Chủ tiệm</th>
+                  <th>Số điện thoại / Khu vực</th>
+                  <th>Sale phụ trách</th>
+                  <th>Trạng thái</th>
+                  <th>Gói dịch vụ / Ghi chú mới nhất</th>
+                  <th class="num">Giá trị HĐ</th>
+                  <th>Hồ sơ</th>
+                </tr>
+              </thead>
+              <tbody id="srDealsListBody"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tooltip nổi tương tác khi rê chuột trên Biểu đồ -->
+  <div id="srChartTooltip" class="sr-chart-tooltip" hidden></div>
+
   <!-- TOAST AUTO-ROUTING GÓC MÀN HÌNH + NÚT HOÀN TÁC 5 GIÂY -->
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
@@ -1710,15 +2002,16 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
   <script src="js/firebase-config.js"></script>
-  <script src="js/mail-config.js?v=20261230b"></script>
+  <script src="js/mail-config.js?v=20261230c"></script>
   <script src="js/xlsx.full.min.js"></script>
   <script src="js/us-area-codes.js"></script>
   <script src="js/seed-phones.js"></script>
-  <script src="js/db.js?v=20261230b"></script>
+  <script src="js/db.js?v=20261230c"></script>
   <script src="js/push-reminder.js"></script>
-  <script src="js/sales-knowledge.js?v=20261230b"></script>
-  <script src="js/ai-support.js?v=20261230b"></script>
-  <script src="js/fulfillment-bridge.js?v=20261230b"></script>
-  <script src="js/app.js?v=20261230b"></script>
+  <script src="js/sales-knowledge.js?v=20261230c"></script>
+  <script src="js/ai-support.js?v=20261230c"></script>
+  <script src="js/fulfillment-bridge.js?v=20261230c"></script>
+  <script src="js/sales-report.js?v=20261230c"></script>
+  <script src="js/app.js?v=20261230c"></script>
 </body>
 </html>
