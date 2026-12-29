@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=20261230d" />
+  <link rel="stylesheet" href="css/styles.css?v=20261230e" />
 </head>
 <body>
   <!-- Màn hình khởi tạo IndexedDB lần đầu -->
@@ -621,7 +621,9 @@
           </div>
           <div class="drawer-deal-actions">
             <button type="button" class="btn-edit-deal btn-deal-invoice" id="btnCreateWonInvoice">🧾 Xuất Invoice</button>
-            <button type="button" class="btn-edit-deal" id="btnEditWonDeal">Sửa HĐ</button>
+            <button type="button" class="btn-edit-deal" id="btnEditWonDeal">✏️ Sửa HĐ</button>
+            <button type="button" class="btn-edit-deal btn-deal-reset" id="btnResetWonToRawDrawer" title="Khách đổi ý: Đưa khách này về lại Kho Data Mới & tự động gỡ khỏi CRM Nội Bộ">↩ Về Mới</button>
+            <button type="button" class="btn-edit-deal btn-deal-delete" id="btnDeleteWonTicketDrawer" title="Xóa hẳn ticket này khỏi CRM & tự động gỡ khỏi CRM Nội Bộ">🗑️ Xóa Ticket</button>
           </div>
         </div>
       </div>
@@ -1170,17 +1172,17 @@
 
         <div class="tool-item">
           <div>
-            <strong>🧹 Xóa 12 khách hàng [MẪU] Demo</strong>
-            <p>Chỉ giữ lại đúng 7.445 số điện thoại gốc từ file Excel và các dữ liệu thật bạn đã nhập.</p>
+            <strong>🧹 Dọn sạch dữ liệu Mẫu / Ảo (Chế độ 100% Data Thật)</strong>
+            <p>Tính năng tự nạp Data Mẫu đã được tắt vĩnh viễn. Bấm vào đây nếu bạn muốn quét sạch thêm một lần nữa.</p>
           </div>
-          <button type="button" class="btn btn-soft-blue" id="btnToolClearDemo">Xóa Data Mẫu</button>
+          <button type="button" class="btn btn-soft-blue" id="btnToolClearDemo">Quét Sạch Ngay</button>
         </div>
-        <div class="tool-item">
+        <div class="tool-item" hidden>
           <div>
             <strong>✨ Nạp lại 12 khách hàng [MẪU] Demo</strong>
-            <p>Thêm lại 12 khách mẫu vào các Trang 2 → 7 để hướng dẫn nhân viên Sale mới thực hành.</p>
+            <p>Đã tắt theo yêu cầu.</p>
           </div>
-          <button type="button" class="btn btn-ghost" id="btnToolRestoreDemo">Nạp Data Mẫu</button>
+          <button type="button" class="btn btn-ghost" id="btnToolRestoreDemo" disabled>Đã tắt</button>
         </div>
         <div class="tool-item tool-item-danger">
           <div>
@@ -1782,8 +1784,8 @@
               </select>
             </label>
 
-            <label class="sr-demo-chk" title="Bật/tắt việc tính các khách hàng [MẪU] vào biểu đồ báo cáo">
-              <input type="checkbox" id="srIncludeDemoChk" checked />
+            <label class="sr-demo-chk" hidden title="Chế độ 100% dữ liệu thật">
+              <input type="checkbox" id="srIncludeDemoChk" />
               <span>Tính data [MẪU]</span>
             </label>
           </div>
@@ -2002,16 +2004,16 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
   <script src="js/firebase-config.js"></script>
-  <script src="js/mail-config.js?v=20261230d"></script>
+  <script src="js/mail-config.js?v=20261230e"></script>
   <script src="js/xlsx.full.min.js"></script>
   <script src="js/us-area-codes.js"></script>
   <script src="js/seed-phones.js"></script>
-  <script src="js/db.js?v=20261230d"></script>
+  <script src="js/db.js?v=20261230e"></script>
   <script src="js/push-reminder.js"></script>
-  <script src="js/sales-knowledge.js?v=20261230d"></script>
-  <script src="js/ai-support.js?v=20261230d"></script>
-  <script src="js/fulfillment-bridge.js?v=20261230d"></script>
-  <script src="js/sales-report.js?v=20261230d"></script>
-  <script src="js/app.js?v=20261230d"></script>
+  <script src="js/sales-knowledge.js?v=20261230e"></script>
+  <script src="js/ai-support.js?v=20261230e"></script>
+  <script src="js/fulfillment-bridge.js?v=20261230e"></script>
+  <script src="js/sales-report.js?v=20261230e"></script>
+  <script src="js/app.js?v=20261230e"></script>
 </body>
 </html>

@@ -4,5 +4,5 @@ window.SIMPLECRM_MAIL_DEFAULT = {
   fromName: "Simple Marketing US",
   smtpHost: "smtp.hostinger.com",
   smtpPort: 465,
-  relayUrl: "https://c7b8616893e5e1f6-115-73-219-218.serveousercontent.com"
+  relayUrl: "https://4fc7b9152b909e13-115-73-219-218.serveousercontent.com"
 };

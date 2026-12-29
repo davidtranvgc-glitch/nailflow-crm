@@ -7319,6 +7319,62 @@ html, body {
   z-index: 9500;
 }
 
+/* Nút Đưa về Mới & Xóa Ticket trên Trang 6 Chốt Thành Công và trong Drawer */
+.btn-row-reset-won,
+.btn-row-delete-ticket {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 13.8px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.14s ease;
+  white-space: nowrap;
+}
+.btn-row-reset-won {
+  background: #EFF6FF;
+  color: #1D4ED8;
+  border: 1px solid #BFDBFE;
+}
+.btn-row-reset-won:hover {
+  background: #DBEAFE;
+  border-color: #60A5FA;
+}
+.btn-row-delete-ticket {
+  background: #FEF2F2;
+  color: #DC2626;
+  border: 1px solid #FECACA;
+}
+.btn-row-delete-ticket:hover {
+  background: #FEE2E2;
+  border-color: #F87171;
+}
+.drawer-deal-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.btn-deal-reset {
+  background: #EFF6FF !important;
+  color: #1D4ED8 !important;
+  border: 1px solid #BFDBFE !important;
+}
+.btn-deal-reset:hover {
+  background: #DBEAFE !important;
+}
+.btn-deal-delete {
+  background: #FEF2F2 !important;
+  color: #DC2626 !important;
+  border: 1px solid #FECACA !important;
+}
+.btn-deal-delete:hover {
+  background: #FEE2E2 !important;
+}
+
 .sales-report-modal-card {
   width: min(1540px, 96vw) !important;
   max-width: 1540px !important;

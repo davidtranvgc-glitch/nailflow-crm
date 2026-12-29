@@ -169,6 +169,7 @@
       "drawerAssignedTo", "btnAssignToMeDrawer", "btnAddRepFromDrawer",
       "drawerRegionInput", "drawerAutosaveHint",
       "drawerDealBox", "drawerDealValueText", "drawerDealPkgText", "btnCreateWonInvoice", "btnEditWonDeal",
+      "btnResetWonToRawDrawer", "btnDeleteWonTicketDrawer",
       "drawerQuickTags", "drawerNoteInput", "drawerFollowUpInput", "btnSaveCallLog",
       "drawerStageGrid", "drawerLogCountText", "drawerTimeline",
       "pushModalBackdrop", "btnClosePushModal", "pushPermBox", "pushPermTitle",
@@ -625,12 +626,7 @@
     el.kpiConversionRate.textContent = `${convRate}%`;
     el.kpiInterestRate.textContent = `${interestRate}%`;
 
-    if (demoCount > 0 && !state.hideDemoBanner) {
-      el.demoBanner.hidden = false;
-      el.demoCountText.textContent = String(demoCount);
-    } else {
-      el.demoBanner.hidden = true;
-    }
+    el.demoBanner.hidden = true;
 
     if (window.SimpleCRMSalesReport && typeof window.SimpleCRMSalesReport.refreshIfOpen === "function") {
       window.SimpleCRMSalesReport.refreshIfOpen();
@@ -1111,6 +1107,16 @@
         stageOptions += `<option value="${sk}" ${sel}>${scfg.icon} ${escapeHtml(scfg.shortName)}</option>`;
       }
 
+      const wonExtraActionsHtml = l.status === "won"
+        ? `
+                <button type="button" class="btn-row-reset-won" data-action="reset-won-to-raw" data-id="${escapeHtml(l.id)}" title="Khách đổi ý: Đưa về lại Kho Data Mới & tự động gỡ khỏi CRM Nội Bộ">
+                  ↩ Về Mới
+                </button>
+                <button type="button" class="btn-row-delete-ticket" data-action="delete-ticket" data-id="${escapeHtml(l.id)}" title="Xóa hẳn ticket này khỏi CRM & tự động gỡ khỏi CRM Nội Bộ">
+                  🗑️ Xóa Ticket
+                </button>`
+        : "";
+
       rowsHtml.push(`
         <tr data-id="${escapeHtml(l.id)}" class="${trClasses.join(" ")}">
           <td>${sttDisplay}</td>
@@ -1193,7 +1199,7 @@
                 </button>
                 <button type="button" class="btn-row-mail-direct" data-action="open-hostinger-mail" data-id="${escapeHtml(l.id)}" title="Soạn & gửi Email trực tiếp từ info@simplemarketingus.com cho khách hàng này">
                   ✉️ Mail
-                </button>
+                </button>${wonExtraActionsHtml}
               </div>
             </div>
           </td>
@@ -1391,6 +1397,13 @@
         lead.handoverNote = options.wonPayload.handoverNote;
       }
       lead.wonAt = nowIso;
+    } else if (oldStage === "won" && newStage !== "won") {
+      // Khách đổi ý: cho phép đưa từ Chốt Thành Công về Kho Data Mới hoặc bất kỳ trạng thái nào khác & tự động gỡ khỏi CRM Nội Bộ
+      lead.wonAt = "";
+      lead.dealValue = 0;
+      lead.dealPackage = "";
+      lead.paymentStatus = "";
+      delete lead.fulfillment;
     }
 
     lead.status = newStage;
@@ -1400,20 +1413,21 @@
     lead.updatedAt = nowIso;
     lead.updatedBy = repName;
 
-    if (pendingNote || newStage !== "raw") {
-      if (lead.callCount === 0 || pendingNote || options.incrementCall) {
+    if (pendingNote || newStage !== "raw" || oldStage !== "raw") {
+      if ((lead.callCount === 0 && newStage !== "raw") || pendingNote || options.incrementCall) {
         lead.callCount = (Number(lead.callCount) || 0) + 1;
         lead.lastCalledAt = nowIso;
       }
+      const revokeSuffix = (oldStage === "won" && newStage !== "won") ? " (Đã tự động thu hồi hồ sơ bên CRM Nội Bộ)" : "";
       const logEntry = {
         id: `log_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         at: nowIso,
         by: repName,
-        note: pendingNote || `Cập nhật mức độ tiềm năng: ${STAGES[oldStage].shortName} → ${STAGES[newStage].shortName}`,
+        note: (pendingNote || `Cập nhật mức độ tiềm năng: ${STAGES[oldStage].shortName} → ${STAGES[newStage].shortName}`) + revokeSuffix,
         tags: Array.isArray(lead.tags) ? [...lead.tags] : [],
         stageFrom: oldStage,
         stageTo: newStage,
-        isSystemOnly: !pendingNote && oldStage !== "raw" && !options.wonPayload
+        isSystemOnly: !pendingNote && oldStage !== "raw" && oldStage !== "won" && !options.wonPayload
       };
       if (!Array.isArray(lead.callLogs)) lead.callLogs = [];
       lead.callLogs.unshift(logEntry);
@@ -1425,6 +1439,11 @@
 
     enrichLeadRuntime(lead);
     await window.NailCRMDB.putLead(lead);
+
+    // Nếu chuyển từ Trang 6 (Chốt Thành Công) sang trạng thái Mới hoặc trạng thái khác -> Tự động gỡ ngay khỏi CRM Nội Bộ!
+    if (oldStage === "won" && newStage !== "won" && window.NailFulfillmentBridge && typeof window.NailFulfillmentBridge.revokeClosedWonDeal === "function") {
+      window.NailFulfillmentBridge.revokeClosedWonDeal(lead);
+    }
 
     if (window.NailPushReminder) {
       window.NailPushReminder.scanScheduledCallbacks();
@@ -1477,9 +1496,10 @@
     toast.className = "crm-toast";
 
     let secLeft = 5;
+    const extraWonRevokeMsg = (oldStage === "won" && newStage !== "won") ? " • Đã gỡ khỏi CRM Nội Bộ" : "";
     toast.innerHTML = `
       <div class="toast-msg">
-        ${targetCfg.icon} Đã chuyển <strong>${escapeHtml(displayLabel)}</strong> sang <strong>${escapeHtml(targetCfg.shortName)}</strong>
+        ${targetCfg.icon} Đã chuyển <strong>${escapeHtml(displayLabel)}</strong> sang <strong>${escapeHtml(targetCfg.shortName)}</strong>${extraWonRevokeMsg}
       </div>
       <button type="button" class="btn-toast-undo">↩ Hoàn tác (${secLeft}s)</button>
       <div class="toast-timer-bar"></div>
@@ -1522,6 +1542,12 @@
       lead.updatedAt = new Date().toISOString();
       enrichLeadRuntime(lead);
       await window.NailCRMDB.putLead(lead);
+
+      if (oldStage === "won" && newStage !== "won" && window.NailFulfillmentBridge) {
+        window.NailFulfillmentBridge.pushClosedWonDeal(lead);
+      } else if (newStage === "won" && oldStage !== "won" && window.NailFulfillmentBridge && window.NailFulfillmentBridge.revokeClosedWonDeal) {
+        window.NailFulfillmentBridge.revokeClosedWonDeal(lead);
+      }
 
       refreshDashboardAndTabs([newStage, oldStage]);
       populateDynamicFilterOptions();
@@ -2053,24 +2079,24 @@
     const defaultHttpsRelay = (defCfg.relayUrl || "").trim().replace(/\/+$/, "");
     const candidates = [];
 
-    if (customRelay) {
-      const ep = makeEndpointSetFromBase(customRelay);
-      if (ep) candidates.push(ep);
-    }
-
-    if (window.location.protocol !== "file:") {
-      candidates.push({
-        statusUrl: "/api/mail-status",
-        sendUrl: "/api/send-mail",
-        saveCfgUrl: "/api/save-smtp-config",
-        inboxUrl: "/api/mail-inbox"
-      });
+    if (window.location.protocol !== "file:" && !(window.location.hostname || "").endsWith("github.io")) {
       candidates.push({
         statusUrl: "api.php?action=mail_status",
         sendUrl: "api.php?action=send_mail",
         saveCfgUrl: "api.php?action=save_smtp_config",
         inboxUrl: "api.php?action=mail_inbox"
       });
+      candidates.push({
+        statusUrl: "/api/mail-status",
+        sendUrl: "/api/send-mail",
+        saveCfgUrl: "/api/save-smtp-config",
+        inboxUrl: "/api/mail-inbox"
+      });
+    }
+
+    if (customRelay) {
+      const ep = makeEndpointSetFromBase(customRelay);
+      if (ep) candidates.push(ep);
     }
 
     candidates.push(makeEndpointSetFromBase("http://127.0.0.1:8895"));
@@ -3758,25 +3784,38 @@
     showSimpleToast(`🧹 Đã xóa ${demoIds.length} khách Mẫu! Hệ thống hiện giữ chuẩn ${state.allLeads.length.toLocaleString("vi-VN")} SĐT thật.`);
   }
 
-  async function restoreDemoLeads() {
-    const existingDemoIds = new Set(state.allLeads.filter((l) => l.isDemo).map((l) => l.id));
-    const demos = window.NailCRMDB.buildDemoLeads().filter((d) => !existingDemoIds.has(d.id));
-    if (demos.length === 0) {
-      showSimpleToast("12 khách hàng Mẫu Demo đã có sẵn trong hệ thống!");
-      return;
+  async function deleteLeadTicketConfirm(leadId) {
+    const lead = state.leadMap.get(leadId);
+    if (!lead) return;
+    const label = lead.salonName
+      ? `${lead.salonName} (${lead._formattedPhone})`
+      : lead._formattedPhone;
+    const ok = window.confirm(
+      `Bạn có chắc chắn muốn XÓA TICKET "${label}" không?\n\nTicket này sẽ bị xóa khỏi danh sách CRM và tự động gỡ khỏi CRM Nội Bộ ngay lập tức.`
+    );
+    if (!ok) return;
+
+    if (window.NailFulfillmentBridge && typeof window.NailFulfillmentBridge.revokeClosedWonDeal === "function") {
+      window.NailFulfillmentBridge.revokeClosedWonDeal(lead);
     }
-    await window.NailCRMDB.putLeadsBatch(demos);
-    state.hideDemoBanner = false;
-    for (const d of demos) {
-      enrichLeadRuntime(d);
-      state.allLeads.unshift(d);
-    }
+
+    const oldStage = lead.status || "raw";
+    await window.NailCRMDB.deleteLeadsByIds([lead.id]);
+    state.allLeads = state.allLeads.filter((l) => l.id !== lead.id);
     rebuildLookupMaps();
-    refreshDashboardAndTabs();
+
+    if (state.activeDrawerLeadId === lead.id) {
+      closeCallDrawer();
+    }
+
+    refreshDashboardAndTabs([oldStage, "follow"]);
     populateDynamicFilterOptions();
     applyFiltersAndRender();
-    el.dataToolsModalBackdrop.hidden = true;
-    showSimpleToast("✨ Đã nạp lại 12 khách hàng Mẫu ở các Trang 2 → 7!");
+    showSimpleToast(`🗑️ Đã xóa ticket "${label}" & tự động gỡ khỏi CRM Nội Bộ!`);
+  }
+
+  async function restoreDemoLeads() {
+    showSimpleToast("ℹ️ Tính năng nạp dữ liệu Mẫu Demo đã được tắt theo cài đặt hệ thống.");
   }
 
   async function factoryResetDatabase() {
@@ -4217,6 +4256,13 @@
         assignLeadToRep(actionEl.dataset.id, window.NailCRMDB.getRepName());
       } else if (action === "jump-rep-follow") {
         openFollowWorkspaceForRep(actionEl.dataset.rep, "active");
+      } else if (action === "reset-won-to-raw") {
+        requestStageChange(actionEl.dataset.id, "raw", {
+          source: "table",
+          explicitNote: "🔄 Khách đổi ý — Đưa hồ sơ từ Chốt Thành Công trở về Kho Data Mới"
+        });
+      } else if (action === "delete-ticket") {
+        deleteLeadTicketConfirm(actionEl.dataset.id);
       }
     });
 
@@ -4344,6 +4390,24 @@
       const lead = state.leadMap.get(state.activeDrawerLeadId);
       if (lead) requestStageChange(lead.id, "won", { forceEditWon: true });
     });
+    if (el.btnResetWonToRawDrawer) {
+      el.btnResetWonToRawDrawer.addEventListener("click", () => {
+        const lead = state.leadMap.get(state.activeDrawerLeadId);
+        if (lead) {
+          requestStageChange(lead.id, "raw", {
+            source: "drawer",
+            explicitNote: "🔄 Khách đổi ý — Đưa hồ sơ từ Chốt Thành Công trở về Kho Data Mới"
+          });
+        }
+      });
+    }
+    if (el.btnDeleteWonTicketDrawer) {
+      el.btnDeleteWonTicketDrawer.addEventListener("click", () => {
+        if (state.activeDrawerLeadId) {
+          deleteLeadTicketConfirm(state.activeDrawerLeadId);
+        }
+      });
+    }
 
     el.drawerQuickTags.addEventListener("click", (e) => {
       const qbtn = e.target.closest("[data-qtag]");
@@ -5664,15 +5728,17 @@
               hit = state.phoneMap.get(snap.normalizedPhone) || null;
             }
             if (hit) {
+              // Chỉ nhận đồng bộ ngược tiến độ vận hành khi khách bên CRM Sale VẪN ĐANG ở trạng thái Chốt Thành Công ("won")!
+              if (hit.status !== "won") {
+                if (window.NailFulfillmentBridge.revokeClosedWonDeal) {
+                  window.NailFulfillmentBridge.revokeClosedWonDeal(hit);
+                }
+                return;
+              }
               let changed = false;
               const prevFulfAt = hit.fulfillment ? (hit.fulfillment.updatedAt || "") : "";
               if ((snap.updatedAt || "") !== prevFulfAt) {
                 hit.fulfillment = snap;
-                changed = true;
-              }
-              // Khách đang có hồ sơ trong CRM Vận Hành luôn là khách đã chốt (không bao giờ để trình duyệt mới ghi đè nhầm thành "raw")
-              if (!hit.status || hit.status === "raw") {
-                hit.status = "won";
                 changed = true;
               }
               if (snap.salonName && snap.salonName !== hit.salonName) { hit.salonName = snap.salonName; changed = true; }

@@ -122,18 +122,10 @@
     merged.callLogs = mergedLogs;
     merged.callCount = Math.max(Number(primary.callCount) || 0, Number(secondary.callCount) || 0, mergedLogs.length);
 
-    // Bảo vệ trạng thái khách hàng: Không bao giờ để bản ghi "raw" từ trình duyệt mới chưa đồng bộ ghi đè mất trạng thái đã chăm sóc / đã chốt Won!
-    const pStatus = primary.status || "raw";
-    const sStatus = secondary.status || "raw";
-    if ((merged.status || "raw") === "raw" && (pStatus !== "raw" || sStatus !== "raw")) {
-      const nonRaw = pStatus !== "raw" ? pStatus : sStatus;
-      const explicitRevertToRaw = mergedLogs.length > 0 && mergedLogs[0].stageTo === "raw" && mergedLogs[0].stageFrom === nonRaw;
-      if (!explicitRevertToRaw) {
-        merged.status = nonRaw;
-      }
-    }
-    if ((merged.status || "raw") === "raw" && (merged.wonAt || (Number(merged.dealValue) > 0 && mergedLogs[0] && mergedLogs[0].stageTo === "won"))) {
-      merged.status = "won";
+    // Nếu trạng thái mới nhất không còn là "won", xóa wonAt và liên kết fulfillment để không tự khôi phục lại về Won
+    if ((merged.status || "raw") !== "won") {
+      merged.wonAt = "";
+      delete merged.fulfillment;
     }
 
     // Gộp Quick Tags
@@ -186,8 +178,9 @@
     }
     applied.callLogs = Array.from(logMap.values()).sort((x, y) => String(y.at || "").localeCompare(String(x.at || "")));
     applied.callCount = Math.max(Number(remoteLead.callCount) || 0, applied.callLogs.length);
-    if ((applied.status || "raw") === "raw" && (applied.wonAt || (Number(applied.dealValue) > 0 && applied.callLogs[0] && applied.callLogs[0].stageTo === "won"))) {
-      applied.status = "won";
+    if ((applied.status || "raw") !== "won") {
+      applied.wonAt = "";
+      delete applied.fulfillment;
     }
     return applied;
   }
@@ -544,9 +537,23 @@
     return true;
   }
 
-  function isModifiedLead(l) {
+  function isDemoOrVirtualLead(l) {
+    if (!l) return false;
+    const idStr = String(l.id || "");
+    const salonStr = String(l.salonName || "");
+    const phoneStr = String(l.phone || "");
     return Boolean(
       l.isDemo ||
+      idStr.startsWith("DEMO_") ||
+      /\[MẪU\]/i.test(salonStr) ||
+      /Sync Test/i.test(salonStr) ||
+      /^\d{3}55501(0\d|1[0-2])$/.test(phoneStr)
+    );
+  }
+
+  function isModifiedLead(l) {
+    if (isDemoOrVirtualLead(l)) return false;
+    return Boolean(
       l.status !== "raw" ||
       l.assignedTo ||
       l.salonName ||
@@ -560,414 +567,9 @@
     );
   }
 
+  // ĐÃ TẮT HOÀN TOÀN TÍNH NĂNG TỰ ĐỘNG TẠO DATA MẪU DEMO (Chỉ sử dụng 100% data SĐT thật của đội Sale)
   function buildDemoLeads() {
-    const now = new Date();
-    const pad = (n) => String(n).padStart(2, "0");
-    const todayStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-
-    const oneHourLater = new Date(now.getTime() + 45 * 60 * 1000);
-    const dueToday1 = `${todayStr}T${pad(oneHourLater.getHours())}:${pad(oneHourLater.getMinutes())}`;
-
-    const oneHourAgo = new Date(now.getTime() - 50 * 60 * 1000);
-    const dueToday2 = `${todayStr}T${pad(oneHourAgo.getHours())}:${pad(oneHourAgo.getMinutes())}`;
-
-    const tmr = new Date(now.getTime() + 24 * 60 * 60 * 1000);
-    const dueTomorrow = `${tmr.getFullYear()}-${pad(tmr.getMonth() + 1)}-${pad(tmr.getDate())}T10:30`;
-
-    const isoNowMinus = (mins) => new Date(now.getTime() - mins * 60000).toISOString();
-
-    return [
-      {
-        id: "DEMO_01",
-        orderIndex: -12,
-        isDemo: true,
-        phone: "7145550101",
-        salonName: "Luxury Bolsa Nails & Spa [MẪU]",
-        ownerName: "Chị Hương (Tracy)",
-        email: "tracy.bolsanails@gmail.com",
-        assignedTo: "Leon",
-        region: "California (Orange County / Little Saigon)",
-        stateCode: "CA",
-        status: "callback",
-        tags: ["Đang làm khách", "Chủ tiệm thân thiện"],
-        followUpAt: dueToday1,
-        callCount: 2,
-        lastCalledAt: isoNowMinus(95),
-        updatedAt: isoNowMinus(95),
-        updatedBy: "Leon",
-        dealValue: 0,
-        dealPackage: "",
-        callLogs: [
-          {
-            id: "log_d1_2",
-            at: isoNowMinus(95),
-            by: "Leon",
-            note: "Chị Hương bắt máy rất vui vẻ nhưng đang làm bột cho khách Mỹ, hẹn gọi lại trong hôm nay.",
-            tags: ["Đang làm khách", "Chủ tiệm thân thiện"],
-            stageTo: "callback"
-          },
-          {
-            id: "log_d1_1",
-            at: isoNowMinus(1440),
-            by: "Leon",
-            note: "Gọi lần 1 gặp lễ tân, báo chị chủ nghỉ thứ Tư.",
-            tags: [],
-            stageTo: "callback"
-          }
-        ]
-      },
-      {
-        id: "DEMO_02",
-        orderIndex: -11,
-        isDemo: true,
-        phone: "8325550102",
-        salonName: "Bellaire Star Nails [MẪU]",
-        ownerName: "Anh Tuấn",
-        email: "tuannails.houston@yahoo.com",
-        assignedTo: "Sully",
-        region: "Texas (Houston)",
-        stateCode: "TX",
-        status: "callback",
-        tags: ["Gọi lại đầu tuần"],
-        followUpAt: dueToday2,
-        callCount: 1,
-        lastCalledAt: isoNowMinus(180),
-        updatedAt: isoNowMinus(180),
-        updatedBy: "Sully",
-        dealValue: 0,
-        dealPackage: "",
-        callLogs: [
-          {
-            id: "log_d2_1",
-            at: isoNowMinus(180),
-            by: "Sully",
-            note: "Tiệm đang đông khách walk-in, anh Tuấn dặn lát nữa gọi lại báo giá nhanh.",
-            tags: ["Đang làm khách"],
-            stageTo: "callback"
-          }
-        ]
-      },
-      {
-        id: "DEMO_03",
-        orderIndex: -10,
-        isDemo: true,
-        phone: "4045550103",
-        salonName: "Peach Blossom Nail Lounge [MẪU]",
-        ownerName: "Chị Thảo",
-        email: "",
-        assignedTo: "Leon",
-        region: "Georgia (Atlanta)",
-        stateCode: "GA",
-        status: "callback",
-        tags: ["Gọi lại đầu tuần"],
-        followUpAt: dueTomorrow,
-        callCount: 1,
-        lastCalledAt: isoNowMinus(300),
-        updatedAt: isoNowMinus(300),
-        updatedBy: "Leon",
-        dealValue: 0,
-        dealPackage: "",
-        callLogs: [
-          {
-            id: "log_d3_1",
-            at: isoNowMinus(300),
-            by: "Leon",
-            note: "Không bắt máy sau 4 hồi chuông, đã để lại lời nhắn ngắn hẹn mai gọi lại.",
-            tags: ["Gọi lại đầu tuần"],
-            stageTo: "callback"
-          }
-        ]
-      },
-      {
-        id: "DEMO_04",
-        orderIndex: -9,
-        isDemo: true,
-        phone: "2675550104",
-        salonName: "Philly Glam Nails [MẪU]",
-        ownerName: "Anh Minh",
-        email: "phillyglamnails@gmail.com",
-        assignedTo: "Sully",
-        region: "Pennsylvania (Philadelphia Metro)",
-        stateCode: "PA",
-        status: "low",
-        tags: ["Đang dùng bên khác"],
-        followUpAt: "",
-        callCount: 1,
-        lastCalledAt: isoNowMinus(420),
-        updatedAt: isoNowMinus(420),
-        updatedBy: "Sully",
-        dealValue: 0,
-        dealPackage: "",
-        callLogs: [
-          {
-            id: "log_d4_1",
-            at: isoNowMinus(420),
-            by: "Sully",
-            note: "Tiệm mới ký hợp đồng POS bên khác còn 4 tháng nữa mới hết hạn, lưu lại chăm sóc quý sau.",
-            tags: ["Đang dùng bên khác"],
-            stageTo: "low"
-          }
-        ]
-      },
-      {
-        id: "DEMO_05",
-        orderIndex: -8,
-        isDemo: true,
-        phone: "9165550105",
-        salonName: "Golden Rose Nails & Lashes [MẪU]",
-        ownerName: "Chị Lan",
-        email: "",
-        assignedTo: "Leon",
-        region: "California (Sacramento / Elk Grove)",
-        stateCode: "CA",
-        status: "low",
-        tags: ["Chủ tiệm thân thiện"],
-        followUpAt: "",
-        callCount: 1,
-        lastCalledAt: isoNowMinus(1500),
-        updatedAt: isoNowMinus(1500),
-        updatedBy: "Leon",
-        dealValue: 0,
-        dealPackage: "",
-        callLogs: [
-          {
-            id: "log_d5_1",
-            at: isoNowMinus(1500),
-            by: "Leon",
-            note: "Mùa này tiệm hơi vắng thợ nên chưa muốn mở rộng quảng cáo ngay, nói chuyện rất lịch sự.",
-            tags: ["Chủ tiệm thân thiện"],
-            stageTo: "low"
-          }
-        ]
-      },
-      {
-        id: "DEMO_06",
-        orderIndex: -7,
-        isDemo: true,
-        phone: "7035550106",
-        salonName: "Eden Luxe Nail Bar [MẪU]",
-        ownerName: "Chị Vy (Vivian)",
-        email: "vivian.edenluxe@gmail.com",
-        assignedTo: "Sully",
-        region: "Virginia (Arlington / Fairfax / Eden Center)",
-        stateCode: "VA",
-        status: "warm",
-        tags: ["Xin gửi SMS", "Xin gửi Email", "Chủ tiệm thân thiện"],
-        followUpAt: dueToday1,
-        callCount: 2,
-        lastCalledAt: isoNowMinus(60),
-        updatedAt: isoNowMinus(60),
-        updatedBy: "Sully",
-        dealValue: 0,
-        dealPackage: "",
-        callLogs: [
-          {
-            id: "log_d6_1",
-            at: isoNowMinus(60),
-            by: "Sully",
-            note: "Chị Vy rất quan tâm gói tăng review Google Maps cho tiệm mới sang nhượng, yêu cầu gửi bảng giá qua Email & SMS.",
-            tags: ["Xin gửi SMS", "Xin gửi Email", "Chủ tiệm thân thiện"],
-            stageTo: "warm"
-          }
-        ]
-      },
-      {
-        id: "DEMO_07",
-        orderIndex: -6,
-        isDemo: true,
-        phone: "4085550107",
-        salonName: "Silicon Polish Spa [MẪU]",
-        ownerName: "Anh Khoa (Kevin)",
-        email: "kevin.siliconpolish@gmail.com",
-        assignedTo: "Leon",
-        region: "California (San Jose / Silicon Valley)",
-        stateCode: "CA",
-        status: "warm",
-        tags: ["Xin gửi SMS"],
-        followUpAt: "",
-        callCount: 1,
-        lastCalledAt: isoNowMinus(130),
-        updatedAt: isoNowMinus(130),
-        updatedBy: "Leon",
-        dealValue: 0,
-        dealPackage: "",
-        callLogs: [
-          {
-            id: "log_d7_1",
-            at: isoNowMinus(130),
-            by: "Leon",
-            note: "Đã gửi demo giao diện Booking Online qua email & SMS, anh Khoa hẹn bàn thêm với bà xã.",
-            tags: ["Xin gửi SMS"],
-            stageTo: "warm"
-          }
-        ]
-      },
-      {
-        id: "DEMO_08",
-        orderIndex: -5,
-        isDemo: true,
-        phone: "7145550108",
-        salonName: "Diamond Westminster Nails [MẪU]",
-        ownerName: "Chị Ngọc (Nancy)",
-        email: "nancy.diamondnails@gmail.com",
-        assignedTo: "Leon",
-        region: "California (Orange County / Little Saigon)",
-        stateCode: "CA",
-        status: "hot",
-        tags: ["Chủ tiệm thân thiện", "Xin gửi SMS"],
-        followUpAt: dueToday1,
-        callCount: 3,
-        lastCalledAt: isoNowMinus(35),
-        updatedAt: isoNowMinus(35),
-        updatedBy: "Leon",
-        dealValue: 0,
-        dealPackage: "",
-        callLogs: [
-          {
-            id: "log_d8_2",
-            at: isoNowMinus(35),
-            by: "Leon",
-            note: "Chị Ngọc rất ưng gói Combo POS + SMS Check-in 14 bàn nail! Đang xin giảm thêm 10% phí setup năm đầu là chốt luôn.",
-            tags: ["Chủ tiệm thân thiện"],
-            stageTo: "hot"
-          },
-          {
-            id: "log_d8_1",
-            at: isoNowMinus(1320),
-            by: "Leon",
-            note: "Đã gửi video demo qua SMS, chị khen dễ bấm cho thợ lớn tuổi.",
-            tags: ["Xin gửi SMS"],
-            stageTo: "warm"
-          }
-        ]
-      },
-      {
-        id: "DEMO_09",
-        orderIndex: -4,
-        isDemo: true,
-        phone: "9545550109",
-        salonName: "Sunshine Broward Nail Spa [MẪU]",
-        ownerName: "Anh Hùng",
-        email: "hung.sunshinespa@outlook.com",
-        assignedTo: "Sully",
-        region: "Florida (Fort Lauderdale / Broward)",
-        stateCode: "FL",
-        status: "hot",
-        tags: ["Chủ tiệm thân thiện"],
-        followUpAt: dueTomorrow,
-        callCount: 2,
-        lastCalledAt: isoNowMinus(75),
-        updatedAt: isoNowMinus(75),
-        updatedBy: "Sully",
-        dealValue: 0,
-        dealPackage: "",
-        callLogs: [
-          {
-            id: "log_d9_1",
-            at: isoNowMinus(75),
-            by: "Sully",
-            note: "Anh Hùng đồng ý gói Marketing 6 tháng cho 2 tiệm ở Florida, đang chờ kế toán kiểm tra hợp đồng qua email.",
-            tags: ["Chủ tiệm thân thiện"],
-            stageTo: "hot"
-          }
-        ]
-      },
-      {
-        id: "DEMO_10",
-        orderIndex: -3,
-        isDemo: true,
-        phone: "6265550110",
-        salonName: "Pasadena Royal Nails & Spa [MẪU]",
-        ownerName: "Chị Mai (Michelle)",
-        email: "michelle.royalnails@gmail.com",
-        assignedTo: "Leon",
-        region: "California (Pasadena / San Gabriel Valley)",
-        stateCode: "CA",
-        status: "won",
-        tags: ["Chủ tiệm thân thiện"],
-        followUpAt: "",
-        callCount: 3,
-        lastCalledAt: isoNowMinus(25),
-        updatedAt: isoNowMinus(25),
-        updatedBy: "Leon",
-        wonAt: isoNowMinus(25),
-        dealValue: 1290,
-        dealPackage: "Combo POS Check-in & Marketing Google Maps (12 tháng)",
-        callLogs: [
-          {
-            id: "log_d10_1",
-            at: isoNowMinus(25),
-            by: "Leon",
-            note: "🎉 ĐÃ CHỐT THÀNH CÔNG! Chị Mai thanh toán đủ gói $1,290/năm và nhận hóa đơn qua email.",
-            tags: ["Chủ tiệm thân thiện"],
-            stageTo: "won"
-          }
-        ]
-      },
-      {
-        id: "DEMO_11",
-        orderIndex: -2,
-        isDemo: true,
-        phone: "2815550111",
-        salonName: "Sugar Land Orchid Nails [MẪU]",
-        ownerName: "Anh Phúc",
-        email: "orchidnails.tx@gmail.com",
-        assignedTo: "Sully",
-        region: "Texas (Houston Suburbs / Sugar Land)",
-        stateCode: "TX",
-        status: "won",
-        tags: ["Xin gửi SMS", "Chủ tiệm thân thiện"],
-        followUpAt: "",
-        callCount: 2,
-        lastCalledAt: isoNowMinus(110),
-        updatedAt: isoNowMinus(110),
-        updatedBy: "Sully",
-        wonAt: isoNowMinus(110),
-        dealValue: 799,
-        dealPackage: "Gói Website Booking & SMS Tự Động Tiệm Nail",
-        callLogs: [
-          {
-            id: "log_d11_1",
-            at: isoNowMinus(110),
-            by: "Sully",
-            note: "🎉 Chốt đơn ngay cuộc gọi thứ 2 sau khi anh Phúc xem bản demo trên điện thoại ($799).",
-            tags: ["Xin gửi SMS", "Chủ tiệm thân thiện"],
-            stageTo: "won"
-          }
-        ]
-      },
-      {
-        id: "DEMO_12",
-        orderIndex: -1,
-        isDemo: true,
-        phone: "9195550112",
-        salonName: "Số cũ đã sang tiệm [MẪU]",
-        ownerName: "",
-        email: "",
-        assignedTo: "Sully",
-        region: "North Carolina (Raleigh / Durham / Cary)",
-        stateCode: "NC",
-        status: "lost",
-        tags: [],
-        followUpAt: "",
-        callCount: 1,
-        lastCalledAt: isoNowMinus(210),
-        updatedAt: isoNowMinus(210),
-        updatedBy: "Sully",
-        dealValue: 0,
-        dealPackage: "",
-        callLogs: [
-          {
-            id: "log_d12_1",
-            at: isoNowMinus(210),
-            by: "Sully",
-            note: "Số điện thoại hiện đã đổi chủ cá nhân không còn mở tiệm Nail, chuyển vào Lưu trữ.",
-            tags: [],
-            stageTo: "lost"
-          }
-        ]
-      }
-    ];
+    return [];
   }
 
   function createLeadFromPhone(phone10, indexOneBased, extra) {
@@ -1232,18 +834,9 @@
     const isGithubPages = host.endsWith("github.io");
     const isHttpsOrigin = window.location.protocol === "https:";
 
-    // 1. Khi mở trực tiếp trên Link Tunnel (.trycloudflare.com), Localhost hoặc LAN IP:
-    // Dò ngay chính Origin hiện tại với thời gian chờ rộng + tự động thử lại nếu máy chủ đang bận tải file tĩnh!
-    let foundServer = null;
+    // 1. ƯU TIÊN SỐ 1 TRÊN HOSTINGER (/crm/sale/): Kết nối thẳng api.php?action=ping tức thì (< 50ms)
+    const hasExplicitCloudParam = new URLSearchParams(window.location.search).has("cloud");
     if (window.location.protocol !== "file:" && !isGithubPages) {
-      foundServer = await probeServerBase("", 6500);
-      if (!foundServer) {
-        await new Promise((r) => setTimeout(r, 420));
-        foundServer = await probeServerBase("", 7500);
-      }
-    }
-
-    if (!foundServer && window.location.protocol !== "file:" && !isGithubPages) {
       try {
         const resPhp = await fetch("api.php?action=ping", { cache: "no-store" });
         if (resPhp.ok && (resPhp.headers.get("content-type") || "").includes("application/json")) {
@@ -1258,9 +851,9 @@
               info: dataPhp
             };
             internalMirrorSyncUrl = serverEndpoints.sync;
-            if (!cloudConfig.dbUrl) {
+            if (!hasExplicitCloudParam || !cloudConfig.dbUrl) {
               syncMode = "server_php";
-              notifySyncStatus("online", "Hosting Realtime 24/7");
+              notifySyncStatus("online", "Hostinger Realtime 24/7");
               try {
                 window.dispatchEvent(new CustomEvent("simplecrm:backend-ready", { detail: { mode: syncMode, base: "" } }));
               } catch (e) {}
@@ -1269,6 +862,16 @@
           }
         }
       } catch (e) {}
+    }
+
+    // 2. Khi mở trực tiếp trên Link Tunnel (.trycloudflare.com), Localhost hoặc LAN IP:
+    let foundServer = null;
+    if (window.location.protocol !== "file:" && !isGithubPages) {
+      foundServer = await probeServerBase("", 4500);
+      if (!foundServer) {
+        await new Promise((r) => setTimeout(r, 320));
+        foundServer = await probeServerBase("", 5500);
+      }
     }
 
     if (!foundServer) {
@@ -1362,7 +965,7 @@
   }
 
   async function pushOnlineDelta(upserts, deletedIds) {
-    const cleanUpserts = (upserts || []).map(sanitizeForStorage);
+    const cleanUpserts = (upserts || []).filter((x) => !isDemoOrVirtualLead(x)).map(sanitizeForStorage);
     const cleanDeletes = deletedIds || [];
     if (cleanUpserts.length === 0 && cleanDeletes.length === 0) return false;
     if (syncMode === "local") return false;
@@ -1509,18 +1112,26 @@
       const toDeleteLocal = [];
       const toPushUpRemote = [];
 
+      // Tự động dọn sạch mọi bản ghi Mẫu / Ảo (DEMO_*, [MẪU]) còn sót trong IndexedDB của trình duyệt này để không bao giờ nhảy lại
+      for (const l of currentAll) {
+        if (isDemoOrVirtualLead(l)) {
+          toDeleteLocal.push(l.id);
+        }
+      }
+
       for (const delId of Object.keys(remoteDeletedMap)) {
-        if (localMap.has(delId)) toDeleteLocal.push(delId);
+        if (localMap.has(delId) && !toDeleteLocal.includes(delId)) toDeleteLocal.push(delId);
       }
 
       for (const id of Object.keys(remoteLeadsMap)) {
         if (remoteDeletedMap[id]) continue;
         const rLead = remoteLeadsMap[id];
-        if (!rLead || !rLead.id) continue;
+        if (!rLead || !rLead.id || isDemoOrVirtualLead(rLead)) continue;
         if (!Array.isArray(rLead.tags)) rLead.tags = rLead.tags ? Object.values(rLead.tags) : [];
         if (!Array.isArray(rLead.callLogs)) rLead.callLogs = rLead.callLogs ? Object.values(rLead.callLogs) : [];
-        if ((rLead.status || "raw") === "raw" && (rLead.wonAt || (Number(rLead.dealValue) > 0 && rLead.callLogs[0] && rLead.callLogs[0].stageTo === "won"))) {
-          rLead.status = "won";
+        if ((rLead.status || "raw") !== "won") {
+          rLead.wonAt = "";
+          delete rLead.fulfillment;
         }
 
         const lLead = localMap.get(id);
@@ -1736,19 +1347,27 @@
       const rawPhones = Array.isArray(window.RAW_7445_PHONES) ? window.RAW_7445_PHONES : [];
       const toInsert = [];
 
-      const demos = buildDemoLeads();
-      for (const d of demos) toInsert.push(d);
+      // Chỉ nạp đúng 7.445 SĐT thật — Đã tắt 100% việc tự động chèn khách hàng Mẫu Demo
       for (let i = 0; i < rawPhones.length; i++) {
         toInsert.push(createLeadFromPhone(rawPhones[i], i + 1));
       }
 
       await putLeadsBatchLocalOnly(toInsert, onProgress);
       await setMeta("seeded_v1", true);
-      await setMeta("include_demo", true);
+      await setMeta("include_demo", false);
       await setMeta("migrated_leon_sully_v1", true);
       existing = toInsert;
     } else if (existing && existing.length > 0) {
-      const demoDefaults = new Map(buildDemoLeads().map((d) => [d.id, d]));
+      // Tự động quét và xóa vĩnh viễn mọi bản ghi Demo / Ảo còn tồn đọng trong IndexedDB trình duyệt
+      const lingeringDemoIds = existing.filter(isDemoOrVirtualLead).map((d) => d.id);
+      if (lingeringDemoIds.length > 0) {
+        await deleteLeadsByIdsLocalOnly(lingeringDemoIds);
+        clearDirtyIds(lingeringDemoIds, []);
+        existing = existing.filter((d) => !isDemoOrVirtualLead(d));
+      }
+      await setMeta("include_demo", false);
+
+      const demoDefaults = new Map();
       const toPatch = [];
       for (const item of existing) {
         let needPatch = false;

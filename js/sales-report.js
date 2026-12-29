@@ -46,7 +46,7 @@
     dateTo: "",
     granularity: "day",
     repFilter: "ALL",
-    includeDemo: true,
+    includeDemo: false,
     trendMode: "calls",     // "calls" | "revenue" | "by_rep"
     repMetric: "overview",  // "overview" | "revenue" | "goal"
     geoHourMode: "hour",    // "hour" | "state"
@@ -1799,7 +1799,7 @@
     const hasNonDemoActivity = leads.some((l) => !l.isDemo && (l.status !== "raw" || l.callCount > 0));
     const hasDemo = leads.some((l) => l.isDemo);
     if (!rptState.isOpen && !rptState.lastReport) {
-      rptState.includeDemo = hasDemo ? true : !hasNonDemoActivity;
+      rptState.includeDemo = false;
       const p = computePresetDates(rptState.preset);
       rptState.dateFrom = p.from;
       rptState.dateTo = p.to;
