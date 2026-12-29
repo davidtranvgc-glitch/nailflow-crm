@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#1476D2" />
+  <meta name="theme-color" content="#1D39CF" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Simple CRM" />
@@ -13,8 +13,8 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css?v=20261229c" />
 </head>
 <body>
   <!-- Màn hình khởi tạo IndexedDB lần đầu -->
@@ -75,7 +75,7 @@
         </div>
       </div>
 
-      <!-- Cụm nút Thao tác: Tạo Invoice, Đội Sale, Thông báo đẩy, Chia sẻ Link Online & Quản lý Data -->
+      <!-- Cụm nút Thao tác: Tạo Invoice, Mail Hostinger, Kho Ảnh, Đội Sale, Thông báo đẩy, Chia sẻ Link Online & Quản lý Data -->
       <div class="header-actions">
         <button type="button" class="btn btn-invoice-header" id="btnOpenInvoiceHeader" title="Mở công cụ Simple Marketing US - Tạo Invoice Chuẩn Mỹ (PDF & Ảnh)">
           🧾 <span>Tạo Invoice</span>
@@ -83,6 +83,11 @@
 
         <button type="button" class="btn btn-hostinger-header" id="btnOpenMailHeader" title="Mở trình soạn & gửi Email công ty info@simplemarketingus.com (Hostinger)">
           ✉️ <span>Mail Hostinger</span>
+        </button>
+
+        <button type="button" class="btn btn-gallery-header" id="btnOpenGalleryHeader" title="Mở Kho Ảnh — Lưu trữ Poster, Ảnh sản phẩm & phân loại theo Thư mục">
+          🖼️ <span>Kho Ảnh</span>
+          <span class="gallery-count-pill" id="galleryHeaderCount">0</span>
         </button>
 
         <button type="button" class="btn btn-team-manage" id="btnOpenTeamModal" title="Thêm nhân viên Sale mới, xem hiệu suất & chia data hàng loạt">
@@ -1296,6 +1301,7 @@
           </div>
           <div class="mail-att-actions">
             <input type="file" id="mailExtraFileInput" accept=".pdf,.png,.jpg,.jpeg,.webp" multiple hidden />
+            <button type="button" class="btn btn-soft-aqua btn-xs" id="btnPickFromGalleryForMail" title="Chọn Poster hoặc Ảnh sản phẩm từ Kho Ảnh để đính kèm / chèn vào Email">🖼️ Chọn từ Kho Ảnh</button>
             <button type="button" class="btn btn-ghost btn-xs" id="btnAttachExtraFile">+ Đính kèm file</button>
             <button type="button" class="btn btn-soft-blue btn-xs" id="btnJumpToInvoiceFromMail">🧾 Tạo / Đính kèm Invoice PDF</button>
           </div>
@@ -1354,6 +1360,123 @@
     </div>
   </div>
 
+  <!-- MODAL KHO ẢNH (LƯU TRỮ POSTER, ẢNH SẢN PHẨM & PHÂN LOẠI THEO THƯ MỤC) -->
+  <div id="galleryModalBackdrop" class="modal-backdrop gallery-modal-backdrop" hidden>
+    <div class="modal-card modal-xl gallery-workspace-card" role="dialog" aria-modal="true" aria-labelledby="galleryModalTitle">
+      <div class="modal-header gallery-modal-header">
+        <div>
+          <div class="gallery-title-row">
+            <h2 id="galleryModalTitle">🖼️ Kho Ảnh — Poster &amp; Ảnh Sản Phẩm</h2>
+            <span class="gallery-total-badge" id="galleryTotalBadge">0 ảnh</span>
+          </div>
+          <p class="modal-sub">Lưu trữ Poster khuyến mãi, ảnh sản phẩm POS, bảng giá, feedback... Phân loại gọn gàng theo Thư mục, Copy 1 chạm hoặc đính kèm thẳng vào Email!</p>
+        </div>
+        <button type="button" class="drawer-close" id="btnCloseGalleryModal" title="Đóng Kho Ảnh (Esc)">✕</button>
+      </div>
+
+      <!-- Thanh thông báo khi mở từ Mail Hostinger để chọn ảnh gửi khách -->
+      <div id="galleryPickerBanner" class="gallery-picker-banner" hidden>
+        <span>✉️ <strong>Đang chọn ảnh cho Email Hostinger:</strong> Bấm <em>"📎 Đính kèm Mail"</em> hoặc <em>"🖼️ Chèn vào nội dung"</em> trên bất kỳ ảnh nào bên dưới!</span>
+        <button type="button" class="btn btn-ghost btn-xs" id="btnExitGalleryPicker">Quay lại Email</button>
+      </div>
+
+      <div class="gallery-body-layout">
+        <!-- Cột trái: Danh sách Thư mục & Form tạo thư mục mới -->
+        <aside class="gallery-folder-sidebar" id="galleryFolderSidebar" aria-label="Danh sách thư mục ảnh">
+          <div class="gallery-sidebar-head">
+            <span class="gallery-sidebar-title">📂 Thư mục phân loại</span>
+          </div>
+
+          <div class="gallery-folders-list" id="galleryFoldersList"></div>
+
+          <form id="addMediaFolderForm" class="gallery-add-folder-form">
+            <label for="newFolderNameInput" class="gallery-add-label">➕ Tạo thư mục ảnh mới</label>
+            <div class="gallery-add-row">
+              <select id="newFolderIconSelect" aria-label="Chọn biểu tượng thư mục">
+                <option value="📁">📁</option>
+                <option value="🎨">🎨</option>
+                <option value="💅">💅</option>
+                <option value="⭐">⭐</option>
+                <option value="📱">📱</option>
+                <option value="🎁">🎁</option>
+                <option value="🧾">🧾</option>
+                <option value="🏪">🏪</option>
+                <option value="🔥">🔥</option>
+                <option value="✨">✨</option>
+              </select>
+              <input type="text" id="newFolderNameInput" placeholder="Tên thư mục (VD: Poster Tết)..." maxlength="50" required />
+            </div>
+            <button type="submit" class="btn btn-gallery-create-folder">➕ Tạo Thư Mục</button>
+          </form>
+        </aside>
+
+        <!-- Cột phải: Thanh tìm kiếm + Upload kéo thả / Ctrl+V + Lưới ảnh -->
+        <section class="gallery-main-pane">
+          <div class="gallery-toolbar">
+            <div class="gallery-folder-heading">
+              <h3 id="galleryActiveFolderTitle">🖼️ Tất cả ảnh</h3>
+              <span id="galleryActiveFolderCount" class="gallery-sub-count">0 ảnh</span>
+            </div>
+
+            <div class="gallery-toolbar-controls">
+              <div class="gallery-search-wrap">
+                <span class="gallery-search-icon">🔍</span>
+                <input type="text" id="gallerySearchInput" placeholder="Tìm tên ảnh, mô tả..." autocomplete="off" />
+              </div>
+              <input type="file" id="mediaFileInput" accept="image/*" multiple hidden />
+              <button type="button" class="btn btn-gallery-upload" id="btnTriggerMediaUpload">
+                ⬆️ Tải Ảnh Lên
+              </button>
+            </div>
+          </div>
+
+          <!-- Vùng Kéo thả & Dán ảnh Ctrl+V -->
+          <div class="gallery-dropzone" id="galleryDropzone">
+            <div class="gallery-dropzone-inner">
+              <span class="gallery-drop-icon">☁️🖼️</span>
+              <div>
+                <strong>Kéo thả nhiều ảnh Poster / Sản phẩm vào đây</strong> hoặc bấm <strong>"Tải Ảnh Lên"</strong> — hỗ trợ dán nhanh bằng <kbd>Ctrl</kbd> + <kbd>V</kbd>!
+              </div>
+            </div>
+          </div>
+
+          <!-- Lưới hiển thị các thẻ ảnh -->
+          <div class="gallery-grid" id="galleryGrid"></div>
+
+          <!-- Trạng thái thư mục trống -->
+          <div class="gallery-empty-state" id="galleryEmptyState" hidden>
+            <div class="gallery-empty-icon">🖼️</div>
+            <h4 id="galleryEmptyTitle">Chưa có ảnh nào trong thư mục này</h4>
+            <p id="galleryEmptyDesc">Hãy tải lên Poster khuyến mãi, ảnh sản phẩm hoặc bấm Ctrl + V để dán ảnh trực tiếp vào kho!</p>
+            <button type="button" class="btn btn-gallery-upload" id="btnEmptyUploadTrigger">⬆️ Tải Ảnh Đầu Tiên</button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- LIGHTBOX XEM ẢNH KÍCH THƯỚC LỚN -->
+  <div id="galleryLightbox" class="gallery-lightbox" hidden role="dialog" aria-modal="true" aria-label="Xem ảnh phóng to">
+    <div class="lightbox-card">
+      <div class="lightbox-topbar">
+        <div class="lightbox-title-wrap">
+          <strong id="lightboxTitle">Tên ảnh</strong>
+          <span id="lightboxMeta" class="lightbox-meta"></span>
+        </div>
+        <div class="lightbox-actions">
+          <button type="button" class="btn btn-soft-aqua btn-xs" id="lightboxCopyBtn">📋 Copy Ảnh</button>
+          <button type="button" class="btn btn-soft-blue btn-xs" id="lightboxMailBtn">✉️ Đính kèm Mail</button>
+          <button type="button" class="btn btn-ghost btn-xs" id="lightboxDownloadBtn">⬇️ Tải về</button>
+          <button type="button" class="drawer-close" id="btnCloseLightbox" title="Đóng (Esc)">✕</button>
+        </div>
+      </div>
+      <div class="lightbox-stage">
+        <img id="lightboxImg" src="" alt="Xem ảnh phóng to" />
+      </div>
+      <div class="lightbox-note-bar" id="lightboxNoteBar" hidden></div>
+    </div>
+  </div>
+
   <!-- TOAST AUTO-ROUTING GÓC MÀN HÌNH + NÚT HOÀN TÁC 5 GIÂY -->
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
@@ -1365,8 +1488,8 @@
   <script src="js/xlsx.full.min.js"></script>
   <script src="js/us-area-codes.js"></script>
   <script src="js/seed-phones.js"></script>
-  <script src="js/db.js"></script>
+  <script src="js/db.js?v=20261229b"></script>
   <script src="js/push-reminder.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/app.js?v=20261229b"></script>
 </body>
 </html>

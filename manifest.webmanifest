@@ -4,8 +4,8 @@
   "description": "Hệ thống Cold Call, Phân công Sale Take Care (Leon & Sully) và Auto-Routing Pipeline trên Máy tính & Điện thoại.",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#FFFFFF",
-  "theme_color": "#1476D2",
+  "background_color": "#F3FAFF",
+  "theme_color": "#1D39CF",
   "icons": [
     {
       "src": "assets/logo.webp",

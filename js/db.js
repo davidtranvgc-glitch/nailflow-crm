@@ -5,9 +5,20 @@
 // ==========================================================================
 (function () {
   const DB_NAME = "NailSalesCRM_Online_v1";
-  const DB_VERSION = 1;
+  const DB_NAME_FALLBACK = "NailSalesCRM_Online_v2";
+  const MEDIA_DB_NAME = "NailSalesCRM_Media_v1";
+  const MEDIA_DB_VERSION = 1;
   const STORE_LEADS = "leads";
   const STORE_META = "meta";
+  const STORE_MEDIA_FOLDERS = "media_folders";
+  const STORE_MEDIA_ITEMS = "media_items";
+
+  const DEFAULT_MEDIA_FOLDERS = [
+    { id: "fld_posters", name: "Poster Khuyến Mãi", icon: "🎨", createdAt: "2026-01-01T00:00:00.000Z" },
+    { id: "fld_products", name: "Ảnh Sản Phẩm & POS", icon: "💅", createdAt: "2026-01-01T00:01:00.000Z" },
+    { id: "fld_reviews", name: "Review & Feedback", icon: "⭐", createdAt: "2026-01-01T00:02:00.000Z" },
+    { id: "fld_designs", name: "Mẫu Website / Design", icon: "📱", createdAt: "2026-01-01T00:03:00.000Z" }
+  ];
 
   const LS_CLOUD_URL = "nailflow_cloud_db_url";
   const LS_CLOUD_ROOM = "nailflow_cloud_room";
@@ -22,6 +33,7 @@
   };
 
   let dbInstance = null;
+  let mediaDbInstance = null;
   let salesTeamCache = [...DEFAULT_SALES_TEAM];
   let syncMode = "local"; // "local" | "server_ps" | "server_php" | "firebase"
   let serverEndpoints = { ping: "", sync: "", info: null };
@@ -77,10 +89,19 @@
     return clean;
   }
 
-  function openDB() {
-    if (dbInstance) return Promise.resolve(dbInstance);
+  function openSingleLeadsDB(name, timeoutMs) {
     return new Promise((resolve, reject) => {
-      const req = indexedDB.open(DB_NAME, DB_VERSION);
+      let settled = false;
+      let timer = null;
+      const req = indexedDB.open(name);
+      if (timeoutMs > 0) {
+        timer = setTimeout(() => {
+          if (!settled) {
+            settled = true;
+            reject(new Error("IDB_OPEN_TIMEOUT"));
+          }
+        }, timeoutMs);
+      }
       req.onupgradeneeded = (e) => {
         const db = e.target.result;
         if (!db.objectStoreNames.contains(STORE_LEADS)) {
@@ -93,9 +114,70 @@
           db.createObjectStore(STORE_META, { keyPath: "key" });
         }
       };
+      req.onblocked = () => {
+        if (!settled && timeoutMs > 0) {
+          settled = true;
+          if (timer) clearTimeout(timer);
+          reject(new Error("IDB_OPEN_BLOCKED"));
+        }
+      };
       req.onsuccess = (e) => {
-        dbInstance = e.target.result;
-        resolve(dbInstance);
+        if (timer) clearTimeout(timer);
+        const db = e.target.result;
+        if (settled) {
+          try { db.close(); } catch (_) {}
+          return;
+        }
+        settled = true;
+        db.onversionchange = () => {
+          try { db.close(); } catch (_) {}
+          if (dbInstance === db) dbInstance = null;
+        };
+        resolve(db);
+      };
+      req.onerror = (e) => {
+        if (timer) clearTimeout(timer);
+        if (!settled) {
+          settled = true;
+          reject(e.target.error || new Error("IDB_OPEN_ERROR"));
+        }
+      };
+    });
+  }
+
+  async function openDB() {
+    if (dbInstance) return dbInstance;
+    try {
+      dbInstance = await openSingleLeadsDB(DB_NAME, 1800);
+      return dbInstance;
+    } catch (err) {
+      console.warn("Primary IndexedDB blocked/timed out, switching seamlessly to fallback DB:", err && err.message);
+      dbInstance = await openSingleLeadsDB(DB_NAME_FALLBACK, 0);
+      return dbInstance;
+    }
+  }
+
+  function openMediaDB() {
+    if (mediaDbInstance) return Promise.resolve(mediaDbInstance);
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(MEDIA_DB_NAME, MEDIA_DB_VERSION);
+      req.onupgradeneeded = (e) => {
+        const db = e.target.result;
+        if (!db.objectStoreNames.contains(STORE_MEDIA_FOLDERS)) {
+          db.createObjectStore(STORE_MEDIA_FOLDERS, { keyPath: "id" });
+        }
+        if (!db.objectStoreNames.contains(STORE_MEDIA_ITEMS)) {
+          const mStore = db.createObjectStore(STORE_MEDIA_ITEMS, { keyPath: "id" });
+          mStore.createIndex("folderId", "folderId", { unique: false });
+        }
+      };
+      req.onsuccess = (e) => {
+        mediaDbInstance = e.target.result;
+        mediaDbInstance.onversionchange = () => {
+          try { mediaDbInstance.close(); } catch (_) {}
+          mediaDbInstance = null;
+        };
+        resolve(mediaDbInstance);
       };
       req.onerror = (e) => reject(e.target.error);
     });
@@ -1301,6 +1383,181 @@
     return salesTeamCache;
   }
 
+  // ==================== KHO ẢNH (MEDIA FOLDERS & IMAGES — INDEXEDDB + SERVER SYNC) ====================
+  function getMediaApiUrl() {
+    if (syncMode === "server_ps") return "/api/media";
+    if (syncMode === "server_php") return "api.php?action=media";
+    return "";
+  }
+
+  async function initMediaLibrary() {
+    const db = await openMediaDB();
+    let folders = await getAllMediaFoldersLocal();
+    if (!folders || folders.length === 0) {
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_MEDIA_FOLDERS, "readwrite");
+        const st = tx.objectStore(STORE_MEDIA_FOLDERS);
+        for (const f of DEFAULT_MEDIA_FOLDERS) st.put(f);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+      folders = await getAllMediaFoldersLocal();
+    }
+    let items = await getAllMediaItemsLocal();
+
+    const apiUrl = getMediaApiUrl();
+    if (apiUrl) {
+      try {
+        const res = await fetch(apiUrl, { cache: "no-store" });
+        if (res.ok && (res.headers.get("content-type") || "").includes("application/json")) {
+          const remote = await res.json();
+          if (remote && remote.ok) {
+            if (Array.isArray(remote.folders) && remote.folders.length > 0) {
+              await new Promise((resolve, reject) => {
+                const tx = db.transaction(STORE_MEDIA_FOLDERS, "readwrite");
+                const st = tx.objectStore(STORE_MEDIA_FOLDERS);
+                st.clear();
+                for (const rf of remote.folders) st.put(rf);
+                tx.oncomplete = () => resolve();
+                tx.onerror = () => reject(tx.error);
+              });
+              folders = remote.folders;
+            }
+            if (Array.isArray(remote.items) && remote.items.length > 0) {
+              const localMap = new Map(items.map((x) => [x.id, x]));
+              await new Promise((resolve, reject) => {
+                const tx = db.transaction(STORE_MEDIA_ITEMS, "readwrite");
+                const st = tx.objectStore(STORE_MEDIA_ITEMS);
+                for (const ri of remote.items) {
+                  if (!localMap.has(ri.id) || (ri.updatedAt || ri.createdAt || "") > (localMap.get(ri.id).updatedAt || localMap.get(ri.id).createdAt || "")) {
+                    st.put(ri);
+                  }
+                }
+                tx.oncomplete = () => resolve();
+                tx.onerror = () => reject(tx.error);
+              });
+              items = await getAllMediaItemsLocal();
+            }
+          }
+        }
+      } catch (e) {}
+    }
+
+    return { folders, items };
+  }
+
+  async function getAllMediaFoldersLocal() {
+    const db = await openMediaDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_MEDIA_FOLDERS, "readonly");
+      const req = tx.objectStore(STORE_MEDIA_FOLDERS).getAll();
+      req.onsuccess = () => resolve((req.result || []).sort((a, b) => (a.createdAt || "").localeCompare(b.createdAt || "")));
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function getAllMediaItemsLocal() {
+    const db = await openMediaDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_MEDIA_ITEMS, "readonly");
+      const req = tx.objectStore(STORE_MEDIA_ITEMS).getAll();
+      req.onsuccess = () => resolve((req.result || []).sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || "")));
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function pushMediaActionToServer(payload) {
+    const apiUrl = getMediaApiUrl();
+    if (!apiUrl) return;
+    try {
+      await fetch(apiUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+    } catch (e) {}
+  }
+
+  async function saveMediaFolder(folder) {
+    const db = await openMediaDB();
+    const clean = {
+      id: folder.id || `fld_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      name: (folder.name || "Thư mục mới").trim(),
+      icon: folder.icon || "📁",
+      createdAt: folder.createdAt || new Date().toISOString(),
+      createdBy: folder.createdBy || getRepName()
+    };
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_MEDIA_FOLDERS, "readwrite");
+      tx.objectStore(STORE_MEDIA_FOLDERS).put(clean);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => reject(tx.error);
+    });
+    pushMediaActionToServer({ op: "save_folder", folder: clean });
+    return clean;
+  }
+
+  async function deleteMediaFolder(folderId, fallbackFolderId) {
+    const db = await openMediaDB();
+    const items = await getAllMediaItemsLocal();
+    const moved = [];
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction([STORE_MEDIA_FOLDERS, STORE_MEDIA_ITEMS], "readwrite");
+      tx.objectStore(STORE_MEDIA_FOLDERS).delete(folderId);
+      const itemStore = tx.objectStore(STORE_MEDIA_ITEMS);
+      for (const it of items) {
+        if (it.folderId === folderId) {
+          it.folderId = fallbackFolderId || "";
+          it.updatedAt = new Date().toISOString();
+          itemStore.put(it);
+          moved.push(it);
+        }
+      }
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => reject(tx.error);
+    });
+    pushMediaActionToServer({ op: "delete_folder", folderId, fallbackFolderId: fallbackFolderId || "" });
+    return moved.length;
+  }
+
+  async function saveMediaItem(item) {
+    const db = await openMediaDB();
+    const clean = {
+      id: item.id || `img_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      folderId: item.folderId || "",
+      name: (item.name || "Untitled Image").trim(),
+      note: (item.note || "").trim(),
+      dataUrl: item.dataUrl || "",
+      mimeType: item.mimeType || "image/png",
+      width: Number(item.width) || 0,
+      height: Number(item.height) || 0,
+      sizeBytes: Number(item.sizeBytes) || 0,
+      createdAt: item.createdAt || new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      uploadedBy: item.uploadedBy || getRepName()
+    };
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_MEDIA_ITEMS, "readwrite");
+      tx.objectStore(STORE_MEDIA_ITEMS).put(clean);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => reject(tx.error);
+    });
+    pushMediaActionToServer({ op: "save_item", item: clean });
+    return clean;
+  }
+
+  async function deleteMediaItem(itemId) {
+    const db = await openMediaDB();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_MEDIA_ITEMS, "readwrite");
+      tx.objectStore(STORE_MEDIA_ITEMS).delete(itemId);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => reject(tx.error);
+    });
+    pushMediaActionToServer({ op: "delete_item", itemId });
+    return true;
+  }
+
   window.NailCRMDB = {
     openDB,
     getMeta,
@@ -1317,6 +1574,13 @@
     setRepName,
     getSalesTeam,
     saveSalesTeam,
+    initMediaLibrary,
+    getAllMediaFolders: getAllMediaFoldersLocal,
+    getAllMediaItems: getAllMediaItemsLocal,
+    saveMediaFolder,
+    deleteMediaFolder,
+    saveMediaItem,
+    deleteMediaItem,
     getSyncState: () => ({ mode: syncMode, serverInfo: serverEndpoints.info, cloudConfig, wsConnected: fbListenersAttached }),
     onRemoteChange: (cb) => { remoteChangeCallback = cb; },
     onSyncStatusChange: (cb) => { syncStatusCallback = cb; },

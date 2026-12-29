@@ -124,6 +124,12 @@
     mailLastInvoicePayload: null,
     mailAttachments: [],
     mailEndpoints: { statusUrl: "", sendUrl: "", saveCfgUrl: "", inboxUrl: "", ready: false },
+    mediaFolders: [],
+    mediaItems: [],
+    activeMediaFolderId: "ALL",
+    mediaSearchQuery: "",
+    galleryPickerMode: false,
+    lightboxItemId: null,
     importParsed: null
   };
 
@@ -133,7 +139,7 @@
     const ids = [
       "bootLoader", "bootStatus", "bootProgressBar", "dbStatusBadge",
       "pushAlertStack", "btnRepName", "repNameText",
-      "btnOpenInvoiceHeader", "btnOpenMailHeader", "btnOpenTeamModal",
+      "btnOpenInvoiceHeader", "btnOpenMailHeader", "btnOpenGalleryHeader", "galleryHeaderCount", "btnOpenTeamModal",
       "btnOpenPushModal", "pushBellIcon", "pushBtnLabel", "pushStatusDot",
       "btnOpenShareModal",
       "clockET", "clockCT", "clockPT",
@@ -181,9 +187,15 @@
       "mailLeadSearchInput", "mailLeadDropdown", "mailTemplatePills", "saleOption1Toolbar",
       "mailSmtpSettingsBox", "smtpRelayUrlInput", "smtpUserOverrideInput", "smtpPassOverrideInput", "btnSaveSmtpSettings",
       "mailFromAddressText", "mailToInput", "btnToggleCcRow", "mailCcBccRow", "mailCcInput", "mailBccInput",
-      "mailSubjectInput", "mailAttachmentsList", "mailExtraFileInput", "btnAttachExtraFile", "btnJumpToInvoiceFromMail",
+      "mailSubjectInput", "mailAttachmentsList", "mailExtraFileInput", "btnPickFromGalleryForMail", "btnAttachExtraFile", "btnJumpToInvoiceFromMail",
       "salePayLinkInput", "btnInsertPayLink", "saleQrFileInput", "btnInsertQrImage",
       "mailEditorContent", "mailSendStatusMsg", "mailModalFooter", "btnCopyRichEmail", "btnCancelMailModal", "btnSendHostingerNow",
+      "galleryModalBackdrop", "galleryTotalBadge", "btnCloseGalleryModal", "galleryPickerBanner", "btnExitGalleryPicker",
+      "galleryFoldersList", "addMediaFolderForm", "newFolderIconSelect", "newFolderNameInput",
+      "galleryActiveFolderTitle", "galleryActiveFolderCount", "gallerySearchInput", "mediaFileInput", "btnTriggerMediaUpload",
+      "galleryDropzone", "galleryGrid", "galleryEmptyState", "galleryEmptyTitle", "galleryEmptyDesc", "btnEmptyUploadTrigger",
+      "galleryLightbox", "lightboxImg", "lightboxTitle", "lightboxMeta", "lightboxNoteBar",
+      "lightboxCopyBtn", "lightboxMailBtn", "lightboxDownloadBtn", "btnCloseLightbox",
       "importModalBackdrop", "btnCloseImport", "importDropzone", "importFileInput",
       "btnTriggerFileSelect", "importPreviewArea", "importFileSummary",
       "mapColPhone", "mapColSalon", "mapColOwner", "mapColEmail", "mapColRegion", "mapColNote", "mapColAssignee",
@@ -4383,12 +4395,163 @@
         openInvoiceGeneratorModal(state.mailActiveLeadId);
       });
     }
+    if (el.btnPickFromGalleryForMail) {
+      el.btnPickFromGalleryForMail.addEventListener("click", () => {
+        openGalleryModal(true);
+      });
+    }
     if (el.btnCopyRichEmail) {
       el.btnCopyRichEmail.addEventListener("click", copyComposedRichEmail);
     }
     if (el.btnSendHostingerNow) {
       el.btnSendHostingerNow.addEventListener("click", sendHostingerEmailNow);
     }
+
+    // ==================== KHO ẢNH (MEDIA & POSTER LIBRARY) EVENTS ====================
+    if (el.btnOpenGalleryHeader) {
+      el.btnOpenGalleryHeader.addEventListener("click", () => openGalleryModal(false));
+    }
+    if (el.btnCloseGalleryModal) {
+      el.btnCloseGalleryModal.addEventListener("click", closeGalleryModal);
+    }
+    if (el.btnExitGalleryPicker) {
+      el.btnExitGalleryPicker.addEventListener("click", closeGalleryModal);
+    }
+    if (el.galleryModalBackdrop) {
+      el.galleryModalBackdrop.addEventListener("click", (e) => {
+        if (e.target === el.galleryModalBackdrop) closeGalleryModal();
+      });
+    }
+    if (el.addMediaFolderForm) {
+      el.addMediaFolderForm.addEventListener("submit", handleCreateMediaFolder);
+    }
+    if (el.galleryFoldersList) {
+      el.galleryFoldersList.addEventListener("click", (e) => {
+        const renameBtn = e.target.closest("[data-rename-folder]");
+        if (renameBtn) {
+          e.stopPropagation();
+          renameMediaFolder(renameBtn.dataset.renameFolder);
+          return;
+        }
+        const delBtn = e.target.closest("[data-delete-folder]");
+        if (delBtn) {
+          e.stopPropagation();
+          deleteMediaFolderConfirm(delBtn.dataset.deleteFolder);
+          return;
+        }
+        const selectBtn = e.target.closest("[data-select-folder]");
+        if (selectBtn) {
+          state.activeMediaFolderId = selectBtn.dataset.selectFolder;
+          renderGalleryFolders();
+          renderGalleryGrid();
+        }
+      });
+    }
+    if (el.gallerySearchInput) {
+      el.gallerySearchInput.addEventListener("input", () => {
+        state.mediaSearchQuery = el.gallerySearchInput.value || "";
+        renderGalleryGrid();
+      });
+    }
+    const triggerMediaFilePicker = () => {
+      if (el.mediaFileInput) el.mediaFileInput.click();
+    };
+    if (el.btnTriggerMediaUpload) el.btnTriggerMediaUpload.addEventListener("click", triggerMediaFilePicker);
+    if (el.btnEmptyUploadTrigger) el.btnEmptyUploadTrigger.addEventListener("click", triggerMediaFilePicker);
+    if (el.galleryDropzone) {
+      el.galleryDropzone.addEventListener("click", triggerMediaFilePicker);
+      el.galleryDropzone.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        el.galleryDropzone.classList.add("dragover");
+      });
+      el.galleryDropzone.addEventListener("dragleave", () => {
+        el.galleryDropzone.classList.remove("dragover");
+      });
+      el.galleryDropzone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        el.galleryDropzone.classList.remove("dragover");
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+          handleMediaFilesUpload(e.dataTransfer.files);
+        }
+      });
+    }
+    if (el.mediaFileInput) {
+      el.mediaFileInput.addEventListener("change", () => {
+        if (el.mediaFileInput.files && el.mediaFileInput.files.length > 0) {
+          handleMediaFilesUpload(el.mediaFileInput.files);
+          el.mediaFileInput.value = "";
+        }
+      });
+    }
+    if (el.galleryGrid) {
+      el.galleryGrid.addEventListener("click", (e) => {
+        const actEl = e.target.closest("[data-mact]");
+        if (!actEl) return;
+        const act = actEl.dataset.mact;
+        const itemId = actEl.dataset.mid;
+        const item = state.mediaItems.find((x) => x.id === itemId);
+        if (!item) return;
+
+        if (act === "zoom") openGalleryLightbox(item.id);
+        else if (act === "edit") editMediaItemMeta(item.id);
+        else if (act === "copy") copyMediaImageToClipboard(item);
+        else if (act === "download") downloadMediaImage(item);
+        else if (act === "attach-mail") attachMediaItemToHostingerMail(item, false);
+        else if (act === "insert-mail") attachMediaItemToHostingerMail(item, true);
+        else if (act === "delete") deleteMediaItemConfirm(item.id);
+      });
+      el.galleryGrid.addEventListener("change", (e) => {
+        const moveSel = e.target.closest('select[data-mact="move-folder"]');
+        if (moveSel) {
+          moveMediaItemToFolder(moveSel.dataset.mid, moveSel.value);
+        }
+      });
+    }
+    if (el.btnCloseLightbox) el.btnCloseLightbox.addEventListener("click", closeGalleryLightbox);
+    if (el.galleryLightbox) {
+      el.galleryLightbox.addEventListener("click", (e) => {
+        if (e.target === el.galleryLightbox) closeGalleryLightbox();
+      });
+    }
+    if (el.lightboxCopyBtn) {
+      el.lightboxCopyBtn.addEventListener("click", () => {
+        const item = state.mediaItems.find((x) => x.id === state.lightboxItemId);
+        if (item) copyMediaImageToClipboard(item);
+      });
+    }
+    if (el.lightboxMailBtn) {
+      el.lightboxMailBtn.addEventListener("click", () => {
+        const item = state.mediaItems.find((x) => x.id === state.lightboxItemId);
+        if (item) {
+          closeGalleryLightbox();
+          attachMediaItemToHostingerMail(item, false);
+        }
+      });
+    }
+    if (el.lightboxDownloadBtn) {
+      el.lightboxDownloadBtn.addEventListener("click", () => {
+        const item = state.mediaItems.find((x) => x.id === state.lightboxItemId);
+        if (item) downloadMediaImage(item);
+      });
+    }
+    document.addEventListener("paste", (e) => {
+      if (!el.galleryModalBackdrop || el.galleryModalBackdrop.hidden) return;
+      const tag = (e.target && e.target.tagName) || "";
+      if (tag === "INPUT" || tag === "TEXTAREA") return;
+      const items = e.clipboardData && e.clipboardData.items;
+      if (!items) return;
+      const pastedFiles = [];
+      for (let i = 0; i < items.length; i++) {
+        if (items[i].type && items[i].type.startsWith("image/")) {
+          const f = items[i].getAsFile();
+          if (f) pastedFiles.push(f);
+        }
+      }
+      if (pastedFiles.length > 0) {
+        e.preventDefault();
+        handleMediaFilesUpload(pastedFiles);
+      }
+    });
 
     // Import Modal
     el.btnOpenImport.addEventListener("click", () => { el.importModalBackdrop.hidden = false; });
@@ -4472,7 +4635,9 @@
         e.preventDefault();
         el.searchInput.focus();
       } else if (e.key === "Escape") {
-        if (!el.wonModalBackdrop.hidden) cancelClosedWonModal();
+        if (el.galleryLightbox && !el.galleryLightbox.hidden) closeGalleryLightbox();
+        else if (el.galleryModalBackdrop && !el.galleryModalBackdrop.hidden) closeGalleryModal();
+        else if (!el.wonModalBackdrop.hidden) cancelClosedWonModal();
         else if (el.mailModalBackdrop && !el.mailModalBackdrop.hidden) closeHostingerMailModal();
         else if (el.invoiceModalBackdrop && !el.invoiceModalBackdrop.hidden) closeInvoiceGeneratorModal();
         else if (el.teamModalBackdrop && !el.teamModalBackdrop.hidden) el.teamModalBackdrop.hidden = true;
@@ -4491,6 +4656,524 @@
         navigateDrawerLead(-1);
       }
     });
+  }
+
+  // ==================== KHO ẢNH (POSTER & PRODUCT MEDIA LIBRARY WITH FOLDERS) ====================
+  function formatBytesShort(bytes) {
+    const n = Number(bytes) || 0;
+    if (n < 1024) return `${n} B`;
+    if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;
+    return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
+  function updateGalleryHeaderCount() {
+    const count = state.mediaItems.length;
+    if (el.galleryHeaderCount) el.galleryHeaderCount.textContent = String(count);
+    if (el.galleryTotalBadge) el.galleryTotalBadge.textContent = `${count} ảnh`;
+  }
+
+  function getMediaFolderById(folderId) {
+    return state.mediaFolders.find((f) => f.id === folderId) || null;
+  }
+
+  function openGalleryModal(pickerMode) {
+    state.galleryPickerMode = Boolean(pickerMode);
+    if (el.galleryPickerBanner) {
+      el.galleryPickerBanner.hidden = !state.galleryPickerMode;
+    }
+    updateGalleryHeaderCount();
+    renderGalleryFolders();
+    renderGalleryGrid();
+    if (el.galleryModalBackdrop) {
+      el.galleryModalBackdrop.hidden = false;
+    }
+  }
+
+  function closeGalleryModal() {
+    closeGalleryLightbox();
+    state.galleryPickerMode = false;
+    if (el.galleryPickerBanner) el.galleryPickerBanner.hidden = true;
+    if (el.galleryModalBackdrop) el.galleryModalBackdrop.hidden = true;
+  }
+
+  function renderGalleryFolders() {
+    if (!el.galleryFoldersList) return;
+    const folderIds = new Set(state.mediaFolders.map((f) => f.id));
+    const countsByFolder = new Map();
+    let unassignedCount = 0;
+
+    for (const item of state.mediaItems) {
+      if (item.folderId && folderIds.has(item.folderId)) {
+        countsByFolder.set(item.folderId, (countsByFolder.get(item.folderId) || 0) + 1);
+      } else {
+        unassignedCount++;
+      }
+    }
+
+    const parts = [];
+    parts.push(`
+      <div class="gfolder-item ${state.activeMediaFolderId === "ALL" ? "active" : ""}">
+        <button type="button" class="gfolder-main-btn" data-select-folder="ALL">
+          <span class="gfolder-icon">🖼️</span>
+          <span class="gfolder-name">Tất cả ảnh</span>
+          <span class="gfolder-count">${state.mediaItems.length}</span>
+        </button>
+      </div>
+    `);
+
+    for (const f of state.mediaFolders) {
+      const cnt = countsByFolder.get(f.id) || 0;
+      const isAct = state.activeMediaFolderId === f.id;
+      parts.push(`
+        <div class="gfolder-item ${isAct ? "active" : ""}">
+          <button type="button" class="gfolder-main-btn" data-select-folder="${escapeHtml(f.id)}" title="${escapeHtml(f.name)}">
+            <span class="gfolder-icon">${escapeHtml(f.icon || "📁")}</span>
+            <span class="gfolder-name">${escapeHtml(f.name)}</span>
+            <span class="gfolder-count">${cnt}</span>
+          </button>
+          <div class="gfolder-actions">
+            <button type="button" class="gfolder-act-btn" data-rename-folder="${escapeHtml(f.id)}" title="Đổi tên thư mục">✏️</button>
+            <button type="button" class="gfolder-act-btn" data-delete-folder="${escapeHtml(f.id)}" title="Xóa thư mục (ảnh được giữ lại)">🗑️</button>
+          </div>
+        </div>
+      `);
+    }
+
+    if (unassignedCount > 0) {
+      parts.push(`
+        <div class="gfolder-item ${state.activeMediaFolderId === "UNASSIGNED" ? "active" : ""}">
+          <button type="button" class="gfolder-main-btn" data-select-folder="UNASSIGNED">
+            <span class="gfolder-icon">📌</span>
+            <span class="gfolder-name">Chưa phân loại</span>
+            <span class="gfolder-count">${unassignedCount}</span>
+          </button>
+        </div>
+      `);
+    }
+
+    el.galleryFoldersList.innerHTML = parts.join("");
+  }
+
+  function renderGalleryGrid() {
+    if (!el.galleryGrid) return;
+    const folderIds = new Set(state.mediaFolders.map((f) => f.id));
+    const qNorm = removeVietnameseTones((state.mediaSearchQuery || "").trim());
+
+    let activeTitle = "🖼️ Tất cả ảnh";
+    if (state.activeMediaFolderId === "UNASSIGNED") {
+      activeTitle = "📌 Ảnh chưa phân loại";
+    } else if (state.activeMediaFolderId !== "ALL") {
+      const f = getMediaFolderById(state.activeMediaFolderId);
+      if (f) activeTitle = `${f.icon || "📁"} ${f.name}`;
+      else state.activeMediaFolderId = "ALL";
+    }
+
+    const filtered = state.mediaItems.filter((it) => {
+      if (state.activeMediaFolderId === "UNASSIGNED") {
+        if (it.folderId && folderIds.has(it.folderId)) return false;
+      } else if (state.activeMediaFolderId !== "ALL") {
+        if (it.folderId !== state.activeMediaFolderId) return false;
+      }
+      if (qNorm) {
+        const folderObj = getMediaFolderById(it.folderId);
+        const hay = removeVietnameseTones(`${it.name || ""} ${it.note || ""} ${folderObj ? folderObj.name : ""} ${it.uploadedBy || ""}`);
+        if (!hay.includes(qNorm)) return false;
+      }
+      return true;
+    });
+
+    if (el.galleryActiveFolderTitle) el.galleryActiveFolderTitle.textContent = activeTitle;
+    if (el.galleryActiveFolderCount) el.galleryActiveFolderCount.textContent = `${filtered.length} ảnh`;
+    updateGalleryHeaderCount();
+
+    if (filtered.length === 0) {
+      el.galleryGrid.innerHTML = "";
+      if (el.galleryEmptyState) {
+        el.galleryEmptyState.hidden = false;
+        if (el.galleryEmptyTitle) {
+          el.galleryEmptyTitle.textContent = qNorm
+            ? "Không tìm thấy ảnh nào khớp từ khóa"
+            : "Chưa có ảnh nào trong thư mục này";
+        }
+        if (el.galleryEmptyDesc) {
+          el.galleryEmptyDesc.textContent = qNorm
+            ? "Thử xóa từ khóa tìm kiếm hoặc chọn sang thư mục 'Tất cả ảnh'."
+            : "Hãy tải lên Poster khuyến mãi, ảnh sản phẩm hoặc bấm Ctrl + V để dán ảnh trực tiếp vào thư mục này!";
+        }
+      }
+      return;
+    }
+
+    if (el.galleryEmptyState) el.galleryEmptyState.hidden = true;
+
+    const folderOptionsHtml = (selectedId) => {
+      const opts = [`<option value="" ${!selectedId || !folderIds.has(selectedId) ? "selected" : ""}>📌 Chưa phân loại</option>`];
+      for (const f of state.mediaFolders) {
+        opts.push(`<option value="${escapeHtml(f.id)}" ${f.id === selectedId ? "selected" : ""}>${escapeHtml(f.icon || "📁")} ${escapeHtml(f.name)}</option>`);
+      }
+      return opts.join("");
+    };
+
+    el.galleryGrid.innerHTML = filtered.map((it) => {
+      const f = getMediaFolderById(it.folderId);
+      const folderBadge = f ? `${f.icon || "📁"} ${f.name}` : "📌 Chưa phân loại";
+      const dimText = it.width && it.height ? `${it.width}×${it.height}` : "";
+      const metaParts = [dimText, formatBytesShort(it.sizeBytes), it.uploadedBy ? `👤 ${it.uploadedBy}` : ""].filter(Boolean).join(" • ");
+
+      const actionsHtml = state.galleryPickerMode
+        ? `
+          <button type="button" class="media-act-btn media-act-primary" data-mact="attach-mail" data-mid="${escapeHtml(it.id)}">📎 Đính kèm Mail</button>
+          <button type="button" class="media-act-btn media-act-mail" data-mact="insert-mail" data-mid="${escapeHtml(it.id)}">🖼️ Chèn vào thư</button>
+          <button type="button" class="media-act-btn" data-mact="copy" data-mid="${escapeHtml(it.id)}">📋 Copy Ảnh</button>
+          <button type="button" class="media-act-btn media-act-danger" data-mact="delete" data-mid="${escapeHtml(it.id)}">🗑️ Xóa</button>
+        `
+        : `
+          <button type="button" class="media-act-btn media-act-primary" data-mact="copy" data-mid="${escapeHtml(it.id)}" title="Copy ảnh vào Clipboard để dán nhanh vào Zalo / SMS / Messenger">📋 Copy Ảnh</button>
+          <button type="button" class="media-act-btn media-act-mail" data-mact="attach-mail" data-mid="${escapeHtml(it.id)}" title="Đính kèm ảnh này vào Email Hostinger gửi khách hàng">✉️ Gửi Mail</button>
+          <button type="button" class="media-act-btn" data-mact="download" data-mid="${escapeHtml(it.id)}">⬇️ Tải về</button>
+          <button type="button" class="media-act-btn media-act-danger" data-mact="delete" data-mid="${escapeHtml(it.id)}">🗑️ Xóa</button>
+        `;
+
+      return `
+        <article class="media-card">
+          <div class="media-thumb-wrap" data-mact="zoom" data-mid="${escapeHtml(it.id)}" title="Bấm để xem ảnh phóng to">
+            <img src="${it.dataUrl}" alt="${escapeHtml(it.name)}" loading="lazy" />
+            <span class="media-zoom-chip">🔍 Xem lớn</span>
+            <span class="media-folder-tag">${escapeHtml(folderBadge)}</span>
+          </div>
+          <div class="media-card-body">
+            <div class="media-title-row">
+              <h4 class="media-card-title">${escapeHtml(it.name)}</h4>
+              <button type="button" class="media-edit-btn" data-mact="edit" data-mid="${escapeHtml(it.id)}" title="Đổi tên & ghi chú ảnh">✏️</button>
+            </div>
+            ${it.note ? `<p class="media-card-note">${escapeHtml(it.note)}</p>` : ""}
+            <div class="media-card-meta">${escapeHtml(metaParts)}</div>
+            <div class="media-move-row">
+              <select class="media-move-select" data-mact="move-folder" data-mid="${escapeHtml(it.id)}" aria-label="Chuyển thư mục ảnh">
+                ${folderOptionsHtml(it.folderId)}
+              </select>
+            </div>
+            <div class="media-card-actions">${actionsHtml}</div>
+          </div>
+        </article>
+      `;
+    }).join("");
+  }
+
+  async function handleCreateMediaFolder(e) {
+    e.preventDefault();
+    const rawName = (el.newFolderNameInput && el.newFolderNameInput.value || "").trim();
+    if (!rawName) {
+      showSimpleToast("Vui lòng nhập tên thư mục ảnh!");
+      return;
+    }
+    const icon = (el.newFolderIconSelect && el.newFolderIconSelect.value) || "📁";
+    const saved = await window.NailCRMDB.saveMediaFolder({ name: rawName, icon });
+    state.mediaFolders.push(saved);
+    state.activeMediaFolderId = saved.id;
+    if (el.newFolderNameInput) el.newFolderNameInput.value = "";
+    renderGalleryFolders();
+    renderGalleryGrid();
+    showSimpleToast(`📂 Đã tạo thư mục "${icon} ${saved.name}"!`);
+  }
+
+  async function renameMediaFolder(folderId) {
+    const folder = getMediaFolderById(folderId);
+    if (!folder) return;
+    const nextName = window.prompt("Nhập tên mới cho thư mục ảnh:", folder.name);
+    if (nextName === null) return;
+    const clean = nextName.trim();
+    if (!clean) return;
+    folder.name = clean;
+    await window.NailCRMDB.saveMediaFolder(folder);
+    renderGalleryFolders();
+    renderGalleryGrid();
+    showSimpleToast(`✓ Đã đổi tên thư mục thành "${folder.icon} ${folder.name}"`);
+  }
+
+  async function deleteMediaFolderConfirm(folderId) {
+    const folder = getMediaFolderById(folderId);
+    if (!folder) return;
+    const inCount = state.mediaItems.filter((x) => x.folderId === folderId).length;
+    const msg = inCount > 0
+      ? `Xóa thư mục "${folder.name}"? (${inCount} ảnh bên trong vẫn được giữ an toàn ở mục Tất cả ảnh / Chưa phân loại)`
+      : `Xóa thư mục trống "${folder.name}"?`;
+    if (!window.confirm(msg)) return;
+
+    await window.NailCRMDB.deleteMediaFolder(folderId, "");
+    state.mediaFolders = state.mediaFolders.filter((f) => f.id !== folderId);
+    for (const it of state.mediaItems) {
+      if (it.folderId === folderId) it.folderId = "";
+    }
+    if (state.activeMediaFolderId === folderId) state.activeMediaFolderId = "ALL";
+    renderGalleryFolders();
+    renderGalleryGrid();
+    showSimpleToast(`🗑️ Đã xóa thư mục "${folder.name}"`);
+  }
+
+  function optimizeUploadedImageFile(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("Không thể đọc file ảnh"));
+      reader.onload = (ev) => {
+        const rawDataUrl = ev.target.result;
+        const img = new Image();
+        img.onerror = () => resolve({
+          dataUrl: rawDataUrl,
+          mimeType: file.type || "image/png",
+          width: 0,
+          height: 0,
+          sizeBytes: file.size || 0
+        });
+        img.onload = () => {
+          const maxDim = 1600;
+          let w = img.naturalWidth || img.width;
+          let h = img.naturalHeight || img.height;
+          const needsResize = w > maxDim || h > maxDim;
+          if (needsResize) {
+            const ratio = Math.min(maxDim / w, maxDim / h);
+            w = Math.max(1, Math.round(w * ratio));
+            h = Math.max(1, Math.round(h * ratio));
+          }
+
+          // Giữ nguyên file gốc nếu đã nhỏ gọn (< 500KB) và không vượt 1600px
+          if (!needsResize && (file.size || 0) <= 500 * 1024) {
+            resolve({
+              dataUrl: rawDataUrl,
+              mimeType: file.type || "image/png",
+              width: w,
+              height: h,
+              sizeBytes: file.size || Math.round(rawDataUrl.length * 0.75)
+            });
+            return;
+          }
+
+          try {
+            const canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            const isPng = (file.type || "").toLowerCase().includes("png");
+            if (!isPng) {
+              ctx.fillStyle = "#FFFFFF";
+              ctx.fillRect(0, 0, w, h);
+            }
+            ctx.drawImage(img, 0, 0, w, h);
+
+            let outMime = isPng ? "image/png" : "image/jpeg";
+            let outUrl = isPng ? canvas.toDataURL("image/png") : canvas.toDataURL("image/jpeg", 0.88);
+            // Nếu PNG quá nặng (> 1.4MB) thì chuyển sang JPEG 0.88 để giữ kho ảnh siêu mượt
+            if (isPng && outUrl.length > 1.9 * 1024 * 1024) {
+              ctx.fillStyle = "#FFFFFF";
+              ctx.fillRect(0, 0, w, h);
+              ctx.drawImage(img, 0, 0, w, h);
+              outMime = "image/jpeg";
+              outUrl = canvas.toDataURL("image/jpeg", 0.88);
+            }
+            const estBytes = Math.round(((outUrl.split(",")[1] || "").length * 3) / 4);
+            resolve({ dataUrl: outUrl, mimeType: outMime, width: w, height: h, sizeBytes: estBytes });
+          } catch (err) {
+            resolve({
+              dataUrl: rawDataUrl,
+              mimeType: file.type || "image/png",
+              width: w,
+              height: h,
+              sizeBytes: file.size || 0
+            });
+          }
+        };
+        img.src = rawDataUrl;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function handleMediaFilesUpload(fileList) {
+    const files = Array.from(fileList || []).filter((f) => f && f.type && f.type.startsWith("image/"));
+    if (files.length === 0) {
+      showSimpleToast("⚠️ Chỉ hỗ trợ tải lên các định dạng ảnh (PNG, JPG, WEBP, GIF).");
+      return;
+    }
+
+    let targetFolderId = "";
+    if (state.activeMediaFolderId !== "ALL" && state.activeMediaFolderId !== "UNASSIGNED") {
+      targetFolderId = state.activeMediaFolderId;
+    } else if (state.activeMediaFolderId === "ALL" && state.mediaFolders.length > 0) {
+      targetFolderId = state.mediaFolders[0].id;
+    }
+
+    let added = 0;
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
+      try {
+        const opt = await optimizeUploadedImageFile(f);
+        const cleanBase = (f.name && f.name !== "image.png" ? f.name : `Poster_${getLocalTodayDateStr()}_${pad2(new Date().getHours())}${pad2(new Date().getMinutes())}`)
+          .replace(/\.[^/.]+$/, "");
+        const saved = await window.NailCRMDB.saveMediaItem({
+          folderId: targetFolderId,
+          name: cleanBase,
+          note: "",
+          dataUrl: opt.dataUrl,
+          mimeType: opt.mimeType,
+          width: opt.width,
+          height: opt.height,
+          sizeBytes: opt.sizeBytes
+        });
+        state.mediaItems.unshift(saved);
+        added++;
+      } catch (err) {
+        console.error("Upload media error:", err);
+      }
+    }
+
+    if (added > 0) {
+      renderGalleryFolders();
+      renderGalleryGrid();
+      const targetFolder = getMediaFolderById(targetFolderId);
+      showSimpleToast(`🖼️ Đã lưu ${added} ảnh vào ${targetFolder ? `"${targetFolder.icon} ${targetFolder.name}"` : "Kho Ảnh"}!`);
+    }
+  }
+
+  async function moveMediaItemToFolder(itemId, newFolderId) {
+    const item = state.mediaItems.find((x) => x.id === itemId);
+    if (!item) return;
+    item.folderId = newFolderId || "";
+    await window.NailCRMDB.saveMediaItem(item);
+    renderGalleryFolders();
+    renderGalleryGrid();
+    const targetFolder = getMediaFolderById(item.folderId);
+    showSimpleToast(`📂 Đã chuyển "${item.name}" → ${targetFolder ? `${targetFolder.icon} ${targetFolder.name}` : "Chưa phân loại"}`);
+  }
+
+  async function editMediaItemMeta(itemId) {
+    const item = state.mediaItems.find((x) => x.id === itemId);
+    if (!item) return;
+    const nextTitle = window.prompt("Tên ảnh / Poster:", item.name);
+    if (nextTitle === null) return;
+    const cleanTitle = nextTitle.trim() || item.name;
+    const nextNote = window.prompt("Mô tả ngắn / Gói dịch vụ (tùy chọn):", item.note || "");
+    item.name = cleanTitle;
+    if (nextNote !== null) item.note = nextNote.trim();
+    await window.NailCRMDB.saveMediaItem(item);
+    renderGalleryGrid();
+    showSimpleToast(`✓ Đã cập nhật thông tin ảnh "${item.name}"`);
+  }
+
+  async function deleteMediaItemConfirm(itemId) {
+    const item = state.mediaItems.find((x) => x.id === itemId);
+    if (!item) return;
+    if (!window.confirm(`Xóa ảnh "${item.name}" khỏi Kho Ảnh?`)) return;
+    await window.NailCRMDB.deleteMediaItem(itemId);
+    state.mediaItems = state.mediaItems.filter((x) => x.id !== itemId);
+    if (state.lightboxItemId === itemId) closeGalleryLightbox();
+    renderGalleryFolders();
+    renderGalleryGrid();
+    showSimpleToast(`🗑️ Đã xóa ảnh "${item.name}"`);
+  }
+
+  async function copyMediaImageToClipboard(item) {
+    try {
+      if (!navigator.clipboard || typeof window.ClipboardItem === "undefined") {
+        throw new Error("Trình duyệt chưa hỗ trợ Copy ảnh trực tiếp");
+      }
+      const pngBlob = await new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+          const c = document.createElement("canvas");
+          c.width = img.naturalWidth || img.width;
+          c.height = img.naturalHeight || img.height;
+          c.getContext("2d").drawImage(img, 0, 0);
+          c.toBlob((b) => (b ? resolve(b) : reject(new Error("Blob error"))), "image/png");
+        };
+        img.onerror = () => reject(new Error("Image load error"));
+        img.src = item.dataUrl;
+      });
+      await navigator.clipboard.write([new window.ClipboardItem({ "image/png": pngBlob })]);
+      showSimpleToast(`📋 Đã copy ảnh "${item.name}" — bấm Ctrl + V để gửi qua Zalo / Messenger / SMS!`);
+    } catch (err) {
+      downloadMediaImage(item);
+      showSimpleToast("⬇️ Trình duyệt hạn chế copy ảnh trực tiếp — đã tự động tải ảnh về máy!");
+    }
+  }
+
+  function downloadMediaImage(item) {
+    const ext = (item.mimeType || "").includes("jpeg") ? "jpg" : ((item.mimeType || "").includes("webp") ? "webp" : "png");
+    const safeName = (item.name || "poster").replace(/[\\/:*?"<>|]+/g, "_");
+    const a = document.createElement("a");
+    a.href = item.dataUrl;
+    a.download = `${safeName}.${ext}`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    showSimpleToast(`⬇️ Đang tải xuống "${safeName}.${ext}"`);
+  }
+
+  async function attachMediaItemToHostingerMail(item, insertInline) {
+    const wasMailClosed = !el.mailModalBackdrop || el.mailModalBackdrop.hidden;
+    if (wasMailClosed) {
+      await openHostingerMailModal({
+        leadId: state.activeDrawerLeadId || undefined,
+        template: "intro"
+      });
+    }
+
+    if (insertInline && el.mailEditorContent) {
+      const wrap = document.createElement("div");
+      wrap.style.margin = "12px 0";
+      const img = document.createElement("img");
+      img.src = item.dataUrl;
+      img.alt = item.name || "Poster";
+      img.style.maxWidth = "460px";
+      img.style.width = "100%";
+      img.style.height = "auto";
+      img.style.borderRadius = "10px";
+      img.style.display = "block";
+      wrap.appendChild(img);
+      el.mailEditorContent.appendChild(wrap);
+      closeGalleryModal();
+      showSimpleToast(`🖼️ Đã chèn ảnh "${item.name}" trực tiếp vào nội dung Email!`);
+      return;
+    }
+
+    const ext = (item.mimeType || "").includes("jpeg") ? "jpg" : ((item.mimeType || "").includes("webp") ? "webp" : "png");
+    const safeFile = `${(item.name || "poster").replace(/[\\/:*?"<>|]+/g, "_")}.${ext}`;
+    state.mailAttachments.push({
+      filename: safeFile,
+      contentType: item.mimeType || "image/png",
+      base64: item.dataUrl
+    });
+    renderMailAttachmentChips();
+    closeGalleryModal();
+    showSimpleToast(`📎 Đã đính kèm "${safeFile}" vào Email Hostinger!`);
+  }
+
+  function openGalleryLightbox(itemId) {
+    const item = state.mediaItems.find((x) => x.id === itemId);
+    if (!item || !el.galleryLightbox) return;
+    state.lightboxItemId = item.id;
+    const f = getMediaFolderById(item.folderId);
+    el.lightboxImg.src = item.dataUrl;
+    el.lightboxTitle.textContent = item.name;
+    el.lightboxMeta.textContent = [
+      f ? `${f.icon || "📁"} ${f.name}` : "📌 Chưa phân loại",
+      item.width && item.height ? `${item.width}×${item.height}px` : "",
+      formatBytesShort(item.sizeBytes),
+      item.createdAt ? formatDateTimeVN(item.createdAt) : ""
+    ].filter(Boolean).join(" • ");
+    if (el.lightboxNoteBar) {
+      if (item.note) {
+        el.lightboxNoteBar.textContent = `📝 Ghi chú: ${item.note}`;
+        el.lightboxNoteBar.hidden = false;
+      } else {
+        el.lightboxNoteBar.hidden = true;
+      }
+    }
+    el.galleryLightbox.hidden = false;
+  }
+
+  function closeGalleryLightbox() {
+    state.lightboxItemId = null;
+    if (el.galleryLightbox) el.galleryLightbox.hidden = true;
   }
 
   // ==================== BOOTSTRAP ====================
@@ -4517,6 +5200,13 @@
 
       state.allLeads = leads;
       rebuildLookupMaps();
+
+      if (window.NailCRMDB.initMediaLibrary) {
+        const mediaInit = await window.NailCRMDB.initMediaLibrary();
+        state.mediaFolders = mediaInit.folders || [];
+        state.mediaItems = mediaInit.items || [];
+        updateGalleryHeaderCount();
+      }
 
       bindEvents();
       refreshDashboardAndTabs();
