@@ -113,7 +113,7 @@
       } catch (_) {}
     }
 
-    // 3. Bắn HTTP Webhook sang cổng 8896 nếu đang mở CRM Vận Hành local trên Windows
+    // 3. Bắn HTTP Webhook sang cổng 8896 nếu đang mở CRM Vận Hành Nội Bộ trên Windows
     try {
       fetch("http://127.0.0.1:8896/api/webhook/closed-deal", {
         method: "POST",

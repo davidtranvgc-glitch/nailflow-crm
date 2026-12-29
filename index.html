@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=20261229i" />
+  <link rel="stylesheet" href="css/styles.css?v=20261230b" />
 </head>
 <body>
   <!-- Màn hình khởi tạo IndexedDB lần đầu -->
@@ -38,40 +38,54 @@
   <!-- HEADER CHÍNH -->
   <header class="topbar">
     <div class="topbar-inner">
-      <div class="brand-group">
-        <div class="brand-logo" aria-hidden="true">
-          <img src="assets/logo.webp" alt="Simple CRM Logo" class="brand-logo-img" />
-        </div>
-        <div>
-          <div class="brand-title-row">
-            <h1 class="brand-title">Simple CRM</h1>
-            <span class="db-pill" id="dbStatusBadge" title="Trạng thái lưu trữ & đồng bộ trực tuyến">
-              <span class="dot-live"></span> IndexedDB Bền Vững
-            </span>
-            <button type="button" class="rep-pill" id="btnRepName" title="Bấm để đặt tên hiển thị của bạn khi làm việc nhóm qua Link Online">
-              👤 <span id="repNameText">Leon</span>
-            </button>
+      <div class="topbar-top-row">
+        <div class="brand-group">
+          <div class="brand-logo" aria-hidden="true">
+            <img src="assets/logo.webp" alt="Simple CRM Logo" class="brand-logo-img" />
           </div>
-          <p class="brand-subtitle">Hệ thống Cold Call &amp; Auto-Routing Pipeline chuyên dụng cho Chủ Tiệm Nail</p>
+          <div>
+            <div class="brand-title-row">
+              <h1 class="brand-title">Simple CRM</h1>
+              <span class="db-pill" id="dbStatusBadge" title="Trạng thái lưu trữ & đồng bộ trực tuyến">
+                <span class="dot-live"></span> IndexedDB Bền Vững
+              </span>
+              <button
+                type="button"
+                class="top-sync-reload-btn"
+                id="btnTopQuickSyncReload"
+                title="Đồng bộ dữ liệu mới nhất giữa tất cả các máy & CRM Nội Bộ ngay lập tức rồi tải lại trang"
+              >
+                <span class="sync-spin-icon" id="topSyncSpinIcon">🔄</span>
+                <span id="topSyncBtnLabel">Đồng bộ</span>
+              </button>
+              <span class="autosave-10s-pill" id="autoSaveStatusPill" title="Tự động lưu & đồng bộ dữ liệu mỗi 10 giây/lần">
+                💾 Auto-save 10s
+              </span>
+              <button type="button" class="rep-pill" id="btnRepName" title="Bấm để đặt tên hiển thị của bạn khi làm việc nhóm qua Link Online">
+                👤 <span id="repNameText">Leon</span>
+              </button>
+            </div>
+            <p class="brand-subtitle">Hệ thống Cold Call &amp; Auto-Routing Pipeline chuyên dụng cho Chủ Tiệm Nail</p>
+          </div>
         </div>
-      </div>
 
-      <!-- Đồng hồ Giờ Mỹ trực tiếp -->
-      <div class="us-clocks-bar" id="usClocksBar" title="Giờ địa phương hiện tại tại các bang Mỹ để canh giờ mở cửa tiệm Nail">
-        <div class="clock-chip" id="clockET">
-          <span class="clock-dot"></span>
-          <span class="clock-zone">Bờ Đông (NY/FL)</span>
-          <strong class="clock-time">--:--</strong>
-        </div>
-        <div class="clock-chip" id="clockCT">
-          <span class="clock-dot"></span>
-          <span class="clock-zone">Miền Trung (TX)</span>
-          <strong class="clock-time">--:--</strong>
-        </div>
-        <div class="clock-chip" id="clockPT">
-          <span class="clock-dot"></span>
-          <span class="clock-zone">Cali (CA/WA)</span>
-          <strong class="clock-time">--:--</strong>
+        <!-- Đồng hồ Giờ Mỹ trực tiếp -->
+        <div class="us-clocks-bar" id="usClocksBar" title="Giờ địa phương hiện tại tại các bang Mỹ để canh giờ mở cửa tiệm Nail">
+          <div class="clock-chip" id="clockET">
+            <span class="clock-dot"></span>
+            <span class="clock-zone">Bờ Đông (NY/FL)</span>
+            <strong class="clock-time">--:--</strong>
+          </div>
+          <div class="clock-chip" id="clockCT">
+            <span class="clock-dot"></span>
+            <span class="clock-zone">Miền Trung (TX)</span>
+            <strong class="clock-time">--:--</strong>
+          </div>
+          <div class="clock-chip" id="clockPT">
+            <span class="clock-dot"></span>
+            <span class="clock-zone">Cali (CA/WA)</span>
+            <strong class="clock-time">--:--</strong>
+          </div>
         </div>
       </div>
 
@@ -1133,6 +1147,19 @@
         <button type="button" class="drawer-close" id="btnCloseDataTools">✕</button>
       </div>
       <div class="modal-body data-tools-list">
+        <div class="daily-backup-panel">
+          <div class="daily-backup-head">
+            <div>
+              <strong>📅 Kho Lưu Trữ Data Tự Động Mỗi Ngày (Daily Backups)</strong>
+              <p>Hệ thống tự động lưu bản chụp dữ liệu mỗi ngày và Auto-save mỗi 10 giây/lần để bảo vệ an toàn tuyệt đối lịch sử gọi.</p>
+            </div>
+            <button type="button" class="btn btn-soft-emerald btn-xs" id="btnSnapshotDailyNow">💾 Lưu bản hôm nay ngay</button>
+          </div>
+          <div id="dailyBackupsListWrap" class="daily-backups-list">
+            <div class="daily-backup-empty">Đang tải danh sách bản lưu trữ theo ngày...</div>
+          </div>
+        </div>
+
         <div class="tool-item">
           <div>
             <strong>🧹 Xóa 12 khách hàng [MẪU] Demo</strong>
@@ -1683,15 +1710,15 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
   <script src="js/firebase-config.js"></script>
-  <script src="js/mail-config.js?v=20261229i"></script>
+  <script src="js/mail-config.js?v=20261230b"></script>
   <script src="js/xlsx.full.min.js"></script>
   <script src="js/us-area-codes.js"></script>
   <script src="js/seed-phones.js"></script>
-  <script src="js/db.js?v=20261229i"></script>
+  <script src="js/db.js?v=20261230b"></script>
   <script src="js/push-reminder.js"></script>
-  <script src="js/sales-knowledge.js?v=20261229i"></script>
-  <script src="js/ai-support.js?v=20261229i"></script>
-  <script src="js/fulfillment-bridge.js?v=20261230a"></script>
-  <script src="js/app.js?v=20261230a"></script>
+  <script src="js/sales-knowledge.js?v=20261230b"></script>
+  <script src="js/ai-support.js?v=20261230b"></script>
+  <script src="js/fulfillment-bridge.js?v=20261230b"></script>
+  <script src="js/app.js?v=20261230b"></script>
 </body>
 </html>

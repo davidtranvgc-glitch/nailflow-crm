@@ -23,6 +23,8 @@
   const LS_CLOUD_URL = "nailflow_cloud_db_url";
   const LS_CLOUD_ROOM = "nailflow_cloud_room";
   const LS_REP_NAME = "nailflow_rep_name";
+  const LS_DIRTY_OUTBOX = "nailflow_dirty_outbox_v2";
+  const GH_LIVE_RELAY_API = "https://api.github.com/repos/davidtranvgc-glitch/nailflow-crm/contents/live-relay.json";
   const DEFAULT_SALES_TEAM = ["Leon", "Sully"];
   const LEGACY_REP_MAP = {
     "Sale Admin": "Leon",
@@ -36,8 +38,112 @@
   let mediaDbInstance = null;
   let salesTeamCache = [...DEFAULT_SALES_TEAM];
   let syncMode = "local"; // "local" | "server_ps" | "server_php" | "firebase"
-  let serverEndpoints = { ping: "", sync: "", media: "", info: null };
+  let serverEndpoints = { ping: "", sync: "", media: "", backups: "", base: "", info: null };
+  let internalMirrorSyncUrl = "";
   let cloudConfig = { dbUrl: "", room: "nailflow-7445-main" };
+  let tabChannel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("nailflow_leads_realtime_v2") : null;
+  const TAB_INSTANCE_ID = "tab_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
+
+  // Hàng đợi Outbox bền vững: lưu lại mọi thay đổi chưa kịp đẩy lên Server khi mất mạng
+  function readDirtyOutbox() {
+    try {
+      const raw = localStorage.getItem(LS_DIRTY_OUTBOX);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return {
+          upserts: new Set(Array.isArray(parsed.upserts) ? parsed.upserts : []),
+          deletes: new Set(Array.isArray(parsed.deletes) ? parsed.deletes : [])
+        };
+      }
+    } catch (e) {}
+    return { upserts: new Set(), deletes: new Set() };
+  }
+
+  function writeDirtyOutbox(box) {
+    try {
+      localStorage.setItem(LS_DIRTY_OUTBOX, JSON.stringify({
+        upserts: Array.from(box.upserts),
+        deletes: Array.from(box.deletes)
+      }));
+    } catch (e) {}
+  }
+
+  function markDirtyIds(upsertIds, deleteIds) {
+    const box = readDirtyOutbox();
+    for (const id of upsertIds || []) {
+      if (id) {
+        box.upserts.add(id);
+        box.deletes.delete(id);
+      }
+    }
+    for (const id of deleteIds || []) {
+      if (id) {
+        box.deletes.add(id);
+        box.upserts.delete(id);
+      }
+    }
+    writeDirtyOutbox(box);
+  }
+
+  function clearDirtyIds(upsertIds, deleteIds) {
+    const box = readDirtyOutbox();
+    for (const id of upsertIds || []) box.upserts.delete(id);
+    for (const id of deleteIds || []) box.deletes.delete(id);
+    writeDirtyOutbox(box);
+  }
+
+  function mergeLeadRecordsClient(localLead, remoteLead) {
+    if (!localLead) return remoteLead;
+    if (!remoteLead) return localLead;
+    const lTime = localLead.updatedAt || "";
+    const rTime = remoteLead.updatedAt || "";
+    const primary = rTime >= lTime ? remoteLead : localLead;
+    const secondary = rTime >= lTime ? localLead : remoteLead;
+
+    const merged = Object.assign({}, secondary);
+    for (const k of Object.keys(primary)) {
+      const val = primary[k];
+      if (val !== undefined && val !== null && (val !== "" || merged[k] === undefined || k === "followUpAt" || k === "status" || k === "assignedTo")) {
+        merged[k] = val;
+      }
+    }
+
+    // Gộp không mất dữ liệu toàn bộ lịch sử cuộc gọi (callLogs) của cả 2 máy
+    const logMap = new Map();
+    for (const arr of [primary.callLogs, secondary.callLogs]) {
+      const list = Array.isArray(arr) ? arr : (arr && typeof arr === "object" ? Object.values(arr) : []);
+      for (const lg of list) {
+        if (!lg) continue;
+        const key = lg.id || `${lg.at || ""}_${lg.note || ""}`;
+        if (!logMap.has(key)) logMap.set(key, lg);
+      }
+    }
+    const mergedLogs = Array.from(logMap.values()).sort((a, b) => String(b.at || "").localeCompare(String(a.at || "")));
+    merged.callLogs = mergedLogs;
+    merged.callCount = Math.max(Number(primary.callCount) || 0, Number(secondary.callCount) || 0, mergedLogs.length);
+
+    // Gộp Quick Tags
+    const tagSet = new Set();
+    for (const arr of [primary.tags, secondary.tags]) {
+      const list = Array.isArray(arr) ? arr : (arr && typeof arr === "object" ? Object.values(arr) : []);
+      for (const t of list) {
+        const s = String(t || "").trim();
+        if (s) tagSet.add(s);
+      }
+    }
+    merged.tags = Array.from(tagSet);
+    return merged;
+  }
+
+  if (tabChannel) {
+    tabChannel.onmessage = async (ev) => {
+      const msg = ev.data;
+      if (!msg || msg.sender === TAB_INSTANCE_ID) return;
+      if (msg.type === "LEADS_DELTA" && typeof remoteChangeCallback === "function") {
+        remoteChangeCallback({ upserted: msg.upserts || [], deletedIds: msg.deletedIds || [] });
+      }
+    };
+  }
 
   // Firebase WebSocket SDK instances
   let fbApp = null;
@@ -273,22 +379,32 @@
   }
 
   async function putLead(lead) {
-    if (!lead.updatedAt) lead.updatedAt = new Date().toISOString();
+    lead.updatedAt = new Date().toISOString();
     if (!lead.updatedBy) lead.updatedBy = getRepName();
-    await putLeadLocalOnly(lead);
-    pushOnlineDelta([sanitizeForStorage(lead)], []);
+    const clean = sanitizeForStorage(lead);
+    await putLeadLocalOnly(clean);
+    markDirtyIds([clean.id], []);
+    if (tabChannel) {
+      try { tabChannel.postMessage({ sender: TAB_INSTANCE_ID, type: "LEADS_DELTA", upserts: [clean], deletedIds: [] }); } catch (e) {}
+    }
+    pushOnlineDelta([clean], []);
     return true;
   }
 
   async function putLeadsBatch(leadsArray, onProgress, skipRemotePush) {
     await putLeadsBatchLocalOnly(leadsArray, onProgress);
     if (!skipRemotePush) {
+      const nowIso = new Date().toISOString();
       const changedOnly = leadsArray.filter(isModifiedLead).map((l) => {
         const c = sanitizeForStorage(l);
-        if (!c.updatedAt) c.updatedAt = new Date().toISOString();
+        if (!c.updatedAt) c.updatedAt = nowIso;
         return c;
       });
       if (changedOnly.length > 0) {
+        markDirtyIds(changedOnly.map((x) => x.id), []);
+        if (tabChannel) {
+          try { tabChannel.postMessage({ sender: TAB_INSTANCE_ID, type: "LEADS_DELTA", upserts: changedOnly, deletedIds: [] }); } catch (e) {}
+        }
         pushOnlineDelta(changedOnly, []);
       }
     }
@@ -298,6 +414,10 @@
   async function deleteLeadsByIds(ids) {
     await deleteLeadsByIdsLocalOnly(ids);
     if (ids && ids.length > 0) {
+      markDirtyIds([], ids);
+      if (tabChannel) {
+        try { tabChannel.postMessage({ sender: TAB_INSTANCE_ID, type: "LEADS_DELTA", upserts: [], deletedIds: ids }); } catch (e) {}
+      }
       pushOnlineDelta([], ids);
     }
     return true;
@@ -899,10 +1019,10 @@
       if (!lLead) {
         applyUpserts.push(rLead);
       } else {
-        const rTime = rLead.updatedAt || "";
-        const lTime = lLead.updatedAt || "";
-        if (rTime > lTime) {
-          applyUpserts.push(rLead);
+        const rLogsLen = Array.isArray(rLead.callLogs) ? rLead.callLogs.length : 0;
+        const lLogsLen = Array.isArray(lLead.callLogs) ? lLead.callLogs.length : 0;
+        if ((rLead.updatedAt || "") > (lLead.updatedAt || "") || rLogsLen > lLogsLen) {
+          applyUpserts.push(mergeLeadRecordsClient(lLead, rLead));
         }
       }
     }
@@ -964,80 +1084,156 @@
     }
   }
 
-  async function detectBackendMode() {
-    parseCloudParamsFromUrl();
-
-    if (cloudConfig.dbUrl && /^https:\/\//i.test(cloudConfig.dbUrl)) {
-      syncMode = "firebase";
-      notifySyncStatus("online", "Firebase Cloud Live");
-      return syncMode;
-    }
-
-    if (window.location.protocol === "file:") {
-      syncMode = "local";
-      notifySyncStatus("local", "IndexedDB Cục bộ");
-      return syncMode;
-    }
-
+  async function discoverLiveRelayFromGithub() {
+    const urls = [];
+    // 1. GitHub Contents API (Zero CDN cache — lấy ngay địa chỉ Tunnel mới nhất trong 0 giây!)
     try {
-      const res = await fetch("/api/ping", { cache: "no-store" });
+      const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const t = ctrl ? setTimeout(() => ctrl.abort(), 3500) : null;
+      const res = await fetch(GH_LIVE_RELAY_API, { cache: "no-store", signal: ctrl ? ctrl.signal : undefined });
+      if (t) clearTimeout(t);
+      if (res.ok) {
+        const meta = await res.json();
+        if (meta && meta.content) {
+          const decoded = JSON.parse(atob(String(meta.content).replace(/\s/g, "")));
+          if (decoded && decoded.relayUrl && /^https?:\/\//i.test(decoded.relayUrl)) {
+            urls.push(decoded.relayUrl.trim().replace(/\/+$/, ""));
+          }
+        }
+      }
+    } catch (e) {}
+
+    // 2. Tệp live-relay.json cùng thư mục
+    if (window.location.protocol !== "file:") {
+      try {
+        const rLocal = await fetch(`live-relay.json?t=${Date.now()}`, { cache: "no-store" });
+        if (rLocal.ok) {
+          const dLocal = await rLocal.json();
+          if (dLocal && dLocal.relayUrl && /^https?:\/\//i.test(dLocal.relayUrl)) {
+            urls.push(dLocal.relayUrl.trim().replace(/\/+$/, ""));
+          }
+        }
+      } catch (e) {}
+    }
+    return urls;
+  }
+
+  async function probeServerBase(base, timeoutMs) {
+    const clean = (base || "").replace(/\/+$/, "");
+    const pingUrl = clean ? `${clean}/api/ping` : "/api/ping";
+    try {
+      const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs || 3800) : null;
+      const res = await fetch(pingUrl, { cache: "no-store", signal: ctrl ? ctrl.signal : undefined });
+      if (timer) clearTimeout(timer);
       if (res.ok && (res.headers.get("content-type") || "").includes("application/json")) {
         const data = await res.json();
-        if (data && data.ok) {
-          syncMode = "server_ps";
-          serverEndpoints = { ping: "/api/ping", sync: "/api/online-sync", media: "/api/media", info: data };
-          notifySyncStatus("online", data.publicUrl ? "Online Tunnel Sync" : "Server Đồng Bộ");
-          return syncMode;
-        }
+        if (data && data.ok) return { base: clean, data };
       }
     } catch (e) {}
+    return null;
+  }
 
-    try {
-      const resPhp = await fetch("api.php?action=ping", { cache: "no-store" });
-      if (resPhp.ok && (resPhp.headers.get("content-type") || "").includes("application/json")) {
-        const dataPhp = await resPhp.json();
-        if (dataPhp && dataPhp.ok) {
-          syncMode = "server_php";
-          serverEndpoints = { ping: "api.php?action=ping", sync: "api.php?action=sync", media: "api.php?action=media", info: dataPhp };
-          notifySyncStatus("online", "Hosting Online 24/7");
-          return syncMode;
+  async function detectBackendMode(forceReprobe) {
+    parseCloudParamsFromUrl();
+    internalMirrorSyncUrl = "";
+
+    // Luôn dò xem CRM Nội Bộ (127.0.0.1:8895 hoặc Tunnel trực tiếp) có đang mở không để đồng bộ song song!
+    let foundServer = null;
+    if (window.location.protocol !== "file:") {
+      foundServer = await probeServerBase("", 2200);
+    }
+
+    if (!foundServer && window.location.protocol !== "file:") {
+      try {
+        const resPhp = await fetch("api.php?action=ping", { cache: "no-store" });
+        if (resPhp.ok && (resPhp.headers.get("content-type") || "").includes("application/json")) {
+          const dataPhp = await resPhp.json();
+          if (dataPhp && dataPhp.ok) {
+            serverEndpoints = {
+              base: "",
+              ping: "api.php?action=ping",
+              sync: "api.php?action=sync",
+              media: "api.php?action=media",
+              backups: "api.php?action=daily_backups",
+              info: dataPhp
+            };
+            internalMirrorSyncUrl = serverEndpoints.sync;
+            if (!cloudConfig.dbUrl) {
+              syncMode = "server_php";
+              notifySyncStatus("online", "Hosting Realtime 24/7");
+              return syncMode;
+            }
+          }
         }
-      }
-    } catch (e) {}
+      } catch (e) {}
+    }
 
-    // Trên GitHub Pages / Hosting tĩnh: tự động kết nối về cổng HTTPS Tunnel Online nếu đang hoạt động
-    try {
+    if (!foundServer) {
       const urlParams = new URLSearchParams(window.location.search);
       const paramRelay = (urlParams.get("relay") || "").trim().replace(/\/+$/, "");
       const savedRelay = (localStorage.getItem("simplecrm_mail_relay_url") || "").trim().replace(/\/+$/, "");
       const defaultRelay = ((window.SIMPLECRM_MAIL_DEFAULT && window.SIMPLECRM_MAIL_DEFAULT.relayUrl) || "").trim().replace(/\/+$/, "");
-      const candidates = Array.from(new Set([paramRelay, savedRelay, defaultRelay].filter((u) => /^https?:\/\//i.test(u))));
-      for (const base of candidates) {
-        try {
-          const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-          const timer = ctrl ? setTimeout(() => ctrl.abort(), 5000) : null;
-          const rPing = await fetch(`${base}/api/ping`, { cache: "no-store", signal: ctrl ? ctrl.signal : undefined });
-          if (timer) clearTimeout(timer);
-          if (rPing.ok && (rPing.headers.get("content-type") || "").includes("application/json")) {
-            const dPing = await rPing.json();
-            if (dPing && dPing.ok) {
-              syncMode = "server_ps";
-              serverEndpoints = {
-                ping: `${base}/api/ping`,
-                sync: `${base}/api/online-sync`,
-                media: `${base}/api/media`,
-                info: Object.assign({}, dPing, { publicUrl: dPing.publicUrl || base })
-              };
-              notifySyncStatus("online", "Online Sync Live");
-              return syncMode;
-            }
-          }
-        } catch (err) {}
+      const ghRelays = await discoverLiveRelayFromGithub();
+
+      // Ưu tiên kết nối thẳng CRM Nội Bộ 127.0.0.1:8895 nếu mở trên chính máy chủ, sau đó tới cổng HTTPS Tunnel mới nhất từ GitHub
+      const candidates = Array.from(new Set([
+        "http://127.0.0.1:8895",
+        paramRelay,
+        ...ghRelays,
+        defaultRelay,
+        savedRelay
+      ].filter((u) => /^https?:\/\//i.test(u))));
+
+      for (const cand of candidates) {
+        const hit = await probeServerBase(cand, cand.includes("127.0.0.1") ? 1200 : 4200);
+        if (hit) {
+          foundServer = hit;
+          break;
+        }
       }
-    } catch (e) {}
+    }
+
+    if (foundServer) {
+      const b = foundServer.base;
+      const d = foundServer.data;
+      if (b && /^https:\/\//i.test(b)) {
+        try {
+          localStorage.setItem("simplecrm_mail_relay_url", b);
+          if (window.SIMPLECRM_MAIL_DEFAULT) window.SIMPLECRM_MAIL_DEFAULT.relayUrl = b;
+        } catch (e) {}
+      } else if (d && d.publicUrl && /^https:\/\//i.test(d.publicUrl)) {
+        try {
+          if (window.SIMPLECRM_MAIL_DEFAULT) window.SIMPLECRM_MAIL_DEFAULT.relayUrl = d.publicUrl;
+        } catch (e) {}
+      }
+
+      serverEndpoints = {
+        base: b,
+        ping: b ? `${b}/api/ping` : "/api/ping",
+        sync: b ? `${b}/api/online-sync` : "/api/online-sync",
+        media: b ? `${b}/api/media` : "/api/media",
+        backups: b ? `${b}/api/daily-backups` : "/api/daily-backups",
+        info: Object.assign({}, d, { publicUrl: d.publicUrl || (b.startsWith("https://") ? b : "") })
+      };
+      internalMirrorSyncUrl = serverEndpoints.sync;
+    }
+
+    if (cloudConfig.dbUrl && /^https:\/\//i.test(cloudConfig.dbUrl)) {
+      syncMode = "firebase";
+      notifySyncStatus("online", internalMirrorSyncUrl ? "Cloud + CRM Nội Bộ Live" : "Firebase Cloud Live");
+      return syncMode;
+    }
+
+    if (foundServer) {
+      syncMode = "server_ps";
+      const isDirectLocal = foundServer.base === "" || foundServer.base.includes("127.0.0.1");
+      notifySyncStatus("online", isDirectLocal ? "CRM Nội Bộ Realtime" : "Realtime Online Live");
+      return syncMode;
+    }
 
     syncMode = "local";
-    notifySyncStatus("local", "IndexedDB Bền Vững");
+    notifySyncStatus("local", "Lưu cục bộ (Chờ kết nối...)");
     return syncMode;
   }
 
@@ -1048,78 +1244,104 @@
   }
 
   async function pushOnlineDelta(upserts, deletedIds) {
-    if (syncMode === "local") return;
+    const cleanUpserts = (upserts || []).map(sanitizeForStorage);
+    const cleanDeletes = deletedIds || [];
+    if (cleanUpserts.length === 0 && cleanDeletes.length === 0) return false;
+    if (syncMode === "local") return false;
+
+    let pushedSuccess = false;
     try {
       if (syncMode === "firebase" && cloudConfig.dbUrl) {
         if (fbRoomRef && fbListenersAttached) {
           const updates = {};
-          if (upserts && upserts.length > 0) {
-            for (const item of upserts) {
-              updates[`leads/${item.id}`] = item;
-              updates[`deletedIds/${item.id}`] = null;
-            }
+          for (const item of cleanUpserts) {
+            updates[`leads/${item.id}`] = item;
+            updates[`deletedIds/${item.id}`] = null;
           }
-          if (deletedIds && deletedIds.length > 0) {
-            const nowIso = new Date().toISOString();
-            for (const id of deletedIds) {
-              updates[`deletedIds/${id}`] = nowIso;
-              updates[`leads/${id}`] = null;
-            }
+          const nowIso = new Date().toISOString();
+          for (const id of cleanDeletes) {
+            updates[`deletedIds/${id}`] = nowIso;
+            updates[`leads/${id}`] = null;
           }
           await fbRoomRef.update(updates);
-          return;
+          pushedSuccess = true;
+        } else {
+          const base = `${cloudConfig.dbUrl}/nailflow_rooms/${encodeURIComponent(cloudConfig.room)}`;
+          if (cleanUpserts.length > 0) {
+            const patchMap = {};
+            for (const item of cleanUpserts) patchMap[item.id] = item;
+            const r1 = await fetch(`${base}/leads.json`, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(patchMap)
+            });
+            if (r1.ok) pushedSuccess = true;
+          }
+          if (cleanDeletes.length > 0) {
+            const delPatch = {};
+            const delLeadsPatch = {};
+            const nowIso = new Date().toISOString();
+            for (const id of cleanDeletes) {
+              delPatch[id] = nowIso;
+              delLeadsPatch[id] = null;
+            }
+            await Promise.all([
+              fetch(`${base}/deletedIds.json`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(delPatch) }),
+              fetch(`${base}/leads.json`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(delLeadsPatch) })
+            ]);
+            pushedSuccess = true;
+          }
         }
 
-        // REST fallback nếu SDK chưa tải xong
-        const base = `${cloudConfig.dbUrl}/nailflow_rooms/${encodeURIComponent(cloudConfig.room)}`;
-        if (upserts && upserts.length > 0) {
-          const patchMap = {};
-          for (const item of upserts) patchMap[item.id] = item;
-          await fetch(`${base}/leads.json`, {
-            method: "PATCH",
+        // Đồng bộ song song về CRM Nội Bộ (server.ps1 / daily-backups) nếu có kết nối
+        if (internalMirrorSyncUrl) {
+          fetch(internalMirrorSyncUrl, {
+            method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(patchMap)
-          });
-        }
-        if (deletedIds && deletedIds.length > 0) {
-          const delPatch = {};
-          const delLeadsPatch = {};
-          const nowIso = new Date().toISOString();
-          for (const id of deletedIds) {
-            delPatch[id] = nowIso;
-            delLeadsPatch[id] = null;
-          }
-          await Promise.all([
-            fetch(`${base}/deletedIds.json`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(delPatch) }),
-            fetch(`${base}/leads.json`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(delLeadsPatch) })
-          ]);
+            body: JSON.stringify({ action: "push", by: getRepName(), upserts: cleanUpserts, deletedIds: cleanDeletes })
+          }).catch(() => {});
         }
       } else if (syncMode === "server_ps" || syncMode === "server_php") {
-        const res = await fetch(serverEndpoints.sync, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            action: "push",
-            by: getRepName(),
-            upserts: upserts || [],
-            deletedIds: deletedIds || []
-          })
-        });
-        if (res.ok) {
-          const data = await res.json();
-          if (data && typeof data.revision === "number") {
-            lastKnownRevision = Math.max(lastKnownRevision, data.revision);
+        const CHUNK = 350;
+        for (let i = 0; i < Math.max(1, cleanUpserts.length); i += CHUNK) {
+          const sliceUp = cleanUpserts.slice(i, i + CHUNK);
+          const sliceDel = i === 0 ? cleanDeletes : [];
+          const res = await fetch(serverEndpoints.sync, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              action: "push",
+              by: getRepName(),
+              upserts: sliceUp,
+              deletedIds: sliceDel
+            })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (data && typeof data.revision === "number") {
+              lastKnownRevision = Math.max(lastKnownRevision, data.revision);
+            }
+            pushedSuccess = true;
+          } else {
+            pushedSuccess = false;
+            break;
           }
         }
       }
-    } catch (e) {}
+
+      if (pushedSuccess) {
+        clearDirtyIds(cleanUpserts.map((x) => x.id), cleanDeletes);
+      }
+    } catch (e) {
+      pushedSuccess = false;
+    }
+    return pushedSuccess;
   }
 
   async function pullOnlineDelta(forceApply) {
-    if (syncMode === "local" || isSyncing) return { changed: false };
-    // Nếu đang dùng WebSocket Firebase đã kết nối trực tiếp thì không cần HTTP polling nặng
+    if (syncMode === "local" || isSyncing) return { changed: false, pushedCount: 0, pulledCount: 0 };
     if (syncMode === "firebase" && fbListenersAttached && !forceApply) {
-      return { changed: false };
+      return { changed: false, pushedCount: 0, pulledCount: 0 };
     }
 
     isSyncing = true;
@@ -1129,10 +1351,10 @@
       if (syncMode === "server_ps" || syncMode === "server_php") {
         const sep = serverEndpoints.sync.includes("?") ? "&" : "?";
         const res = await fetch(`${serverEndpoints.sync}${sep}since=${forceApply ? 0 : lastKnownRevision}`, { cache: "no-store" });
-        if (!res.ok) return { changed: false };
+        if (!res.ok) return { changed: false, pushedCount: 0, pulledCount: 0 };
         remotePayload = await res.json();
         if (remotePayload && remotePayload.serverInfo) serverEndpoints.info = remotePayload.serverInfo;
-        if (remotePayload && remotePayload.upToDate && !forceApply) return { changed: false };
+        if (remotePayload && remotePayload.upToDate && !forceApply) return { changed: false, pushedCount: 0, pulledCount: 0 };
       } else if (syncMode === "firebase" && cloudConfig.dbUrl) {
         const base = `${cloudConfig.dbUrl}/nailflow_rooms/${encodeURIComponent(cloudConfig.room)}`;
         const [leadsRes, delRes] = await Promise.all([
@@ -1144,7 +1366,7 @@
         remotePayload = { revision: Date.now(), leads: leadsObj, deletedIds: delObj };
       }
 
-      if (!remotePayload) return { changed: false };
+      if (!remotePayload) return { changed: false, pushedCount: 0, pulledCount: 0 };
       if (typeof remotePayload.revision === "number") lastKnownRevision = remotePayload.revision;
 
       if (Array.isArray(remotePayload.salesTeam) && remotePayload.salesTeam.length > 0) {
@@ -1164,6 +1386,7 @@
 
       const toUpsertLocal = [];
       const toDeleteLocal = [];
+      const toPushUpRemote = [];
 
       for (const delId of Object.keys(remoteDeletedMap)) {
         if (localMap.has(delId)) toDeleteLocal.push(delId);
@@ -1176,42 +1399,109 @@
         if (!Array.isArray(rLead.tags)) rLead.tags = rLead.tags ? Object.values(rLead.tags) : [];
         if (!Array.isArray(rLead.callLogs)) rLead.callLogs = rLead.callLogs ? Object.values(rLead.callLogs) : [];
         const lLead = localMap.get(id);
-        if (!lLead || (rLead.updatedAt || "") > (lLead.updatedAt || "")) {
+        if (!lLead) {
           toUpsertLocal.push(rLead);
+        } else {
+          const rTime = rLead.updatedAt || "";
+          const lTime = lLead.updatedAt || "";
+          const rLogs = Array.isArray(rLead.callLogs) ? rLead.callLogs.length : 0;
+          const lLogs = Array.isArray(lLead.callLogs) ? lLead.callLogs.length : 0;
+          if (rTime > lTime || rLogs > lLogs) {
+            const merged = mergeLeadRecordsClient(lLead, rLead);
+            toUpsertLocal.push(merged);
+            // Nếu máy cục bộ cũng có lịch sử gọi riêng chưa có trên Server, đẩy bản đã gộp lên lại Server!
+            if (Array.isArray(merged.callLogs) && merged.callLogs.length > rLogs) {
+              toPushUpRemote.push(sanitizeForStorage(merged));
+            }
+          }
+        }
+      }
+
+      // Khi forceApply === true (lúc mới mở trang hoặc bấm nút 🔄 Đồng bộ):
+      // Tự động đối soát & đẩy TOÀN BỘ thao tác đã lưu trên máy này (kể cả khi làm Offline trước đó!) lên Server
+      if (forceApply) {
+        const dirtyBox = readDirtyOutbox();
+        const pushedIds = new Set(toPushUpRemote.map((x) => x.id));
+        for (const l of currentAll) {
+          if (remoteDeletedMap[l.id] || pushedIds.has(l.id)) continue;
+          const isDirty = dirtyBox.upserts.has(l.id);
+          const isUserEditedRealLead = !l.isDemo && isModifiedLead(l);
+          if (!isDirty && !isUserEditedRealLead) continue;
+
+          const rLead = remoteLeadsMap[l.id];
+          if (!rLead) {
+            const clean = sanitizeForStorage(l);
+            if (!clean.updatedAt) clean.updatedAt = new Date().toISOString();
+            toPushUpRemote.push(clean);
+            pushedIds.add(l.id);
+          } else {
+            const lTime = l.updatedAt || "";
+            const rTime = rLead.updatedAt || "";
+            const rLogs = Array.isArray(rLead.callLogs) ? rLead.callLogs.length : 0;
+            const lLogs = Array.isArray(l.callLogs) ? l.callLogs.length : 0;
+            if (lTime > rTime || lLogs > rLogs) {
+              const merged = mergeLeadRecordsClient(l, rLead);
+              toPushUpRemote.push(sanitizeForStorage(merged));
+              toUpsertLocal.push(merged);
+              pushedIds.add(l.id);
+            }
+          }
         }
       }
 
       if (toDeleteLocal.length > 0) await deleteLeadsByIdsLocalOnly(toDeleteLocal);
       if (toUpsertLocal.length > 0) await putLeadsBatchLocalOnly(toUpsertLocal);
 
+      if (toPushUpRemote.length > 0) {
+        await pushOnlineDelta(toPushUpRemote, Array.from(readDirtyOutbox().deletes));
+      }
+
       const didChange = toDeleteLocal.length > 0 || toUpsertLocal.length > 0;
       if (didChange && typeof remoteChangeCallback === "function") {
         remoteChangeCallback({ upserted: toUpsertLocal, deletedIds: toDeleteLocal });
       }
-      return { changed: didChange };
+      return { changed: didChange, pushedCount: toPushUpRemote.length, pulledCount: toUpsertLocal.length };
     } catch (e) {
-      return { changed: false };
+      return { changed: false, pushedCount: 0, pulledCount: 0 };
     } finally {
       isSyncing = false;
     }
   }
 
+  let focusListenersBound = false;
   function startRealtimeSync() {
     if (pollTimer) clearInterval(pollTimer);
     detachFirebaseWebSocket();
+
+    if (!focusListenersBound) {
+      focusListenersBound = true;
+      window.addEventListener("focus", () => pullOnlineDelta(false));
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") pullOnlineDelta(false);
+      });
+      window.addEventListener("online", () => {
+        detectBackendMode(true).then(() => {
+          startRealtimeSync();
+          pullOnlineDelta(true);
+        });
+      });
+    }
 
     if (syncMode === "local") return;
 
     if (syncMode === "firebase") {
       const wsOk = attachFirebaseWebSocket();
       if (!wsOk) {
-        pollTimer = setInterval(() => pullOnlineDelta(false), 5000);
+        pollTimer = setInterval(() => pullOnlineDelta(false), 2000);
       }
       return;
     }
 
-    pollTimer = setInterval(() => pullOnlineDelta(false), 4000);
-    window.addEventListener("focus", () => pullOnlineDelta(false));
+    // Đồng bộ Realtime tốc độ cao ~1.2 giây khi đang mở tab (nhẹ < 80 bytes mỗi nhịp kiểm tra revision)
+    pollTimer = setInterval(() => {
+      if (document.visibilityState === "hidden") return;
+      pullOnlineDelta(false);
+    }, 1200);
   }
 
   async function configureCloudRoom(dbUrl, roomName) {
@@ -1372,21 +1662,206 @@
 
     if (syncMode !== "local") {
       startRealtimeSync();
-      if (syncMode !== "firebase" || !fbListenersAttached) {
-        await pullOnlineDelta(true);
-        // Nếu máy chủ mới khởi tạo (revision === 0) nhưng trình duyệt đã có các thay đổi cục bộ, tự đẩy lên đồng bộ ngay
-        if ((syncMode === "server_ps" || syncMode === "server_php") && lastKnownRevision === 0) {
-          const curLocal = await getAllLeads();
-          const modifiedLocal = curLocal.filter(isModifiedLead).map(sanitizeForStorage);
-          if (modifiedLocal.length > 0) {
-            await pushOnlineDelta(modifiedLocal, []);
-          }
-        }
-      }
+      // Luôn thực hiện đối soát 2 chiều đầy đủ ngay khi khởi động để cả dữ liệu mới từ máy bạn khác lẫn dữ liệu lưu Offline đều gộp tức thì!
+      await pullOnlineDelta(true);
       existing = await getAllLeads();
     }
+    await ensureLocalDailySnapshot(false);
 
     return existing;
+  }
+
+  // ==================== LƯU TRỮ DATA TỰ ĐỘNG MỖI NGÀY & NHỊP AUTO-SAVE 10 GIÂY ====================
+  function getTodayDateKey() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+
+  async function ensureLocalDailySnapshot(forceWrite) {
+    try {
+      const todayKey = getTodayDateKey();
+      const map = (await getMeta("daily_local_snapshots_v1")) || {};
+      const prev = map[todayKey];
+      const nowMs = Date.now();
+      if (!forceWrite && prev && prev.savedEpoch && (nowMs - prev.savedEpoch) < 60000) {
+        return prev;
+      }
+      const all = await getAllLeads();
+      const modified = all.filter((l) => !l.isDemo && isModifiedLead(l)).map(sanitizeForStorage);
+      let wonCount = 0;
+      let totalRevenue = 0;
+      for (const m of modified) {
+        if (m.status === "won") {
+          wonCount++;
+          totalRevenue += Number(m.dealValue) || 0;
+        }
+      }
+      map[todayKey] = {
+        date: todayKey,
+        savedAt: new Date().toISOString(),
+        savedEpoch: nowMs,
+        leadsCount: modified.length,
+        wonCount,
+        totalRevenue,
+        salesTeam: [...salesTeamCache],
+        leads: modified
+      };
+      // Giữ tối đa 14 ngày gần nhất trong IndexedDB trình duyệt (trên Server giữ 90 ngày)
+      const sortedDates = Object.keys(map).sort().reverse();
+      for (let i = 14; i < sortedDates.length; i++) {
+        delete map[sortedDates[i]];
+      }
+      await setMeta("daily_local_snapshots_v1", map);
+      return map[todayKey];
+    } catch (e) {
+      return null;
+    }
+  }
+
+  async function flushDirtyOutboxIfNeeded() {
+    if (syncMode === "local") return false;
+    const box = readDirtyOutbox();
+    if (box.upserts.size === 0 && box.deletes.size === 0) return false;
+    const all = await getAllLeads();
+    const byId = new Map(all.map((l) => [l.id, l]));
+    const upList = [];
+    for (const id of box.upserts) {
+      if (byId.has(id)) upList.push(sanitizeForStorage(byId.get(id)));
+    }
+    const delList = Array.from(box.deletes);
+    return pushOnlineDelta(upList, delList);
+  }
+
+  // Được gọi tự động mỗi 10 giây (Auto-Save 10s/lần & Tự động kết nối lại nếu mạng chập chờn)
+  async function autoSaveHeartbeat() {
+    if (syncMode === "local") {
+      const nextMode = await detectBackendMode(false);
+      if (nextMode !== "local") {
+        startRealtimeSync();
+        await pullOnlineDelta(true);
+      }
+    } else {
+      await flushDirtyOutboxIfNeeded();
+      await pullOnlineDelta(false);
+    }
+    await ensureLocalDailySnapshot(false);
+    return { ok: true, mode: syncMode, at: new Date().toISOString() };
+  }
+
+  // Được gọi khi bấm nút 🔄 Đồng bộ trên thanh trên cùng (đối soát đẩy + kéo 2 chiều & chụp backup ngày)
+  async function forceFullBidirectionalSync() {
+    await detectBackendMode(true);
+    if (syncMode !== "local") {
+      startRealtimeSync();
+      await flushDirtyOutboxIfNeeded();
+      const res = await pullOnlineDelta(true);
+      if (serverEndpoints.backups) {
+        fetch(serverEndpoints.backups, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "snapshot_now" })
+        }).catch(() => {});
+      }
+      await ensureLocalDailySnapshot(true);
+      return { ok: true, mode: syncMode, ...res };
+    }
+    await ensureLocalDailySnapshot(true);
+    return { ok: false, mode: "local", pushedCount: 0, pulledCount: 0 };
+  }
+
+  function normalizeBackupsArray(rawBackups) {
+    if (Array.isArray(rawBackups)) return rawBackups;
+    if (rawBackups && typeof rawBackups === "object" && rawBackups.date) return [rawBackups];
+    return [];
+  }
+
+  async function getDailyBackupsList() {
+    await ensureLocalDailySnapshot(false);
+    if (serverEndpoints.backups) {
+      try {
+        const res = await fetch(serverEndpoints.backups, { cache: "no-store" });
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.ok && data.backups !== undefined) {
+            return { source: "server", backups: normalizeBackupsArray(data.backups) };
+          }
+        }
+      } catch (e) {}
+    }
+    const localMap = (await getMeta("daily_local_snapshots_v1")) || {};
+    const list = Object.values(localMap)
+      .sort((a, b) => String(b.date).localeCompare(String(a.date)))
+      .map((s) => ({
+        date: s.date,
+        filename: `SimpleCRM-LocalBackup-${s.date}.json`,
+        sizeBytes: JSON.stringify(s.leads || []).length,
+        updatedAt: s.savedAt,
+        leadsCount: s.leadsCount || 0,
+        wonCount: s.wonCount || 0,
+        totalRevenue: s.totalRevenue || 0
+      }));
+    return { source: "local", backups: list };
+  }
+
+  async function triggerDailyBackupNow() {
+    const localSnap = await ensureLocalDailySnapshot(true);
+    if (serverEndpoints.backups) {
+      try {
+        const res = await fetch(serverEndpoints.backups, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "snapshot_now" })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.ok) return { ok: true, backups: normalizeBackupsArray(data.backups) };
+        }
+      } catch (e) {}
+    }
+    const fallback = await getDailyBackupsList();
+    return { ok: Boolean(localSnap), backups: fallback.backups };
+  }
+
+  async function downloadDailyBackupJson(dateStr) {
+    if (serverEndpoints.backups) {
+      try {
+        const sep = serverEndpoints.backups.includes("?") ? "&" : "?";
+        const res = await fetch(`${serverEndpoints.backups}${sep}download=${encodeURIComponent(dateStr)}`, { cache: "no-store" });
+        if (res.ok) {
+          return await res.text();
+        }
+      } catch (e) {}
+    }
+    const localMap = (await getMeta("daily_local_snapshots_v1")) || {};
+    if (localMap[dateStr]) {
+      return JSON.stringify(localMap[dateStr], null, 2);
+    }
+    return "";
+  }
+
+  async function restoreDailyBackupByDate(dateStr) {
+    if (serverEndpoints.backups) {
+      try {
+        const res = await fetch(serverEndpoints.backups, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "restore", date: dateStr })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.ok) {
+            await pullOnlineDelta(true);
+            return { ok: true };
+          }
+        }
+      } catch (e) {}
+    }
+    const localMap = (await getMeta("daily_local_snapshots_v1")) || {};
+    if (localMap[dateStr] && Array.isArray(localMap[dateStr].leads)) {
+      await putLeadsBatch(localMap[dateStr].leads, null, false);
+      return { ok: true };
+    }
+    return { ok: false };
   }
 
   function getSalesTeam() {
@@ -1687,10 +2162,16 @@
     deleteMediaFolder,
     saveMediaItem,
     deleteMediaItem,
-    getSyncState: () => ({ mode: syncMode, serverInfo: serverEndpoints.info, cloudConfig, wsConnected: fbListenersAttached }),
+    getSyncState: () => ({ mode: syncMode, serverInfo: serverEndpoints.info, cloudConfig, wsConnected: fbListenersAttached, internalConnected: Boolean(internalMirrorSyncUrl) }),
     onRemoteChange: (cb) => { remoteChangeCallback = cb; },
     onSyncStatusChange: (cb) => { syncStatusCallback = cb; },
     pullOnlineDelta,
+    forceFullBidirectionalSync,
+    autoSaveHeartbeat,
+    getDailyBackupsList,
+    triggerDailyBackupNow,
+    downloadDailyBackupJson,
+    restoreDailyBackupByDate,
     configureCloudRoom,
     syncAllLeadsToFirebase,
     buildShareableLink,

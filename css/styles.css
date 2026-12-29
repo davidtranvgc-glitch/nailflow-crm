@@ -6766,3 +6766,512 @@ button, input, select, textarea {
   object-fit: contain;
   background: #F8FAFC;
 }
+
+/* ==========================================================================
+   NÂNG CẤP GIAO DIỆN: TĂNG KÍCH CỠ CHỮ +10%, BỐ CỤC CÂN ĐỐI HÀI HÒA,
+   NÚT ĐỒNG BỘ NHANH TRÊN CÙNG, AUTO-SAVE 10S & KHO LƯU TRỮ HÀNG NGÀY
+   ========================================================================== */
+
+html, body {
+  font-size: 17.6px;
+  line-height: 1.54;
+}
+
+/* 1. Canh chỉnh Topbar 2 tầng cân đối & thoáng mắt */
+.topbar-inner {
+  max-width: 1720px;
+  padding: 12px 24px 11px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+.topbar-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  width: 100%;
+}
+.brand-group {
+  gap: 13px;
+  min-width: 0;
+}
+.brand-logo {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+}
+.brand-title-row {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.brand-title {
+  font-size: 22.5px;
+}
+.brand-subtitle {
+  font-size: 15.6px;
+}
+.db-pill,
+.rep-pill {
+  font-size: 14.3px;
+  padding: 4.5px 12px;
+}
+
+/* Nút bấm nhỏ trên cùng: Đồng bộ dữ liệu & Tải lại trang */
+.top-sync-reload-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4.5px 13px;
+  border-radius: 999px;
+  border: 1.5px solid var(--brand-aqua);
+  background: linear-gradient(135deg, #E6FBF8 0%, #EAF5FF 100%);
+  color: #0B7A72;
+  font-size: 14.3px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(22, 202, 189, 0.16);
+  transition: all 0.16s ease;
+}
+.top-sync-reload-btn:hover:not(:disabled) {
+  background: var(--grad-ocean);
+  border-color: transparent;
+  color: #FFFFFF;
+  transform: translateY(-1px);
+  box-shadow: 0 5px 14px rgba(22, 202, 189, 0.3);
+}
+.top-sync-reload-btn:disabled {
+  opacity: 0.75;
+  cursor: wait;
+}
+.sync-spin-icon {
+  display: inline-block;
+  line-height: 1;
+}
+.sync-spin-icon.is-spinning {
+  animation: spin 0.75s linear infinite;
+}
+
+/* Nhãn Auto-save 10s/lần trực quan trên thanh trên cùng */
+.autosave-10s-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: #F2F9FF;
+  border: 1px solid #CDE5FA;
+  color: var(--brand-cobalt);
+  font-size: 13.4px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transition: background 0.25s ease, border-color 0.25s ease;
+}
+.autosave-10s-pill.is-flashing {
+  background: #DCFCE7;
+  border-color: #86EFAC;
+  color: #15803D;
+}
+
+.us-clocks-bar {
+  gap: 9px;
+  justify-content: flex-end;
+}
+.clock-chip {
+  font-size: 14.6px;
+  padding: 6px 13px;
+}
+
+/* Hàng nút công cụ Header cân đối đồng đều */
+.header-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+  padding-top: 9px;
+  border-top: 1px dashed #DCEEFF;
+}
+.btn {
+  font-size: 15.4px;
+  padding: 8px 15px;
+}
+.btn-xs {
+  font-size: 13.6px;
+  padding: 5px 11px;
+}
+
+/* 2. Khung nội dung chính & Mini Dashboard (+10% & khoảng cách đều) */
+.app-container {
+  max-width: 1720px;
+  padding: 18px 24px 44px;
+}
+.mini-dashboard {
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.kpi-card {
+  padding: 17px 20px;
+}
+.kpi-label {
+  font-size: 15.8px;
+}
+.kpi-value {
+  font-size: 33px;
+}
+.kpi-unit,
+.kpi-foot {
+  font-size: 14.8px;
+}
+.kpi-target-btn,
+.kpi-due-link {
+  font-size: 13.6px;
+}
+.kpi-revenue-pill {
+  font-size: 15px;
+}
+.demo-banner {
+  font-size: 15px;
+  padding: 11px 18px;
+}
+
+/* 3. Lưới 8 Thẻ Pipeline cân đối tuyệt đối (4 cột × 2 hàng trên Laptop, 8 cột đều trên màn rộng) */
+.pipeline-nav {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 11px;
+  margin-bottom: 16px;
+}
+@media (min-width: 1640px) {
+  .pipeline-nav {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+}
+.pipe-tab {
+  padding: 12px 14px;
+  min-height: 86px;
+  justify-content: space-between;
+}
+.pipe-step {
+  font-size: 12.8px;
+}
+.pipe-name {
+  font-size: 15.8px;
+}
+.pipe-count {
+  font-size: 15.2px;
+  padding: 3px 10px;
+}
+
+/* 4. Thanh ngữ cảnh trang & Bộ lọc tìm kiếm (+10%) */
+.stage-context-bar {
+  padding: 15px 22px;
+}
+.stage-pill-badge {
+  font-size: 16px;
+}
+.stage-context-hint {
+  font-size: 15.6px;
+}
+.filter-toolbar {
+  padding: 15px 22px;
+  gap: 11px;
+}
+.search-box input {
+  font-size: 17px;
+  padding: 11px 40px 11px 42px;
+}
+.filter-select {
+  font-size: 15.8px;
+  padding: 9.5px 15px;
+  max-width: 260px;
+}
+.filter-chip-btn,
+.btn-reset-filter {
+  font-size: 15.8px;
+  padding: 9px 16px;
+}
+
+/* 5. Bảng Dữ Liệu Khách Hàng (+10% cỡ chữ & tỷ lệ cột hài hòa) */
+.crm-table {
+  min-width: 1380px;
+}
+.crm-table thead th {
+  font-size: 14.6px;
+  padding: 13px 13px;
+}
+.col-stt { width: 66px; }
+.col-phone { width: 274px; }
+.col-salon { width: 248px; }
+.col-region { width: 214px; }
+.col-rep { width: 184px; }
+.col-routing { width: 276px; }
+
+.crm-table tbody td {
+  padding: 13px 13px;
+  vertical-align: middle;
+}
+.stt-num { font-size: 15.2px; }
+.phone-formatted { font-size: 19.4px; }
+.phone-raw-sub,
+.phone-raw-mini { font-size: 14px; }
+.ot-btn {
+  font-size: 14.5px;
+  padding: 5.5px 11px;
+}
+.salon-name-text { font-size: 17px; }
+.owner-name-text,
+.email-name-text,
+.email-display-line,
+.salon-placeholder { font-size: 15.2px; }
+.state-pill,
+.region-state-pill { font-size: 13.8px; }
+.region-name,
+.region-name-text { font-size: 15.4px; }
+.tz-badge,
+.local-time-pill { font-size: 13.8px; }
+.latest-note-preview { font-size: 15.6px; line-height: 1.48; }
+.no-note-hint,
+.note-meta-line { font-size: 14.2px; }
+.tag-mini,
+.call-count-mini,
+.due-badge { font-size: 13.4px; }
+.deal-won-banner { font-size: 14.6px; }
+.rep-assign-select,
+.stage-select {
+  font-size: 15.6px;
+  padding: 8px 11px;
+}
+.btn-claim-lead,
+.btn-open-cockpit,
+.btn-row-invoice,
+.btn-row-mail-direct {
+  font-size: 14.6px;
+  padding: 7px 11px;
+}
+
+/* 6. Phân trang, Call Drawer, Modal & AI Chat (+10%) */
+.pagination-bar {
+  font-size: 16px;
+  padding: 14px 22px;
+}
+.pg-btn {
+  font-size: 15.8px;
+  min-width: 41px;
+  height: 41px;
+}
+.page-size-select,
+.page-jump-input {
+  font-size: 15.8px;
+}
+
+.call-drawer {
+  width: 650px;
+  max-width: 96vw;
+}
+.drawer-formatted-phone { font-size: 30.5px; }
+.drawer-raw-phone,
+.drawer-region-info { font-size: 15.6px; }
+.drawer-section-title { font-size: 16.5px; }
+.drawer-form-grid label { font-size: 15.4px; }
+.drawer-form-grid input,
+.drawer-form-grid select,
+#drawerNoteInput,
+.followup-input-row input[type="datetime-local"] {
+  font-size: 17px;
+  padding: 10px 13px;
+}
+.btn-big-call,
+.btn-big-copy,
+.btn-big-sms,
+.btn-big-invoice,
+.btn-big-mail,
+.btn-big-ai {
+  font-size: 16.2px;
+}
+.qtag-btn { font-size: 15.2px; }
+.preset-btn { font-size: 14.3px; }
+.dstage-btn { font-size: 16px; }
+.timeline-meta { font-size: 14.8px; }
+.timeline-note { font-size: 16.5px; }
+
+.modal-header h2 { font-size: 22px; }
+.modal-sub { font-size: 15.8px; }
+.modal-form label,
+.form-field label { font-size: 15.8px; }
+.modal-form input,
+.modal-form select,
+.modal-form textarea,
+.form-field input,
+.form-field select {
+  font-size: 17px;
+}
+
+.ai-support-panel {
+  width: 475px;
+}
+.ai-title-line strong { font-size: 18px; }
+.ai-subtitle-text { font-size: 13.8px; }
+.ai-ctx-text { font-size: 14.3px; }
+.ai-ctx-btn { font-size: 13.4px; }
+.ai-qchip { font-size: 14.3px; }
+.ai-msg-bubble { font-size: 16px; }
+.ai-script-card { font-size: 15.6px; }
+.ai-composer-bar textarea { font-size: 16.5px; }
+
+/* 7. Panel Kho Lưu Trữ Data Tự Động Mỗi Ngày (Daily Backups) */
+.daily-backup-panel {
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #EFF8FF 0%, #ECFCF9 100%);
+  border: 1.5px solid #9EE2DC;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.daily-backup-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.daily-backup-head strong {
+  display: block;
+  font-size: 16.2px;
+  color: var(--brand-cobalt);
+  margin-bottom: 3px;
+}
+.daily-backup-head p {
+  margin: 0;
+  font-size: 14.2px;
+  color: var(--text-secondary);
+}
+.daily-backups-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: 230px;
+  overflow-y: auto;
+}
+.daily-backup-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: #FFFFFF;
+  border: 1px solid #D5EBFA;
+  flex-wrap: wrap;
+}
+.daily-backup-row.is-today {
+  border-color: var(--brand-aqua);
+  box-shadow: 0 3px 10px rgba(22, 202, 189, 0.12);
+}
+.daily-backup-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.daily-backup-meta strong {
+  font-size: 15px;
+  color: var(--text-primary);
+}
+.daily-backup-meta span {
+  font-size: 13.5px;
+  color: var(--text-muted);
+}
+.daily-today-tag {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #DCFCE7;
+  color: #15803D;
+  font-size: 12px;
+  font-weight: 800;
+  margin-left: 5px;
+}
+.daily-backup-btns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.daily-backup-empty {
+  padding: 10px;
+  font-size: 14.4px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+/* 8. Cân đối Mobile Responsive (+10% cỡ chữ, 0 tràn ngang) */
+@media (max-width: 960px) {
+  .pipeline-nav {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  html, body {
+    font-size: 17px;
+  }
+  .topbar-inner {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  .brand-title {
+    font-size: 20px;
+  }
+  .brand-subtitle {
+    display: none;
+  }
+  .db-pill,
+  .rep-pill,
+  .top-sync-reload-btn,
+  .autosave-10s-pill {
+    font-size: 13.2px;
+    padding: 4px 10px;
+  }
+  .header-actions {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-top: 7px;
+    padding-bottom: 3px;
+  }
+  .btn {
+    font-size: 15px;
+    padding: 8px 14px;
+  }
+  .app-container {
+    padding: 12px 12px 84px;
+  }
+  .crm-table {
+    min-width: 0;
+  }
+  .phone-formatted {
+    font-size: 20.2px;
+  }
+  .ot-btn {
+    font-size: 14.2px;
+    padding: 8px 7px;
+  }
+  .stage-select,
+  .rep-assign-select {
+    font-size: 15.4px;
+  }
+  .btn-open-cockpit,
+  .btn-row-invoice,
+  .btn-row-mail-direct {
+    font-size: 14px;
+  }
+  .ai-support-panel {
+    width: 100vw;
+  }
+}

@@ -138,6 +138,7 @@
   function cacheElements() {
     const ids = [
       "bootLoader", "bootStatus", "bootProgressBar", "dbStatusBadge",
+      "btnTopQuickSyncReload", "topSyncSpinIcon", "topSyncBtnLabel", "autoSaveStatusPill",
       "pushAlertStack", "btnRepName", "repNameText",
       "btnOpenInvoiceHeader", "btnOpenMailHeader", "btnOpenGalleryHeader", "galleryHeaderCount", "btnOpenTeamModal",
       "btnOpenPushModal", "pushBellIcon", "pushBtnLabel", "pushStatusDot",
@@ -208,7 +209,7 @@
       "teamModalBackdrop", "btnCloseTeamModal", "addRepForm", "newRepNameInput",
       "teamRosterTableBody", "unassignedRawCountText", "bulkAssignQty", "bulkAssignRepSelect",
       "btnExecuteBulkAssign", "btnDoneTeamModal",
-      "dataToolsModalBackdrop", "btnCloseDataTools", "btnToolClearDemo",
+      "dataToolsModalBackdrop", "btnCloseDataTools", "btnSnapshotDailyNow", "dailyBackupsListWrap", "btnToolClearDemo",
       "btnToolRestoreDemo", "btnToolFactoryReset", "btnDoneDataTools",
       "toastContainer"
     ];
@@ -2559,14 +2560,166 @@
   }
 
   // ==================== CALL COCKPIT SLIDE-OVER DRAWER ====================
+  const LS_NOTE_DRAFTS = "nailflow_note_drafts_v1";
+
+  function readAllNoteDrafts() {
+    try {
+      const raw = localStorage.getItem(LS_NOTE_DRAFTS);
+      if (raw) return JSON.parse(raw) || {};
+    } catch (e) {}
+    return {};
+  }
+
+  function saveNoteDraftForLead(leadId, text) {
+    if (!leadId) return;
+    try {
+      const map = readAllNoteDrafts();
+      const clean = (text || "").trim();
+      if (clean) map[leadId] = clean;
+      else delete map[leadId];
+      localStorage.setItem(LS_NOTE_DRAFTS, JSON.stringify(map));
+    } catch (e) {}
+  }
+
+  function getNoteDraftForLead(leadId) {
+    if (!leadId) return "";
+    const map = readAllNoteDrafts();
+    return map[leadId] || "";
+  }
+
+  function clearNoteDraftForLead(leadId) {
+    saveNoteDraftForLead(leadId, "");
+  }
+
+  async function flushActiveEditorsNow() {
+    if (!state.activeDrawerLeadId) return false;
+    const lead = state.leadMap.get(state.activeDrawerLeadId);
+    if (!lead) return false;
+
+    if (el.drawerNoteInput) {
+      saveNoteDraftForLead(lead.id, el.drawerNoteInput.value);
+    }
+
+    const nextSalon = el.drawerSalonName ? el.drawerSalonName.value.trim() : (lead.salonName || "");
+    const nextOwner = el.drawerOwnerName ? el.drawerOwnerName.value.trim() : (lead.ownerName || "");
+    const nextEmail = el.drawerEmail ? el.drawerEmail.value.trim() : (lead.email || "");
+    const nextRegion = el.drawerRegionInput ? el.drawerRegionInput.value.trim() : (lead.region || "");
+    const nextFollow = el.drawerFollowUpInput ? (el.drawerFollowUpInput.value || "") : (lead.followUpAt || "");
+    const nextRep = el.drawerAssignedTo ? (el.drawerAssignedTo.value || "") : (lead.assignedTo || "");
+
+    const hasDiff = (
+      nextSalon !== (lead.salonName || "") ||
+      nextOwner !== (lead.ownerName || "") ||
+      nextEmail !== (lead.email || "") ||
+      (nextRegion && nextRegion !== (lead.region || "")) ||
+      nextFollow !== (lead.followUpAt || "") ||
+      (nextRep !== "__ADD_NEW_REP__" && nextRep !== (lead.assignedTo || ""))
+    );
+
+    if (hasDiff) {
+      lead.salonName = nextSalon;
+      lead.ownerName = nextOwner;
+      lead.email = nextEmail;
+      if (nextRegion) lead.region = nextRegion;
+      lead.followUpAt = nextFollow;
+      if (nextRep !== "__ADD_NEW_REP__") lead.assignedTo = nextRep;
+      lead.updatedAt = new Date().toISOString();
+      lead.updatedBy = window.NailCRMDB.getRepName();
+      updateDrawerEmailActionVisibility(lead.email);
+      enrichLeadRuntime(lead);
+      await window.NailCRMDB.putLead(lead);
+      renderTablePage();
+      return true;
+    }
+    return false;
+  }
+
+  let autoSaveTimerId = null;
+  function startTenSecondAutoSaveEngine() {
+    if (autoSaveTimerId) clearInterval(autoSaveTimerId);
+    const updateAutoSaveBadge = () => {
+      const now = new Date();
+      const timeStr = `${pad2(now.getHours())}:${pad2(now.getMinutes())}:${pad2(now.getSeconds())}`;
+      if (el.autoSaveStatusPill) {
+        el.autoSaveStatusPill.textContent = `💾 Auto 10s • ${timeStr}`;
+        el.autoSaveStatusPill.classList.add("is-flashing");
+        setTimeout(() => {
+          if (el.autoSaveStatusPill) el.autoSaveStatusPill.classList.remove("is-flashing");
+        }, 700);
+      }
+      if (el.drawerAutosaveHint && state.activeDrawerLeadId) {
+        el.drawerAutosaveHint.textContent = `✓ Auto-save 10s • ${timeStr}`;
+      }
+    };
+
+    const runTick = async () => {
+      try {
+        await flushActiveEditorsNow();
+        if (window.NailCRMDB && window.NailCRMDB.autoSaveHeartbeat) {
+          await window.NailCRMDB.autoSaveHeartbeat();
+        }
+        updateAutoSaveBadge();
+      } catch (e) {}
+    };
+
+    updateAutoSaveBadge();
+    autoSaveTimerId = setInterval(runTick, 10000);
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") {
+        flushActiveEditorsNow();
+      }
+    });
+    window.addEventListener("beforeunload", () => {
+      if (state.activeDrawerLeadId && el.drawerNoteInput) {
+        saveNoteDraftForLead(state.activeDrawerLeadId, el.drawerNoteInput.value);
+      }
+    });
+  }
+
+  async function renderDailyBackupsModalSection() {
+    if (!el.dailyBackupsListWrap || !window.NailCRMDB.getDailyBackupsList) return;
+    el.dailyBackupsListWrap.innerHTML = `<div class="daily-backup-empty">⏳ Đang tải kho lưu trữ hàng ngày...</div>`;
+    try {
+      const info = await window.NailCRMDB.getDailyBackupsList();
+      const items = (info && Array.isArray(info.backups)) ? info.backups : [];
+      if (items.length === 0) {
+        el.dailyBackupsListWrap.innerHTML = `<div class="daily-backup-empty">Chưa có bản chụp ngày nào — bấm "💾 Lưu bản hôm nay ngay" để tạo ngay!</div>`;
+        return;
+      }
+      el.dailyBackupsListWrap.innerHTML = items.slice(0, 14).map((b, idx) => {
+        const isToday = idx === 0;
+        const sizeKb = Math.max(1, Math.round((Number(b.sizeBytes) || 0) / 1024));
+        const revStr = b.totalRevenue > 0 ? ` • 💰 ${formatCurrencyUSD(b.totalRevenue)}` : "";
+        return `
+          <div class="daily-backup-row ${isToday ? "is-today" : ""}">
+            <div class="daily-backup-meta">
+              <strong>📅 Ngày ${escapeHtml(b.date)} ${isToday ? '<span class="daily-today-tag">Mới nhất</span>' : ""}</strong>
+              <span>${Number(b.leadsCount || 0).toLocaleString("vi-VN")} khách cập nhật • 🎉 ${Number(b.wonCount || 0)} đơn chốt${revStr} • ${sizeKb} KB</span>
+            </div>
+            <div class="daily-backup-btns">
+              <button type="button" class="btn btn-soft-blue btn-xs" data-dl-daily="${escapeHtml(b.date)}">⬇️ Tải về</button>
+              <button type="button" class="btn btn-ghost btn-xs" data-restore-daily="${escapeHtml(b.date)}">♻️ Khôi phục</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    } catch (err) {
+      el.dailyBackupsListWrap.innerHTML = `<div class="daily-backup-empty">⚠️ Không tải được danh sách backup ngày.</div>`;
+    }
+  }
+
   function openCallDrawer(leadId) {
     const lead = state.leadMap.get(leadId);
     if (!lead) return;
+    if (state.activeDrawerLeadId && state.activeDrawerLeadId !== leadId && el.drawerNoteInput) {
+      saveNoteDraftForLead(state.activeDrawerLeadId, el.drawerNoteInput.value);
+    }
     state.activeDrawerLeadId = leadId;
     el.drawerBackdrop.hidden = false;
     el.callDrawer.classList.add("open");
     el.callDrawer.setAttribute("aria-hidden", "false");
-    el.drawerNoteInput.value = "";
+    el.drawerNoteInput.value = getNoteDraftForLead(leadId);
     renderDrawerContent();
     renderTablePage();
     if (window.SimpleCRMAISupport) window.SimpleCRMAISupport.notifyDrawerChanged();
@@ -2865,6 +3018,7 @@
     });
 
     el.drawerNoteInput.value = "";
+    clearNoteDraftForLead(lead.id);
     enrichLeadRuntime(lead);
     await window.NailCRMDB.putLead(lead);
 
@@ -3789,7 +3943,14 @@
 
     el.btnSyncNowManual.addEventListener("click", async () => {
       el.btnSyncNowManual.textContent = "⏳ Đang đồng bộ...";
-      await window.NailCRMDB.pullOnlineDelta(true);
+      await flushActiveEditorsNow();
+      await window.NailCRMDB.forceFullBidirectionalSync();
+      const freshAll = await window.NailCRMDB.getAllLeads();
+      state.allLeads = freshAll;
+      rebuildLookupMaps();
+      refreshDashboardAndTabs();
+      populateDynamicFilterOptions();
+      applyFiltersAndRender();
       if (window.NailCRMDB.pullMediaLibrary) {
         const refreshedMedia = await window.NailCRMDB.pullMediaLibrary();
         state.mediaFolders = refreshedMedia.folders || state.mediaFolders;
@@ -3800,9 +3961,26 @@
           renderGalleryGrid();
         }
       }
-      el.btnSyncNowManual.textContent = "✓ Đã đồng bộ";
-      setTimeout(() => { el.btnSyncNowManual.textContent = "🔄 Đồng bộ ngay"; }, 1400);
+      el.btnSyncNowManual.textContent = "🔄 Đồng bộ ngay";
+      showSimpleToast("✅ Đã đồng bộ dữ liệu 2 chiều mới nhất!");
     });
+
+    // Nút bấm nhỏ trên cùng: Đồng bộ dữ liệu Realtime 2 chiều & Tải lại trang ngay lập tức
+    if (el.btnTopQuickSyncReload) {
+      el.btnTopQuickSyncReload.addEventListener("click", async () => {
+        el.btnTopQuickSyncReload.disabled = true;
+        if (el.topSyncSpinIcon) el.topSyncSpinIcon.classList.add("is-spinning");
+        if (el.topSyncBtnLabel) el.topSyncBtnLabel.textContent = "Đang đồng bộ...";
+        try {
+          await flushActiveEditorsNow();
+          await window.NailCRMDB.forceFullBidirectionalSync();
+        } catch (err) {}
+        showSimpleToast("✅ Đã đồng bộ dữ liệu mới nhất — Đang tải lại trang...");
+        setTimeout(() => {
+          window.location.reload();
+        }, 280);
+      });
+    }
 
     el.btnConnectCloudRoom.addEventListener("click", async () => {
       const urlVal = el.cloudDbUrlInput.value.trim();
@@ -4661,13 +4839,64 @@
     });
     el.addLeadForm.addEventListener("submit", handleAddNewLead);
 
-    // Data Tools Modal
-    el.btnOpenDataTools.addEventListener("click", () => { el.dataToolsModalBackdrop.hidden = false; });
+    // Data Tools Modal & Daily Backups
+    el.btnOpenDataTools.addEventListener("click", () => {
+      el.dataToolsModalBackdrop.hidden = false;
+      renderDailyBackupsModalSection();
+    });
     el.btnCloseDataTools.addEventListener("click", () => { el.dataToolsModalBackdrop.hidden = true; });
     el.btnDoneDataTools.addEventListener("click", () => { el.dataToolsModalBackdrop.hidden = true; });
     el.btnToolClearDemo.addEventListener("click", removeDemoLeadsOnly);
     el.btnToolRestoreDemo.addEventListener("click", restoreDemoLeads);
     el.btnToolFactoryReset.addEventListener("click", factoryResetDatabase);
+    if (el.btnSnapshotDailyNow) {
+      el.btnSnapshotDailyNow.addEventListener("click", async () => {
+        el.btnSnapshotDailyNow.disabled = true;
+        el.btnSnapshotDailyNow.textContent = "⏳ Đang lưu...";
+        await flushActiveEditorsNow();
+        await window.NailCRMDB.triggerDailyBackupNow();
+        await renderDailyBackupsModalSection();
+        el.btnSnapshotDailyNow.disabled = false;
+        el.btnSnapshotDailyNow.textContent = "💾 Lưu bản hôm nay ngay";
+        showSimpleToast("📅 Đã lưu bản chụp dữ liệu ngày hôm nay thành công!");
+      });
+    }
+    if (el.dailyBackupsListWrap) {
+      el.dailyBackupsListWrap.addEventListener("click", async (e) => {
+        const dlBtn = e.target.closest("[data-dl-daily]");
+        if (dlBtn) {
+          const dStr = dlBtn.dataset.dlDaily;
+          const jsonText = await window.NailCRMDB.downloadDailyBackupJson(dStr);
+          if (jsonText) {
+            triggerDownload(new Blob([jsonText], { type: "application/json;charset=utf-8;" }), `SimpleCRM-Backup-${dStr}.json`);
+            showSimpleToast(`⬇️ Đã tải bản lưu trữ ngày ${dStr}!`);
+          }
+          return;
+        }
+        const rsBtn = e.target.closest("[data-restore-daily]");
+        if (rsBtn) {
+          const dStr = rsBtn.dataset.restoreDaily;
+          if (!window.confirm(`Khôi phục toàn bộ dữ liệu khách hàng từ bản lưu trữ ngày ${dStr}?`)) return;
+          rsBtn.disabled = true;
+          rsBtn.textContent = "⏳...";
+          const r = await window.NailCRMDB.restoreDailyBackupByDate(dStr);
+          if (r && r.ok) {
+            const freshAll = await window.NailCRMDB.getAllLeads();
+            state.allLeads = freshAll;
+            rebuildLookupMaps();
+            refreshDashboardAndTabs();
+            populateDynamicFilterOptions();
+            applyFiltersAndRender();
+            el.dataToolsModalBackdrop.hidden = true;
+            showSimpleToast(`♻️ Đã khôi phục dữ liệu từ bản lưu ngày ${dStr}!`);
+          } else {
+            rsBtn.disabled = false;
+            rsBtn.textContent = "♻️ Khôi phục";
+            showSimpleToast("⚠️ Không thể khôi phục bản lưu ngày này.");
+          }
+        }
+      });
+    }
 
     // Keyboard Shortcuts
     document.addEventListener("keydown", (e) => {
@@ -5266,6 +5495,7 @@
       }
 
       bindEvents();
+      startTenSecondAutoSaveEngine();
       refreshDashboardAndTabs();
       populateDynamicFilterOptions();
       applyFiltersAndRender();

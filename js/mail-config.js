@@ -1,7 +1,8 @@
-// Cấu hình cổng HTTPS mặc định kết nối máy chủ gửi/nhận Mail Hostinger (info@simplemarketingus.com) & Đồng bộ Online
-// Lưu ý bảo mật: Tệp này CHỈ chứa địa chỉ cổng kết nối HTTPS, tuyệt đối KHÔNG chứa mật khẩu Email.
+// Cấu hình mặc định máy chủ gửi Mail Hostinger & Đồng bộ Online cho Simple CRM
 window.SIMPLECRM_MAIL_DEFAULT = {
-  relayUrl: "https://mlb-carol-tyler-perceived.trycloudflare.com",
   fromEmail: "info@simplemarketingus.com",
-  fromName: "Simple Marketing US"
+  fromName: "Simple Marketing US",
+  smtpHost: "smtp.hostinger.com",
+  smtpPort: 465,
+  relayUrl: "https://synopsis-observe-larger-continuing.trycloudflare.com"
 };
