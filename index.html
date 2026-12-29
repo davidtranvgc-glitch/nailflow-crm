@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=20261229c" />
+  <link rel="stylesheet" href="css/styles.css?v=20261229e" />
 </head>
 <body>
   <!-- Màn hình khởi tạo IndexedDB lần đầu -->
@@ -310,6 +310,9 @@
           </span>
         </div>
         <div class="stage-context-right">
+          <button type="button" class="btn btn-soft-aqua" id="btnOpenAiContextBar" title="Mở Cổng Chat AI Support Trực Tiếp — Tư vấn kịch bản Cold Call, SMS, Email & hỗ trợ sử dụng CRM">
+            🤖 AI Support
+          </button>
           <button type="button" class="btn btn-ghost" id="btnQuickOpenFollowMy" title="Mở nhanh danh sách khách hàng do bạn đang Take Care & Follow">
             🎯 Khách Của Tôi (<span id="myFollowQuickCount">0</span>)
           </button>
@@ -530,6 +533,9 @@
           </button>
           <button type="button" class="btn-big-mail" id="btnDrawerSendMail" title="Soạn & gửi Email trực tiếp từ info@simplemarketingus.com (Hostinger)">
             ✉️ Gửi Mail Công Ty
+          </button>
+          <button type="button" class="btn-big-ai" id="btnDrawerAskAi" title="Hỏi AI Support gợi ý kịch bản gọi, xử lý từ chối, soạn SMS & Email riêng cho khách hàng này">
+            🤖 Hỏi AI Chốt Khách Này
           </button>
         </div>
       </div>
@@ -1477,6 +1483,117 @@
     </div>
   </div>
 
+  <!-- CỔNG CHAT AI SUPPORT TRỰC TIẾP (FLOATING BUBBLE + LIVE CHAT PORTAL) -->
+  <button
+    type="button"
+    id="aiSupportFab"
+    class="ai-support-fab"
+    aria-label="Mở Cổng Chat AI Support Trực Tiếp"
+    title="Chat trực tiếp với Trợ lý AI Support (Kịch bản Cold Call, Xử lý từ chối, Soạn SMS/Email & Hỗ trợ CRM)"
+  >
+    <span class="ai-fab-icon">🤖</span>
+    <span class="ai-fab-text">AI Support</span>
+    <span class="ai-fab-live-dot" aria-hidden="true"></span>
+  </button>
+
+  <section
+    id="aiSupportPanel"
+    class="ai-support-panel"
+    role="dialog"
+    aria-label="Cổng Chat AI Support Trực Tiếp"
+    hidden
+  >
+    <!-- Header Cổng Chat AI -->
+    <header class="ai-panel-header">
+      <div class="ai-brand-block">
+        <div class="ai-avatar-badge" aria-hidden="true">🤖</div>
+        <div class="ai-brand-titles">
+          <div class="ai-title-line">
+            <strong>AI Support Trực Tiếp</strong>
+            <span id="aiEngineStatusPill" class="ai-status-pill">🟢 Trực tuyến 24/7</span>
+          </div>
+          <span class="ai-subtitle-text">Trợ lý Chốt Sale Tiệm Nail Mỹ &amp; Hỗ trợ Simple CRM</span>
+        </div>
+      </div>
+
+      <div class="ai-header-controls">
+        <button type="button" class="ai-hdr-btn" id="btnToggleAiSettings" title="Kết nối Google Gemini / OpenAI API nâng cao">⚙️</button>
+        <button type="button" class="ai-hdr-btn" id="btnExpandAiPanel" title="Mở rộng / Thu nhỏ khung chat">⛶</button>
+        <button type="button" class="ai-hdr-btn" id="btnClearAiChat" title="Làm mới cuộc trò chuyện">🗑️</button>
+        <button type="button" class="ai-hdr-btn ai-hdr-close" id="btnCloseAiPanel" title="Thu gọn cửa sổ chat (Esc)">✕</button>
+      </div>
+    </header>
+
+    <!-- Khối Cấu hình Kết nối Cloud AI (Ẩn mặc định, mở khi bấm ⚙️) -->
+    <div id="aiSettingsBox" class="ai-settings-box" hidden>
+      <div class="ai-settings-title">⚡ Chế độ Động cơ AI Support</div>
+      <div class="ai-settings-grid">
+        <div class="ai-cfg-field">
+          <label for="aiProviderSelect">Nguồn trí tuệ AI</label>
+          <select id="aiProviderSelect">
+            <option value="auto">✨ Tự động (Ưu tiên Cloud AI nếu có Key + Smart CRM AI tích hợp sẵn)</option>
+            <option value="gemini">💎 Google Gemini AI (gemini-2.5-flash / 2.0-flash)</option>
+            <option value="openai">🧠 OpenAI ChatGPT (gpt-4o-mini)</option>
+            <option value="builtin">⚡ Smart CRM AI Nội Bộ (0 cần API Key • Phản hồi tức thì)</option>
+          </select>
+        </div>
+        <div class="ai-cfg-field">
+          <label for="aiApiKeyInput">🔑 API Key (Tùy chọn — Lưu bảo mật cho đội Sale)</label>
+          <input type="password" id="aiApiKeyInput" placeholder="Dán Gemini API Key (AIza...) hoặc OpenAI Key (sk-...) nếu muốn..." autocomplete="off" />
+        </div>
+      </div>
+      <div class="ai-settings-foot">
+        <span id="aiSettingsSavedHint" class="ai-cfg-hint">💡 Mặc định đã hoạt động ngay 100% không cần Key! Nếu gắn Gemini/OpenAI Key, hệ thống sẽ kết hợp thêm AI đám mây.</span>
+        <button type="button" class="btn btn-soft-blue btn-xs" id="btnSaveAiSettings">💾 Lưu cấu hình AI</button>
+      </div>
+    </div>
+
+    <!-- Thanh Ngữ Cảnh Trực Tiếp (Tự nhận diện Khách hàng đang mở hoặc tìm chọn khách) -->
+    <div class="ai-context-bar" id="aiContextBar">
+      <div class="ai-ctx-main">
+        <span class="ai-ctx-dot"></span>
+        <span id="aiContextLabel" class="ai-ctx-text">📊 Đang kết nối dữ liệu thực Simple CRM (7.445+ SĐT)</span>
+      </div>
+      <div class="ai-ctx-actions">
+        <button type="button" class="ai-ctx-btn" id="btnPickAiLead" title="Chọn 1 khách hàng cụ thể để AI soạn kịch bản / SMS / Email riêng">🎯 Chọn khách</button>
+        <button type="button" class="ai-ctx-btn ai-ctx-clear" id="btnClearAiLead" hidden title="Bỏ ghim khách hàng hiện tại">✕</button>
+      </div>
+    </div>
+
+    <!-- Ô tìm nhanh khách hàng gắn vào ngữ cảnh Chat AI -->
+    <div id="aiLeadPickerBox" class="ai-lead-picker-box" hidden>
+      <input type="text" id="aiLeadSearchInput" placeholder="🔍 Nhập SĐT, Tên tiệm hoặc Chủ tiệm để gắn vào Chat AI..." autocomplete="off" />
+      <div id="aiLeadSearchResults" class="ai-lead-results"></div>
+    </div>
+
+    <!-- Thanh Gợi Ý Câu Hỏi 1-Chạm -->
+    <div class="ai-quick-chips" id="aiQuickChips" aria-label="Gợi ý câu hỏi nhanh">
+      <button type="button" class="ai-qchip" data-aiprompt="Gợi ý kịch bản mở lời Cold Call ngắn gọn, thân thiện cho chủ tiệm Nail Mỹ">📞 Kịch bản Cold Call</button>
+      <button type="button" class="ai-qchip" data-aiprompt="Khách chê giá cao hoặc bảo đang dùng dịch vụ bên khác rồi thì xử lý từ chối thế nào để chốt?">🛡️ Xử lý từ chối</button>
+      <button type="button" class="ai-qchip" data-aiprompt="Soạn tin nhắn SMS gửi bảng giá các gói Simple Marketing US sau cuộc gọi">💬 Soạn SMS bảng giá</button>
+      <button type="button" class="ai-qchip" data-aiprompt="Soạn Email tiếng Anh chuẩn Mỹ giới thiệu gói 50 Google Reviews $149 bảo hành vĩnh viễn">✉️ Soạn Email mẫu Mỹ</button>
+      <button type="button" class="ai-qchip" data-aiprompt="Phân tích khung giờ Mỹ ngay lúc này: Bang nào đang mở cửa vắng khách dễ bắt máy nhất?">⏰ Giờ vàng gọi Mỹ</button>
+      <button type="button" class="ai-qchip" data-aiprompt="Báo cáo nhanh hiệu suất gọi hôm nay, khách hẹn gọi lại và tình hình đội Sale Leon & Sully">📊 Báo cáo hiệu suất</button>
+      <button type="button" class="ai-qchip" data-aiprompt="Hướng dẫn nhanh các tính năng trên Simple CRM (Auto-Routing, Tạo Invoice, Mail Hostinger, Kho Ảnh)">❓ Hướng dẫn CRM</button>
+    </div>
+
+    <!-- Danh sách tin nhắn Chat trực tiếp -->
+    <div id="aiMessagesList" class="ai-messages-list" aria-live="polite"></div>
+
+    <!-- Khung nhập tin nhắn Chat -->
+    <form id="aiChatForm" class="ai-composer-bar">
+      <textarea
+        id="aiChatInput"
+        rows="1"
+        placeholder="Nhập câu hỏi cho AI Support (VD: Khách đang bận hẹn thứ 2, soạn giúp SMS...) — Enter để gửi"
+        aria-label="Nhập nội dung chat với AI Support"
+      ></textarea>
+      <button type="submit" id="btnSendAiMsg" class="btn-ai-send" title="Gửi tin nhắn (Enter)">
+        <span>Gửi</span> 🚀
+      </button>
+    </form>
+  </section>
+
   <!-- TOAST AUTO-ROUTING GÓC MÀN HÌNH + NÚT HOÀN TÁC 5 GIÂY -->
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
@@ -1484,12 +1601,13 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
   <script src="js/firebase-config.js"></script>
-  <script src="js/mail-config.js?v=20261229d"></script>
+  <script src="js/mail-config.js?v=20261229e"></script>
   <script src="js/xlsx.full.min.js"></script>
   <script src="js/us-area-codes.js"></script>
   <script src="js/seed-phones.js"></script>
-  <script src="js/db.js?v=20261229d"></script>
+  <script src="js/db.js?v=20261229e"></script>
   <script src="js/push-reminder.js"></script>
-  <script src="js/app.js?v=20261229d"></script>
+  <script src="js/ai-support.js?v=20261229e"></script>
+  <script src="js/app.js?v=20261229e"></script>
 </body>
 </html>

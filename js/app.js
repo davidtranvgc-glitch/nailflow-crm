@@ -2542,6 +2542,7 @@
     el.drawerNoteInput.value = "";
     renderDrawerContent();
     renderTablePage();
+    if (window.SimpleCRMAISupport) window.SimpleCRMAISupport.notifyDrawerChanged();
   }
 
   function closeCallDrawer() {
@@ -2550,6 +2551,7 @@
     el.callDrawer.classList.remove("open");
     el.callDrawer.setAttribute("aria-hidden", "true");
     renderTablePage();
+    if (window.SimpleCRMAISupport) window.SimpleCRMAISupport.notifyDrawerChanged();
   }
 
   function navigateDrawerLead(direction) {
@@ -4647,6 +4649,7 @@
       } else if (e.key === "Escape") {
         if (el.galleryLightbox && !el.galleryLightbox.hidden) closeGalleryLightbox();
         else if (el.galleryModalBackdrop && !el.galleryModalBackdrop.hidden) closeGalleryModal();
+        else if (window.SimpleCRMAISupport && window.SimpleCRMAISupport.isOpen()) window.SimpleCRMAISupport.closePanel();
         else if (!el.wonModalBackdrop.hidden) cancelClosedWonModal();
         else if (el.mailModalBackdrop && !el.mailModalBackdrop.hidden) closeHostingerMailModal();
         else if (el.invoiceModalBackdrop && !el.invoiceModalBackdrop.hidden) closeInvoiceGeneratorModal();
@@ -5252,6 +5255,58 @@
             snoozeLeadCallback(leadId, mins);
           },
           onStatusChange: renderPushStatusUI
+        });
+      }
+
+      // Khởi tạo Cổng Chat AI Support Trực Tiếp gắn ngữ cảnh thực của Simple CRM
+      if (window.SimpleCRMAISupport) {
+        window.SimpleCRMAISupport.init({
+          getAllLeads: () => state.allLeads,
+          getLeadById: (id) => state.leadMap.get(id) || null,
+          getActiveDrawerLeadId: () => state.activeDrawerLeadId,
+          getRepName: () => window.NailCRMDB.getRepName(),
+          toast: (msg) => showSimpleToast(msg),
+          openCallDrawer: (id) => openCallDrawer(id),
+          openInvoice: (id) => openInvoiceGeneratorModal(id || state.activeDrawerLeadId),
+          openGallery: () => openGalleryModal(false),
+          jumpToTab: (tabKey) => {
+            if (STAGES[tabKey]) {
+              state.activeTab = tabKey;
+              state.currentPage = 1;
+              applyFiltersAndRender();
+            }
+          },
+          jumpToDueToday: () => {
+            state.onlyDueToday = true;
+            if (state.activeTab === "raw" || state.activeTab === "won" || state.activeTab === "lost") {
+              state.activeTab = "callback";
+            }
+            state.currentPage = 1;
+            applyFiltersAndRender();
+          },
+          openLeadAndPrefillNote: (leadId, noteText) => {
+            openCallDrawer(leadId);
+            if (el.drawerNoteInput) {
+              el.drawerNoteInput.value = noteText || "";
+              el.drawerNoteInput.focus();
+            }
+            showSimpleToast("📝 Đã điền nội dung AI vào ô Ghi chú cuộc gọi!");
+          },
+          openMailWithDraft: async (draft) => {
+            await openHostingerMailModal({
+              leadId: draft.leadId || state.activeDrawerLeadId || undefined,
+              template: "blank",
+              subjectOverride: draft.subject || undefined
+            });
+            if (draft.bodyText && el.mailEditorContent) {
+              const linesHtml = draft.bodyText
+                .split(/\n/)
+                .map((ln) => (ln.trim() ? `<div>${escapeHtml(ln)}</div>` : `<div><br></div>`))
+                .join("");
+              el.mailEditorContent.innerHTML = `<div style="font-family:Segoe UI,Arial,sans-serif;font-size:14.5px;color:#111827;line-height:1.6;">${linesHtml}</div>`;
+            }
+            showSimpleToast("✉️ Đã chuyển nội dung Email từ AI Support sang Mail Hostinger!");
+          }
         });
       }
 
