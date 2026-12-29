@@ -1066,7 +1066,10 @@
 
       let dealBanner = "";
       if (l.status === "won" && (l.dealValue > 0 || l.dealPackage)) {
-        dealBanner = `<div class="deal-won-banner">💰 ${formatCurrencyUSD(l.dealValue)} ${l.dealPackage ? "• " + escapeHtml(l.dealPackage) : ""}</div>`;
+        const fulfillHtml = window.NailFulfillmentBridge
+          ? window.NailFulfillmentBridge.renderFulfillmentBadgeHtml(l, true)
+          : "";
+        dealBanner = `<div class="deal-won-banner">💰 ${formatCurrencyUSD(l.dealValue)} ${l.dealPackage ? "• " + escapeHtml(l.dealPackage) : ""}</div>${fulfillHtml}`;
       }
 
       let notePreview = "";
@@ -1374,6 +1377,13 @@
       lead.email = options.wonPayload.email;
       lead.dealValue = options.wonPayload.dealValue;
       lead.dealPackage = options.wonPayload.dealPackage;
+      lead.paymentStatus = options.wonPayload.paymentStatus || "Đã thanh toán";
+      if (options.wonPayload.googleMapsUrl) {
+        lead.googleMapsUrl = options.wonPayload.googleMapsUrl;
+      }
+      if (options.wonPayload.handoverNote) {
+        lead.handoverNote = options.wonPayload.handoverNote;
+      }
       lead.wonAt = nowIso;
     }
 
@@ -1581,6 +1591,11 @@
     state.pendingWonContext = null;
     el.wonModalBackdrop.hidden = true;
 
+    const paymentStatusEl = document.getElementById("wonPaymentStatusSelect");
+    const mapsUrlEl = document.getElementById("wonMapsUrlInput");
+    const paymentStatus = paymentStatusEl ? paymentStatusEl.value : "Đã thanh toán";
+    const googleMapsUrl = mapsUrlEl ? mapsUrlEl.value.trim() : "";
+
     await executeAutoRoute(lead, "won", {
       explicitNote: fullWonNote,
       incrementCall: lead.status !== "won",
@@ -1589,9 +1604,21 @@
         ownerName,
         email,
         dealValue,
-        dealPackage
+        dealPackage,
+        paymentStatus,
+        googleMapsUrl,
+        handoverNote: extraNote
       }
     });
+
+    if (window.NailFulfillmentBridge) {
+      window.NailFulfillmentBridge.pushClosedWonDeal(lead, {
+        paymentStatus,
+        googleMapsUrl,
+        handoverNote: extraNote
+      });
+      showSimpleToast("🚀 Đã tự động bàn giao hồ sơ chốt sang Cột 1 CRM Vận Hành!");
+    }
 
     if (shouldOpenInvoice) {
       openInvoiceGeneratorModal(lead.id);
@@ -2619,6 +2646,10 @@
       el.drawerDealBox.hidden = false;
       el.drawerDealValueText.textContent = formatCurrencyUSD(lead.dealValue);
       el.drawerDealPkgText.textContent = lead.dealPackage || "";
+      const fSlot = document.getElementById("drawerFulfillmentStatusSlot");
+      if (fSlot && window.NailFulfillmentBridge) {
+        fSlot.innerHTML = window.NailFulfillmentBridge.renderFulfillmentBadgeHtml(lead, false);
+      }
     } else {
       el.drawerDealBox.hidden = true;
     }
@@ -5310,14 +5341,44 @@
         });
       }
 
-      // Hỗ trợ mở thẳng khách hàng nếu người dùng click từ OS Push Notification (?openLead=...)
+      // Hỗ trợ mở thẳng khách hàng từ Push Notification (?openLead=...) hoặc liên kết ngược từ CRM Vận Hành (#lead=...)
       const urlParams = new URLSearchParams(window.location.search);
-      const openLeadParam = urlParams.get("openLead");
+      const hashLeadId = (window.location.hash || "").startsWith("#lead=")
+        ? decodeURIComponent(window.location.hash.replace("#lead=", "").trim())
+        : "";
+      const openLeadParam = urlParams.get("openLead") || hashLeadId;
       if (openLeadParam && state.leadMap.has(openLeadParam)) {
         const target = state.leadMap.get(openLeadParam);
         state.activeTab = target.status;
         applyFiltersAndRender();
         openCallDrawer(target.id);
+      }
+
+      // Lắng nghe đồng bộ ngược theo thời gian thực từ CRM Vận Hành (tiến độ, thanh toán, Upsell doanh số)
+      if (window.NailFulfillmentBridge) {
+        window.NailFulfillmentBridge.onReverseUpdate(async (snap) => {
+          if (snap) {
+            let hit = snap.external_lead_id ? state.leadMap.get(snap.external_lead_id) : null;
+            if (!hit && snap.normalizedPhone) {
+              hit = state.phoneMap.get(snap.normalizedPhone) || null;
+            }
+            if (hit) {
+              hit.fulfillment = snap;
+              if (snap.salonName) hit.salonName = snap.salonName;
+              if (snap.ownerName) hit.ownerName = snap.ownerName;
+              if (snap.email) hit.email = snap.email;
+              if (snap.dealValue > 0) hit.dealValue = snap.dealValue;
+              if (snap.dealPackage) hit.dealPackage = snap.dealPackage;
+              enrichLeadRuntime(hit);
+              await window.NailCRMDB.putLead(hit);
+            }
+          }
+          refreshDashboardAndTabs(["won", "follow"]);
+          renderTablePage();
+          if (state.activeDrawerLeadId) {
+            renderDrawerContent();
+          }
+        });
       }
     } catch (err) {
       console.error("Boot error:", err);

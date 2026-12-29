@@ -75,8 +75,12 @@
         </div>
       </div>
 
-      <!-- Cụm nút Thao tác: Tạo Invoice, Mail Hostinger, Kho Ảnh, Đội Sale, Thông báo đẩy, Chia sẻ Link Online & Quản lý Data -->
+      <!-- Cụm nút Thao tác: CRM Vận Hành, Tạo Invoice, Mail Hostinger, Kho Ảnh, Đội Sale, Thông báo đẩy, Chia sẻ Link Online & Quản lý Data -->
       <div class="header-actions">
+        <button type="button" class="btn btn-soft-emerald" id="btnOpenFulfillmentHeader" title="Mở sang ứng dụng Simple CRM Vận Hành & CSKH (Đồng bộ 2 chiều tự động khách đã chốt)">
+          🚀 <span>CRM Vận Hành</span>
+        </button>
+
         <button type="button" class="btn btn-invoice-header" id="btnOpenInvoiceHeader" title="Mở công cụ Simple Marketing US - Tạo Invoice Chuẩn Mỹ (PDF & Ảnh)">
           🧾 <span>Tạo Invoice</span>
         </button>
@@ -591,6 +595,7 @@
           <div class="drawer-deal-info">
             <span>🎉 Hợp đồng đã chốt: <strong id="drawerDealValueText">$0</strong></span>
             <span id="drawerDealPkgText" class="drawer-deal-pkg"></span>
+            <div id="drawerFulfillmentStatusSlot"></div>
           </div>
           <div class="drawer-deal-actions">
             <button type="button" class="btn-edit-deal btn-deal-invoice" id="btnCreateWonInvoice">🧾 Xuất Invoice</button>
@@ -855,8 +860,22 @@
           </div>
         </div>
 
+        <div class="form-row-2">
+          <div class="form-field">
+            <label for="wonPaymentStatusSelect">💳 Trạng thái thanh toán (Bàn giao Vận Hành)</label>
+            <select id="wonPaymentStatusSelect">
+              <option value="Đã thanh toán">✓ Đã thanh toán</option>
+              <option value="Chờ thanh toán">⏳ Chờ thanh toán</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="wonMapsUrlInput">📍 Link Google Maps tiệm (Tùy chọn)</label>
+            <input type="url" id="wonMapsUrlInput" placeholder="https://maps.google.com/..." />
+          </div>
+        </div>
+
         <div class="form-field">
-          <label for="wonNoteInput">📝 Ghi chú bàn giao / Thanh toán</label>
+          <label for="wonNoteInput">📝 Ghi chú bàn giao Vận Hành (Tự gộp kèm lịch sử gọi &amp; thẻ tính cách khách)</label>
           <textarea id="wonNoteInput" rows="2" placeholder="VD: Khách chuyển Zelle, hẹn thứ 3 triển khai..."></textarea>
         </div>
 
@@ -1672,6 +1691,7 @@
   <script src="js/push-reminder.js"></script>
   <script src="js/sales-knowledge.js?v=20261229i"></script>
   <script src="js/ai-support.js?v=20261229i"></script>
-  <script src="js/app.js?v=20261229i"></script>
+  <script src="js/fulfillment-bridge.js?v=20261230a"></script>
+  <script src="js/app.js?v=20261230a"></script>
 </body>
 </html>
