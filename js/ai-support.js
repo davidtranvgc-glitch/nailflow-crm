@@ -1,27 +1,26 @@
 // ==========================================================================
-// Simple CRM — Live AI Support Chat Portal Engine (Straight Line Persuasion™ Edition)
-// Tích hợp kép:
-//   1. Smart CRM Context + Straight Line Persuasion AI (Hoạt động ngay 100%, 0 cần Key,
-//      đã nạp trọn bộ "Way of the Wolf" & "Straight Line Persuasion™ Action Book"
-//      của Jordan Belfort + kết nối trực tiếp 7.445+ SĐT Tiệm Nail Mỹ)
-//   2. Cloud Generative AI (Google Gemini 2.5/2.0 Flash, OpenAI GPT-4o-mini, Groq)
-//      kết hợp RAG Truy xuất Kho Tri Thức Kỹ Năng Sale theo từng câu hỏi
+// Simple CRM — Live AI Support Chat Portal Engine
+// 1. Kết nối trực tiếp tài khoản Google Gemini AI Ultra / 2.5 Pro (đọc cả PDF & Ảnh)
+//    kèm chế độ Nội bộ tức thì (luôn trả lời mượt ngay cả khi chưa dán mã kết nối)
+// 2. Cổng nạp tài liệu AI Training đa định dạng: PDF, Word (.docx/.doc), Ảnh (+ Ctrl+V), Excel, TXT
+// 3. Văn phong tự nhiên như đồng nghiệp thực chiến ngồi cạnh: vào thẳng vấn đề,
+//    lời thoại đời thường dễ đọc nguyên văn cho chủ tiệm Nail, không học thuật sách vở
 // ==========================================================================
 (function () {
   "use strict";
 
-  const LS_AI_HISTORY = "simplecrm_ai_chat_history_v2";
-  const LS_AI_PROVIDER = "simplecrm_ai_provider_v1";
+  const LS_AI_HISTORY = "simplecrm_ai_chat_history_v3";
+  const LS_AI_PROVIDER = "simplecrm_ai_provider_v2";
   const LS_AI_LOCAL_KEY = "simplecrm_ai_local_key_v1";
   const LS_AI_EXPANDED = "simplecrm_ai_expanded_v1";
 
   const PACKAGES = [
-    { name: "Google Business Review Growth — 50 Reviews", price: 149, short: "50 Google Reviews 5 sao thật (Bảo hành vĩnh viễn Lifetime Non-Drop)" },
-    { name: "Google Business Review Growth — 100 Reviews", price: 279, short: "100 Google Reviews 5 sao thật (Bảo hành vĩnh viễn Lifetime Non-Drop)" },
-    { name: "Nail Salon Solution — 3 Months Package", price: 397, short: "Gói Marketing Tiệm Nail toàn diện 3 tháng" },
-    { name: "Custom Website Design & Local SEO Setup", price: 499, short: "Thiết kế Website chuẩn Mỹ + Tối ưu Top Google Maps" },
-    { name: "Nail Salon Solution — 6 Months + Ello POS", price: 749, short: "Gói 6 tháng + Tặng kèm hệ thống Ello POS Check-in" },
-    { name: "Nail Salon Solution — 12 Months + Ello POS", price: 1399, short: "Gói VIP 12 tháng + Hệ thống Ello POS trọn gói" }
+    { name: "50 Google Reviews 5 sao thật", price: 149, short: "Bảo hành vĩnh viễn không tụt, không hợp đồng tháng (dễ chốt mở hàng nhất)" },
+    { name: "100 Google Reviews 5 sao thật", price: 279, short: "Bảo hành vĩnh viễn không tụt, kéo mạnh điểm sao trên Google Maps" },
+    { name: "Gói Marketing Tiệm Nail 3 tháng", price: 397, short: "Chăm sóc tổng thể Google Maps & hút khách khu vực 3 tháng" },
+    { name: "Thiết kế Website chuẩn Mỹ & SEO Maps", price: 499, short: "Làm Web sang chuẩn tiệm Mỹ + tối ưu lên Top tìm kiếm khu vực" },
+    { name: "Gói 6 tháng + Tặng máy Ello POS", price: 749, short: "Chăm sóc Marketing 6 tháng kèm hệ thống Check-in khách hàng Ello POS" },
+    { name: "Gói VIP 12 tháng + Trọn bộ Ello POS", price: 1399, short: "Đồng hành trọn gói 1 năm + Hệ thống Ello POS đầy đủ" }
   ];
 
   let bridge = null;
@@ -30,7 +29,18 @@
   let actionPayloads = new Map();
   let pinnedLeadId = null;
   let isSending = false;
-  let serverAiInfo = { checked: false, baseUrl: "", cfgUrl: "", chatUrl: "", hasServerKey: false, serverProvider: "auto", maskedKey: "" };
+  let pendingUploadMeta = { fileType: "text", fileName: "", thumbDataUrl: "" };
+  let serverAiInfo = {
+    checked: false,
+    baseUrl: "",
+    cfgUrl: "",
+    chatUrl: "",
+    extractUrl: "",
+    hasServerKey: false,
+    serverProvider: "gemini_ultra",
+    maskedKey: "",
+    activeModel: ""
+  };
 
   function esc(str) {
     if (str === null || str === undefined) return "";
@@ -65,11 +75,13 @@
     const ids = [
       "aiSupportFab", "aiSupportPanel", "aiEngineStatusPill",
       "btnToggleAiSettings", "btnExpandAiPanel", "btnClearAiChat", "btnCloseAiPanel",
-      "aiSettingsBox", "aiProviderSelect", "aiApiKeyInput", "aiSettingsSavedHint", "btnSaveAiSettings",
+      "aiSettingsBox", "aiProviderSelect", "aiApiKeyInput", "btnOpenAiStudioKey",
+      "aiVerifyBadge", "aiSettingsSavedHint", "btnSaveAiSettings",
       "aiContextBar", "aiContextLabel", "btnToggleAiKnowledge", "aiKbCountBadge", "btnPickAiLead", "btnClearAiLead",
       "aiKnowledgeBox", "btnToggleAddKbForm", "btnCloseAiKnowledge",
-      "aiAddKbForm", "aiKbTitleInput", "aiKbFileInput", "aiKbContentInput", "btnCancelAddKb", "btnSaveCustomKb",
-      "aiKnowledgeList",
+      "aiAddKbForm", "aiKbTitleInput", "aiKbDropzone", "aiKbFileInput",
+      "aiKbParseStatus", "aiKbPreviewStrip", "aiKbContentInput",
+      "btnCancelAddKb", "btnSaveCustomKb", "aiKnowledgeList",
       "aiLeadPickerBox", "aiLeadSearchInput", "aiLeadSearchResults",
       "aiQuickChips", "aiMessagesList", "aiChatForm", "aiChatInput", "btnSendAiMsg",
       "btnOpenAiContextBar", "btnDrawerAskAi"
@@ -97,7 +109,7 @@
     if (lead) {
       const title = lead.salonName ? `${lead.salonName} • ${lead._formattedPhone}` : lead._formattedPhone;
       const st = lead.stateCode ? ` (${lead.stateCode})` : "";
-      dom.aiContextLabel.textContent = `🎯 Khách: ${title}${st}${lead.ownerName ? " — " + lead.ownerName : ""}`;
+      dom.aiContextLabel.textContent = `🎯 Đang xem: ${title}${st}${lead.ownerName ? " — " + lead.ownerName : ""}`;
       if (dom.btnClearAiLead) dom.btnClearAiLead.hidden = false;
     } else {
       const total = bridge ? bridge.getAllLeads().length : 7445;
@@ -111,8 +123,7 @@
   function updateKnowledgeBadge() {
     const kb = getKB();
     if (!kb || !dom.aiKbCountBadge) return;
-    const count = kb.getAllPlaybooks().length;
-    dom.aiKbCountBadge.textContent = String(count);
+    dom.aiKbCountBadge.textContent = String(kb.getAllPlaybooks().length);
   }
 
   function renderKnowledgeDrawer() {
@@ -123,14 +134,17 @@
 
     dom.aiKnowledgeList.innerHTML = list.map((pb) => {
       const delBtn = pb.isCustom
-        ? `<button type="button" class="ai-kb-del-btn" data-del-kb="${esc(pb.id)}" title="Xóa tài liệu bổ sung này">🗑️ Xóa</button>`
+        ? `<button type="button" class="ai-kb-del-btn" data-del-kb="${esc(pb.id)}" title="Xóa tài liệu này">🗑️ Xóa</button>`
+        : "";
+      const thumbHtml = pb.thumbDataUrl
+        ? `<div class="ai-kb-thumb-wrap"><img src="${esc(pb.thumbDataUrl)}" alt="${esc(pb.title)}" class="ai-kb-card-thumb" /></div>`
         : "";
       const principlesHtml = (pb.principles || []).map((p) => `<li>${esc(p)}</li>`).join("");
       const scriptHtml = pb.nailScript
         ? `<div class="ai-kb-script">${esc(pb.nailScript)}</div>`
         : "";
       return `
-        <article class="ai-kb-card">
+        <article class="ai-kb-card ${pb.isCustom ? "is-custom-doc" : ""}">
           <div class="ai-kb-card-top">
             <div class="ai-kb-title-wrap">
               <span class="ai-kb-icon">${esc(pb.icon || "📘")}</span>
@@ -140,13 +154,14 @@
               </div>
             </div>
             <div class="ai-kb-card-actions">
-              <button type="button" class="ai-kb-apply-btn" data-apply-kb="${esc(pb.id)}">⚡ Áp dụng</button>
+              <button type="button" class="ai-kb-apply-btn" data-apply-kb="${esc(pb.id)}">⚡ Dùng ngay</button>
               ${delBtn}
             </div>
           </div>
+          ${thumbHtml}
           <p class="ai-kb-summary">${esc(pb.summary)}</p>
           <details class="ai-kb-details">
-            <summary>Xem nguyên tắc cốt lõi &amp; mẫu thoại thực chiến</summary>
+            <summary>Xem chi tiết nội dung &amp; lời thoại mẫu</summary>
             <ul class="ai-kb-principles">${principlesHtml}</ul>
             ${scriptHtml}
           </details>
@@ -158,14 +173,14 @@
   async function detectAiServerBackend() {
     const candidates = [];
     if (window.location.protocol !== "file:") {
-      candidates.push({ base: "", cfg: "/api/ai-config", chat: "/api/ai-chat" });
-      candidates.push({ base: "", cfg: "api.php?action=ai_config", chat: "api.php?action=ai_chat" });
+      candidates.push({ base: "", cfg: "/api/ai-config", chat: "/api/ai-chat", extract: "/api/ai-extract" });
+      candidates.push({ base: "", cfg: "api.php?action=ai_config", chat: "api.php?action=ai_chat", extract: "api.php?action=ai_extract" });
     }
     const savedRelay = (localStorage.getItem("simplecrm_mail_relay_url") || "").trim().replace(/\/+$/, "");
     const defRelay = ((window.SIMPLECRM_MAIL_DEFAULT && window.SIMPLECRM_MAIL_DEFAULT.relayUrl) || "").trim().replace(/\/+$/, "");
     for (const r of [savedRelay, defRelay]) {
       if (r && /^https?:\/\//i.test(r)) {
-        candidates.push({ base: r, cfg: `${r}/api/ai-config`, chat: `${r}/api/ai-chat` });
+        candidates.push({ base: r, cfg: `${r}/api/ai-config`, chat: `${r}/api/ai-chat`, extract: `${r}/api/ai-extract` });
       }
     }
 
@@ -183,9 +198,11 @@
               baseUrl: c.base,
               cfgUrl: c.cfg,
               chatUrl: c.chat,
+              extractUrl: c.extract,
               hasServerKey: Boolean(data.hasServerKey),
-              serverProvider: data.provider || "auto",
-              maskedKey: data.maskedKey || ""
+              serverProvider: data.provider || "gemini_ultra",
+              maskedKey: data.maskedKey || "",
+              activeModel: ""
             };
             refreshEngineStatusPill();
             return;
@@ -197,18 +214,178 @@
     refreshEngineStatusPill();
   }
 
+  function hasActiveGeminiConnection() {
+    const pref = localStorage.getItem(LS_AI_PROVIDER) || serverAiInfo.serverProvider || "gemini_ultra";
+    if (pref === "builtin" || pref === "openai") return false;
+    const localKey = (localStorage.getItem(LS_AI_LOCAL_KEY) || "").trim();
+    if (localKey && localKey.startsWith("AIza")) return true;
+    if (serverAiInfo.hasServerKey) return true;
+    return false;
+  }
+
   function refreshEngineStatusPill() {
     if (!dom.aiEngineStatusPill) return;
-    const pref = localStorage.getItem(LS_AI_PROVIDER) || serverAiInfo.serverProvider || "auto";
+    const pref = localStorage.getItem(LS_AI_PROVIDER) || serverAiInfo.serverProvider || "gemini_ultra";
     const localKey = (localStorage.getItem(LS_AI_LOCAL_KEY) || "").trim();
     const hasCloud = pref !== "builtin" && (Boolean(localKey) || serverAiInfo.hasServerKey);
 
     if (hasCloud) {
-      const isOpenAi = pref === "openai" || (localKey && localKey.startsWith("sk-"));
-      dom.aiEngineStatusPill.textContent = isOpenAi ? "✨ GPT + Straight Line" : "✨ Gemini + Straight Line";
+      const isOpenAi = pref === "openai" || (localKey && (localKey.startsWith("sk-") || localKey.startsWith("gsk_")));
+      if (isOpenAi) {
+        dom.aiEngineStatusPill.textContent = "✨ GPT Cloud Live";
+      } else if (pref === "gemini_flash") {
+        dom.aiEngineStatusPill.textContent = "⚡ Gemini 2.5 Flash Live";
+      } else {
+        dom.aiEngineStatusPill.textContent = "💎 Gemini Ultra / Pro Live";
+      }
+      dom.aiEngineStatusPill.classList.add("is-connected");
+    } else if (pref === "builtin") {
+      dom.aiEngineStatusPill.textContent = "🟢 AI Nội Bộ Live";
+      dom.aiEngineStatusPill.classList.remove("is-connected");
     } else {
-      dom.aiEngineStatusPill.textContent = "🐺 Straight Line Live";
+      dom.aiEngineStatusPill.textContent = "💎 Bấm kết nối Gemini Ultra";
+      dom.aiEngineStatusPill.classList.remove("is-connected");
     }
+  }
+
+  // Gọi Gemini AI Ultra / Pro Vision để đọc chữ trong Ảnh & PDF Scan
+  async function extractWithGeminiMultimodal(req) {
+    if (!hasActiveGeminiConnection()) return null;
+    const localKey = (localStorage.getItem(LS_AI_LOCAL_KEY) || "").trim();
+
+    if (serverAiInfo.extractUrl) {
+      try {
+        const res = await fetch(serverAiInfo.extractUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            mimeType: req.mimeType,
+            base64Data: req.base64,
+            fileName: req.fileName || "",
+            apiKey: localKey || ""
+          })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.ok && data.text) return data.text;
+        }
+      } catch (e) {}
+    }
+
+    if (localKey && localKey.startsWith("AIza")) {
+      const prompt = "Trích xuất đầy đủ, rõ ràng toàn bộ nội dung chữ, kịch bản sale, bảng giá hoặc kiến thức trong hình ảnh/tài liệu này. Giữ nguyên ngôn ngữ gốc, đi thẳng vào nội dung, không bình luận thừa.";
+      for (const mName of ["gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash"]) {
+        try {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${mName}:generateContent?key=${encodeURIComponent(localKey)}`;
+          const res = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{
+                role: "user",
+                parts: [
+                  { text: prompt },
+                  { inline_data: { mime_type: req.mimeType, data: req.base64 } }
+                ]
+              }],
+              generationConfig: { temperature: 0.2, maxOutputTokens: 4096 }
+            })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            const txt = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts
+              ? data.candidates[0].content.parts.map((p) => p.text || "").join("")
+              : "";
+            if (txt && txt.trim()) return txt.trim();
+          }
+        } catch (e) {}
+      }
+    }
+    return null;
+  }
+
+  function setKbParseStatus(msg, isError) {
+    if (!dom.aiKbParseStatus) return;
+    if (!msg) {
+      dom.aiKbParseStatus.hidden = true;
+      dom.aiKbParseStatus.textContent = "";
+      dom.aiKbParseStatus.classList.remove("is-error");
+      return;
+    }
+    dom.aiKbParseStatus.hidden = false;
+    dom.aiKbParseStatus.textContent = msg;
+    dom.aiKbParseStatus.classList.toggle("is-error", Boolean(isError));
+  }
+
+  function renderKbPreviewThumb(thumbUrl, fileName) {
+    if (!dom.aiKbPreviewStrip) return;
+    if (!thumbUrl) {
+      dom.aiKbPreviewStrip.hidden = true;
+      dom.aiKbPreviewStrip.innerHTML = "";
+      return;
+    }
+    dom.aiKbPreviewStrip.hidden = false;
+    dom.aiKbPreviewStrip.innerHTML = `
+      <div class="ai-kb-preview-item">
+        <img src="${esc(thumbUrl)}" alt="${esc(fileName || "Ảnh tài liệu")}" />
+        <span>${esc(fileName || "Ảnh tài liệu đã nạp")}</span>
+      </div>
+    `;
+  }
+
+  async function handleTrainingFiles(fileList) {
+    const kb = getKB();
+    if (!kb || !fileList || fileList.length === 0) return;
+
+    const files = Array.from(fileList);
+    const extractedParts = [];
+    let firstTitle = "";
+    let firstType = "text";
+    let firstFileName = "";
+    let firstThumb = "";
+
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
+      const prefix = files.length > 1 ? `[File ${i + 1}/${files.length}] ` : "";
+      try {
+        setKbParseStatus(`${prefix}⏳ Đang đọc "${f.name}"...`, false);
+        const res = await kb.extractTrainingFile(f, {
+          onProgress: (pMsg) => setKbParseStatus(`${prefix}${pMsg}`, false),
+          geminiExtractFn: hasActiveGeminiConnection() ? extractWithGeminiMultimodal : null
+        });
+        if (!firstTitle) firstTitle = (f.name || "Tài liệu mới").replace(/\.[^.]+$/, "");
+        if (!firstFileName) firstFileName = f.name || "";
+        if (i === 0 && res.fileType) firstType = res.fileType;
+        if (!firstThumb && res.thumbDataUrl) firstThumb = res.thumbDataUrl;
+
+        if (res && res.text) {
+          extractedParts.push(files.length > 1 ? `--- [${f.name}] ---\n${res.text}` : res.text);
+        }
+      } catch (err) {
+        setKbParseStatus(`⚠️ Không đọc được file "${f.name}": ${err.message || err}`, true);
+        return;
+      }
+    }
+
+    pendingUploadMeta = {
+      fileType: firstType,
+      fileName: firstFileName,
+      thumbDataUrl: firstThumb
+    };
+
+    if (firstThumb) renderKbPreviewThumb(firstThumb, firstFileName);
+    if (dom.aiKbTitleInput && !dom.aiKbTitleInput.value.trim() && firstTitle) {
+      dom.aiKbTitleInput.value = firstTitle;
+    }
+
+    const joined = extractedParts.join("\n\n").trim();
+    if (dom.aiKbContentInput) {
+      const cur = dom.aiKbContentInput.value.trim();
+      dom.aiKbContentInput.value = cur ? `${cur}\n\n${joined}` : joined;
+    }
+
+    const charCount = joined.length.toLocaleString("vi-VN");
+    setKbParseStatus(`✅ Đã trích xuất xong ${files.length} file (${charCount} ký tự) — Bấm "Lưu vào bộ nhớ AI" để hoàn tất!`, false);
   }
 
   function getUSZonesSnapshot() {
@@ -240,24 +417,24 @@
       } catch (e) {}
 
       let status = "closed";
-      let advice = "Đang ngoài giờ mở cửa (Tránh gọi làm phiền chủ tiệm)";
+      let advice = "Đang tối/đêm bên Mỹ — đừng gọi giờ này, nên chuẩn bị danh sách hoặc gửi Email";
       const isWeekend = dayNum === 0 || dayNum === 5 || dayNum === 6;
       if (hour >= 9 && hour < 12) {
         status = "golden";
         advice = isWeekend
-          ? "Đầu giờ sáng cuối tuần — Mở lời 4 Giây sắc gọn trước khi khách đông"
-          : "🌟 GIỜ VÀNG BUỔI SÁNG — Tiệm vừa mở cửa, chủ tiệm rảnh dễ bắt máy nhất!";
+          ? "Sáng cuối tuần vừa mở cửa — gọi gọn lẹ 30–45 giây trước khi khách ập vào"
+          : "🌟 Khung giờ đẹp nhất buổi sáng — tiệm vừa mở cửa, chủ tiệm rảnh dễ nghe máy!";
       } else if (hour >= 12 && hour < 14) {
         status = "busy";
-        advice = "Giờ nghỉ trưa / Đang làm khách trưa — Nếu bận hãy xin gửi SMS";
+        advice = "Đang giờ trưa — nếu chủ tiệm vướng khách thì xin nhắn SMS trước";
       } else if (hour >= 14 && hour < 17) {
         status = isWeekend ? "busy" : "golden";
         advice = isWeekend
-          ? "Cuối tuần tiệm rất đông khách — Ưu tiên nhắn SMS hoặc hẹn Thứ 2-4"
-          : "🌟 GIỜ VÀNG BUỔI CHIỀU — Khung giờ vắng khách giữa chiều, chạy 3 Vòng lặp chốt đơn rất tốt!";
+          ? "Chiều cuối tuần tiệm rất đông — ưu tiên nhắn SMS hoặc hẹn qua Thứ 2–Thứ 4"
+          : "🌟 Khung giờ đẹp buổi chiều — tiệm vắng bớt khách, nói chuyện chốt gói rất dễ!";
       } else if (hour >= 17 && hour < 20) {
         status = "busy";
-        advice = "Giờ tan tầm Mỹ khách làm Nail đông — Gọi nhanh hoặc hẹn sáng mai 9:30";
+        advice = "Giờ khách Mỹ tan làm ghé làm móng đông — gọi ngắn hoặc hẹn sáng mai 9h30";
       }
       return { ...z, hour, timeStr, status, advice };
     });
@@ -312,60 +489,43 @@
     const kb = getKB();
     const kbPrompt = kb ? kb.buildCompactKnowledgePrompt(userText || "") : "";
 
-    let leadSection = "Hiện chưa ghim khách hàng cụ thể nào.";
+    let leadSection = "Chưa chọn khách cụ thể nào.";
     if (lead) {
-      const recentLogs = Array.isArray(lead.callLogs)
+      const recentLogs = Array.isArray(lead.callLogs) && lead.callLogs.length > 0
         ? lead.callLogs.slice(0, 4).map((g) => `- [${g.at}] (${g.by || "Sale"}): ${g.note}`).join("\n")
-        : "Chưa có lịch sử gọi.";
+        : "Chưa có ghi chú cuộc gọi nào.";
       leadSection = [
-        `KHÁCH HÀNG ĐANG ĐƯỢC HỖ TRỢ TRỰC TIẾP:`,
-        `- SĐT Mỹ: ${lead._formattedPhone} (gốc: ${lead.phone})`,
-        `- Tên tiệm Nail: ${lead.salonName || "(Chưa biết tên tiệm)"}`,
-        `- Chủ tiệm: ${lead.ownerName || "(Chưa biết tên chủ)"}`,
-        `- Email: ${lead.email || "(Chưa có email)"}`,
-        `- Bang / Khu vực: ${lead.stateCode || ""} — ${lead.region || ""}`,
-        `- Trạng thái hiện tại: ${lead.status} | Sale phụ trách: ${lead.assignedTo || "Chưa gán"}`,
-        `- Số lần đã gọi: ${lead.callCount || 0} | Thẻ Quick Tags: ${(lead.tags || []).join(", ") || "Không"}`,
-        `- Lịch hẹn gọi lại: ${lead.followUpAt || "Chưa hẹn"}`,
-        lead.dealValue ? `- Hợp đồng đã chốt: $${lead.dealValue} (${lead.dealPackage || ""})` : "",
-        `- Lịch sử trao đổi gần đây:\n${recentLogs}`
+        `KHÁCH HÀNG ĐANG TRAO ĐỔI:`,
+        `- SĐT: ${lead._formattedPhone} | Tiệm: ${lead.salonName || "(Chưa rõ tên tiệm)"} | Chủ tiệm: ${lead.ownerName || "(Chưa rõ tên)"}`,
+        `- Email: ${lead.email || "(Chưa có)"} | Khu vực: ${lead.stateCode || ""} ${lead.region || ""}`,
+        `- Trạng thái: ${lead.status} | Sale phụ trách: ${lead.assignedTo || "Chưa gán"} | Đã gọi: ${lead.callCount || 0} lần`,
+        lead.dealValue ? `- Đã chốt: $${lead.dealValue} (${lead.dealPackage || ""})` : "",
+        `- Lịch sử gọi gần đây:\n${recentLogs}`
       ].filter(Boolean).join("\n");
     }
 
     return [
-      `Bạn là "Trợ Lý AI Support — Simple CRM", bậc thầy huấn luyện chốt Sale Cold Call theo hệ thống Bán Hàng Đường Thẳng (Straight Line Persuasion™ & Way of the Wolf của Jordan Belfort) chuyên biệt cho thị trường Tiệm Nail tại Mỹ của công ty Simple Marketing US.`,
-      `Người đang chat với bạn là nhân viên Sale: ${rep}.`,
+      `Bạn là người đồng nghiệp chốt sale thực chiến lâu năm tại Simple Marketing US, đang ngồi cạnh hỗ trợ trực tiếp cho ${rep} trên hệ thống Simple CRM.`,
       ``,
-      `THÔNG TIN DỊCH VỤ & BẢNG GIÁ CHUẨN CỦA SIMPLE MARKETING US:`,
-      `- Công ty: Simple Marketing US | Hotline Mỹ: 713-972-6667 | Email: info@simplemarketingus.com | Web: www.simplemarketingus.com`,
-      `- Cam kết vàng hạ Ngưỡng Hành Động (Lower Action Threshold): Không hợp đồng ràng buộc (No Contract), Không phí ẩn (No Hidden Fees), Không phí hủy (No Cancellation Fees).`,
-      `- Các gói sản phẩm chủ lực:`,
-      `  1. Google Business Review Growth (50 Reviews 5 sao thật, bảo hành Lifetime Non-Drop vĩnh viễn không tụt): $149 USD (Gói mồi "Start off small" dễ chốt nhất!)`,
-      `  2. Google Business Review Growth (100 Reviews 5 sao thật, bảo hành vĩnh viễn): $279 USD`,
-      `  3. Nail Salon Solution - 3 Months Package (Marketing tổng thể tiệm Nail 3 tháng): $397 USD`,
-      `  4. Custom Website Design & Local SEO Setup (Thiết kế Web chuẩn Mỹ & đẩy Top Google Maps): $499 USD`,
-      `  5. Nail Salon Solution - 6 Months + Ello POS: $749 USD`,
-      `  6. Nail Salon Solution - 12 Months + Ello POS: $1,399 USD`,
-      `- Thanh toán: Option 1 qua link Payoneer/QR (Card/Bank Debit) hoặc Option 2 chuyển khoản ACH Citibank (Beneficiary: Truong Pham Phu).`,
+      `QUY TẮC VĂN PHONG BẮT BUỘC (QUAN TRỌNG NHẤT):`,
+      `1. Nói chuyện tự nhiên 100% như con người ngoài đời, gần gũi, ngắn gọn và VÀO THẲNG VẤN ĐỀ NGAY CÂU ĐẦU TIÊN.`,
+      `2. TUYỆT ĐỐI KHÔNG nói giọng học thuật, sách vở hay máy móc. KHÔNG mở bài rườm rà, KHÔNG nhắc tên sách, chương, mô hình, và KHÔNG chèn các từ tiếng Anh kỹ thuật trong ngoặc như (Deflection), (Looping), (Trigger Words), (Action Threshold), (Future Pacing), (Virtually), (Reasonable Man) vào câu trả lời hay kịch bản thoại.`,
+      `3. Khi viết câu nói mẫu cho Sale nói với chủ tiệm Nail: hãy viết đúng lời ăn tiếng nói tự nhiên của người Việt làm nghề Nail tại Mỹ (xưng "em - anh/chị", trơn tru để đọc nguyên văn lên điện thoại được ngay, dùng từ thực tế như khách Mỹ trắng, khách walk-in, đầu tuần Thứ 2–Thứ 4 vắng khách, bộ móng bột, review tụt, không hợp đồng tháng).`,
+      `4. Khi viết Email/SMS tiếng Anh cho chủ tiệm Mỹ: viết ngắn gọn, lịch sự, tự nhiên đúng kiểu người Mỹ giao tiếp công việc hàng ngày.`,
+      ``,
+      `DỊCH VỤ & BẢNG GIÁ CỦA SIMPLE MARKETING US:`,
+      `- Hotline Mỹ: 713-972-6667 | Email: info@simplemarketingus.com | Web: www.simplemarketingus.com | Trụ sở: Houston, Texas.`,
+      `- Điểm mạnh cốt lõi giúp khách yên tâm: Không hợp đồng ràng buộc tháng (No Contract), không phí ẩn, không phí hủy, đánh giá 5 sao thật bảo hành vĩnh viễn không tụt (Lifetime Non-Drop).`,
+      `- Các gói: 50 Google Reviews ($149 - gói nhỏ dễ mở hàng nhất) • 100 Google Reviews ($279) • Marketing tổng thể 3 tháng ($397) • Thiết kế Website chuẩn Mỹ + SEO Maps ($499) • Gói 6 tháng + tặng máy Ello POS ($749) • Gói 12 tháng + Ello POS ($1,399).`,
       ``,
       kbPrompt,
       ``,
-      `DỮ LIỆU THỜI GIAN THỰC TRÊN SIMPLE CRM NGAY LÚC NÀY:`,
-      `- Tổng data: ${stats.total} SĐT | Kho Data Mới: ${stats.counts.raw} | Gọi lại sau: ${stats.counts.callback} | Ít tiềm năng: ${stats.counts.low} | Warm Leads: ${stats.counts.warm} | Hot Leads: ${stats.counts.hot} | Closed Won: ${stats.counts.won} (Doanh thu: $${stats.wonRevenue})`,
-      `- Cuộc gọi hôm nay: ${stats.callsToday} | Cần gọi lại hôm nay/quá hẹn: ${stats.dueToday} | Tỷ lệ chốt: ${stats.convRate}%`,
-      `- Giờ Mỹ hiện tại: ${zones.map((z) => `${z.code}: ${z.timeStr} (${z.advice})`).join(" | ")}`,
+      `SỐ LIỆU CRM HIỆN TẠI:`,
+      `- Tổng: ${stats.total} SĐT | Mới: ${stats.counts.raw} | Gọi lại: ${stats.counts.callback} | Warm: ${stats.counts.warm} | Hot: ${stats.counts.hot} | Đã chốt: ${stats.counts.won} ($${stats.wonRevenue})`,
+      `- Hôm nay đã gọi: ${stats.callsToday} cuộc | Khách đến hẹn gọi lại hôm nay: ${stats.dueToday}`,
+      `- Giờ bên Mỹ lúc này: ${zones.map((z) => `${z.code} ${z.timeStr} (${z.advice})`).join(" | ")}`,
       ``,
-      leadSection,
-      ``,
-      `CÁC TÍNH NĂNG CỦA HỆ THỐNG SIMPLE CRM:`,
-      `- 7 trang Pipeline tự động chuyển trang (Auto-Routing) kèm nút Hoàn tác 5 giây.`,
-      `- Đội Sale (Leon & Sully): giao data hàng loạt & tab "🎯 Sale Xem Lại & Follow".`,
-      `- Tạo Invoice PDF chuẩn Mỹ ("🧾 Tạo Invoice") tự động điền thông tin khách và chuyển thẳng sang "✉️ Mail Hostinger" (gửi từ info@simplemarketingus.com, tự lưu vào Sent, hỗ trợ dán Ctrl+V ảnh QR vào Option 1).`,
-      `- "🖼️ Kho Ảnh": tạo thư mục phân loại Poster/Ảnh sản phẩm, kéo thả hoặc Ctrl+V dán ảnh, Copy ảnh gửi Zalo/SMS hoặc đính kèm thẳng vào Mail Hostinger.`,
-      ``,
-      `QUY TẮC TRẢ LỜI:`,
-      `- Trả lời bằng tiếng Việt sắc bén, thực chiến, đúng tinh thần Sói Già Phố Wall có đạo đức (Ethical Straight Line), chỉ rõ cả NGỮ ĐIỆU GIỌNG NÓI (Tonality) trong ngoặc vuông khi viết kịch bản thoại.`,
-      `- Nếu có khách hàng đang ghim, luôn cá nhân hóa tên chủ tiệm / tên tiệm Nail vào kịch bản, vòng lặp Looping, SMS hoặc Email.`
+      leadSection
     ].join("\n");
   }
 
@@ -375,7 +535,7 @@
     return id;
   }
 
-  // ==================== SMART BUILT-IN STRAIGHT LINE + CRM AI ENGINE (0 CẦN KEY) ====================
+  // ==================== BỘ TRẢ LỜI TỰ NHIÊN TỨC THÌ (VÀO THẲNG VẤN ĐỀ) ====================
   function generateSmartBuiltinReply(userText) {
     const norm = removeTones(userText);
     const lead = getActiveLead();
@@ -384,230 +544,203 @@
     const zones = getUSZonesSnapshot();
     const kb = getKB();
 
-    const ownerCall = lead && lead.ownerName ? lead.ownerName : "anh/chị chủ tiệm";
+    const ownerCall = lead && lead.ownerName ? lead.ownerName : "anh/chị";
     const ownerEn = lead && lead.ownerName ? lead.ownerName.replace(/^(anh|chi|chị|co|chu|mr\.?|ms\.?)\s+/i, "").trim() : "there";
-    const salonCall = lead && lead.salonName ? lead.salonName.replace(/\s*\[MẪU\]/i, "") : "tiệm Nail của mình";
-    const salonEn = lead && lead.salonName ? lead.salonName.replace(/\s*\[MẪU\]/i, "") : "your nail salon";
-    const stateHint = lead && lead.stateCode ? `khu vực ${lead.stateCode}` : "khu vực quanh tiệm mình";
+    const salonCall = lead && lead.salonName ? lead.salonName.replace(/\s*\[MẪU\]/i, "") : "tiệm mình";
+    const salonEn = lead && lead.salonName ? lead.salonName.replace(/\s*\[MẪU\]/i, "") : "your salon";
+    const areaCall = lead && lead.stateCode ? `khu ${lead.stateCode}` : "khu quanh tiệm";
     const actions = [];
 
-    // 0. Kiểm tra nếu người dùng hỏi đích danh 1 Tài liệu tùy chỉnh mới nạp vào Kho Kỹ Năng
-    if (kb) {
-      const customDocs = kb.getAllPlaybooks().filter((p) => p.isCustom);
-      for (const cdoc of customDocs) {
-        const cTitleNorm = removeTones(cdoc.title);
-        if (cTitleNorm && norm.includes(cTitleNorm)) {
-          const copyCustom = registerActionPayload({ type: "copy", text: cdoc.rawContent });
-          actions.push({ id: copyCustom, label: "📋 Copy tài liệu này", aqua: true });
-          return {
-            html: `
-              <p>📄 <strong>Áp dụng tài liệu nội bộ: "${esc(cdoc.title)}"</strong> cho <strong>${esc(salonCall)}</strong>:</p>
-              <div class="ai-script-card">${esc(cdoc.rawContent)}</div>
-              <p>💡 Hãy kết hợp nội dung trên với <strong>Ngữ điệu Điềm tĩnh - Hợp lý (Reasonable Man)</strong> và <strong>5 Từ kích hoạt</strong> (<em>"Chỉ có", "Khoản đầu tư nhỏ", "Hầu như toàn bộ"</em>) khi trao đổi với <strong>${esc(ownerCall)}</strong>!</p>
-            `,
-            actions
-          };
-        }
+    // 0. Ưu tiên tìm trực tiếp trong các tài liệu PDF / Word / Ảnh mà người dùng vừa tải lên!
+    if (kb && typeof kb.searchCustomDocChunks === "function") {
+      const customHits = kb.searchCustomDocChunks(userText, 2);
+      if (customHits.length > 0) {
+        const topDoc = customHits[0].doc;
+        const combinedExcerpt = customHits.map((h) => h.chunk).join("\n\n---\n\n");
+        const copyDocAct = registerActionPayload({ type: "copy", text: combinedExcerpt });
+        actions.push({ id: copyDocAct, label: "📋 Copy nội dung này", aqua: true });
+        return {
+          html: `
+            <p>Theo tài liệu <strong>"${esc(topDoc.title)}"</strong> bạn đã nạp, đây là phần sát nhất để áp dụng cho <strong>${esc(salonCall)}</strong>:</p>
+            <div class="ai-script-card">${esc(combinedExcerpt)}</div>
+          `,
+          actions
+        };
       }
     }
 
-    // 1. NGHỆ THUẬT 3 VÒNG LẶP CHỐT ĐƠN (LOOPING), ĐÁNH LỆCH HƯỚNG (DEFLECTION) & ĐÒN HẠNG NẶNG ("ĐỂ SUY NGHĨ / HỎI CHỒNG")
-    if (/(looping|vong lap|3 vong|danh lech|deflection|de suy nghi|suy nghi them|think about it|hoi chong|hoi ong xa|hoi vo|ban voi|partner|te nhat|worst that|big guns|start off small|bat dau nho)/.test(norm)) {
-      const loopScript = [
-        `🛡️ BƯỚC 1 — ĐÁNH LỆCH HƯỚNG (DEFLECTION — Giọng điềm tĩnh, tò mò, KHÔNG cãi lý, KHÔNG nói "Gác tiền bạc sang một bên"):`,
-        `"Dạ em nghe rõ ý ${ownerCall} nói rồi! Nhưng trước khi mình suy nghĩ thêm / bàn với gia đình, cho em hỏi thật một câu thôi: Bản thân ý tưởng phủ thêm 50 đánh giá 5 sao thật bảo hành vĩnh viễn để kéo khách Mỹ trắng ở ${stateHint} về ${salonCall} — ${ownerCall} thấy hướng đi này có hợp lý với tiệm mình không ạ?"`,
-        `(Chờ khách gật đầu: "Ý tưởng thì cũng hay đó em...")`,
+    // 1. Khách bảo "Để suy nghĩ thêm / Để hỏi chồng / hỏi vợ / bàn với gia đình"
+    if (/(de suy nghi|suy nghi them|think about|hoi chong|hoi ong xa|hoi vo|ban voi|gia dinh|vong lap|looping|chan chu)/.test(norm)) {
+      const script = [
+        `1. Hỏi nhẹ xem khách có ưng cái hướng làm không (giọng thoải mái, không cãi lý):`,
+        `"Dạ vâng ${ownerCall} cứ bàn thêm với gia đình cho yên tâm. Mà trước đó cho em hỏi thật một câu thôi: riêng cái hướng làm thêm 50 đánh giá 5 sao thật có bảo hành vĩnh viễn để kéo khách Mỹ ở ${areaCall} về ${salonCall} — bản thân ${ownerCall} thấy nó có hợp với tiệm mình lúc này không?"`,
         ``,
-        `🔄 VÒNG LẶP #1 (Bán lại Điểm 10 Sản Phẩm + Future Pacing):`,
-        `"Chính xác luôn ${ownerCall}! Và cái hay nhất của chương trình này là bên em làm hoàn toàn tự nhiên, bảo hành Lifetime không tụt và KHÔNG trói hợp đồng tháng nào cả. Anh/chị thử hình dung cuối tuần tới khách Mỹ quanh đó gõ 'Nail Salon near me' thấy ${salonCall} nổi bật 4.9 sao kín lịch hẹn thì tuyệt vời cỡ nào!"`,
+        `2. Khi khách đáp "Thì cũng hợp lý..." — Gỡ ngay cảm giác bị chèo kéo:`,
+        `"Dạ đó, quan trọng nhất là chỗ đó thôi ${ownerCall}! Đừng nghĩ em nhiệt tình là hối mình mua nha — thật sự một gói $149 bên em không lời lãi bao nhiêu đâu, cái em cần là làm cho ${salonCall} đông khách lên thật để mai mốt ${ownerCall} còn thương mà giới thiệu bạn bè làm Nail cho em nữa."`,
         ``,
-        `🔄 VÒNG LẶP #2 (Bán Điểm 10 Bản Thân & Công Ty bằng Ẩn dụ + Xóa áp lực):`,
-        `"[Hạ giọng chân thành — Utter Sincerity] Xin ${ownerCall} đừng hiểu lầm sự nhiệt huyết của em là đang hối thúc mình nha — thật sự em không giàu lên từ một đơn $149 này đâu, cái em cần là làm thật hiệu quả cho ${salonCall} để ${ownerCall} còn thương mà giới thiệu bạn bè nghề Nail cho em! Cho em hỏi thật: nếu 2 năm qua em đã phụ trách Marketing giúp tiệm mình khách ra vô nườm nượp mỗi tuần rồi, chắc hôm nay ${ownerCall} không cần phải đắn đo vì khoản đầu tư chỉ có $149 đúng không ạ?"`,
-        ``,
-        `💣 VÒNG LẶP #3 — ĐÒN HẠNG NẶNG ("ĐIỀU TỆ NHẤT CÓ THỂ XẢY RA" + "BẮT ĐẦU NHỎ" + IM LẶNG):`,
-        `"[Giọng nhẹ nhàng, hợp tình hợp lý — Disarming & Reasonable Man] Giả sử trường hợp tệ nhất đi — em nói sai hết, gói này không mang lại khách nhiều như kỳ vọng, thì $149 (chỉ bằng 2 bộ móng bột) có làm tiệm mình nghèo đi được không ${ownerCall}? Chắc chắn là không! Nhưng đổi lại, chỉ cần kết quả tốt bằng MỘT NỬA các tiệm Nail bên em đang chăm sóc thôi, thì điều tiếc duy nhất là em đã không gọi cho mình sớm hơn 6 tháng trước! Mình bắt đầu nhỏ (Start off small) với gói $149 ngay hôm nay để kiểm chứng thực tế nhé — nghe quá hợp lý đúng không ${ownerCall}?"`,
-        `👉 [QUY TẮC VÀNG SAU CÂU CHỐT]: IM LẶNG TUYỆT ĐỐI chờ khách trả lời!`
+        `3. Đưa về gói nhỏ không rủi ro để chốt luôn (hạ giọng trầm nhẹ, nói xong im lặng chờ khách đáp):`,
+        `"Mình cứ tính trường hợp xấu nhất đi ${ownerCall}: $149 chỉ bằng đúng 2 bộ móng bột của tiệm thôi, lại không ký hợp đồng ràng buộc tháng nào cả nên đâu có rủi ro gì. Nhưng chỉ cần nó kéo thêm vài khách Mỹ quen mỗi tuần là tiệm lời gấp mấy lần rồi. Hay mình cứ mở hàng thử gói nhỏ $149 này trước luôn hôm nay cho gọn ${ownerCall} ha?"`
       ].join("\n");
 
-      const copyId = registerActionPayload({ type: "copy", text: loopScript });
-      actions.push({ id: copyId, label: "📋 Copy Kịch Bản 3 Vòng Lặp", aqua: true });
+      const copyId = registerActionPayload({ type: "copy", text: script });
+      actions.push({ id: copyId, label: "📋 Copy lời thoại này", aqua: true });
       if (lead) {
         const invId = registerActionPayload({ type: "open_invoice", leadId: lead.id });
         actions.push({ id: invId, label: "🧾 Mở sẵn Invoice $149" });
       }
       return {
         html: `
-          <p>🔄 <strong>Nghệ Thuật 3 Vòng Lặp Chốt Đơn (Straight Line Looping — Jordan Belfort)</strong> cá nhân hóa cho <strong>${esc(salonCall)}</strong>:</p>
-          <p><em>"Cuộc bán hàng chỉ THỰC SỰ BẮT ĐẦU khi khách nói câu từ chối đầu tiên! 'Để chị suy nghĩ / Hỏi ông xã' không phải lời từ chối thật — đó chỉ là màn khói (stall) vì chưa đủ Ba Điểm 10."</em></p>
-          <div class="ai-script-card">${esc(loopScript)}</div>
+          <p>Khách nói vậy thường là còn sợ tốn tiền mà không ra khách chứ chưa hẳn từ chối. Đừng thuyết phục dài dòng, nói nhẹ nhàng đúng 3 nhịp này với <strong>${esc(ownerCall)}</strong>:</p>
+          <div class="ai-script-card">${esc(script)}</div>
         `,
         actions
       };
     }
 
-    // 2. CHẨN ĐOÁN BA ĐIỂM 10 (THREE 10s) & HẠ NGƯỠNG HÀNH ĐỘNG (ACTION THRESHOLD / BUYING SCALE)
-    if (/(ba diem 10|3 diem 10|three 10|three tens|diem 10|certainty|do chac chan|nguong hanh dong|action threshold|pain threshold|buying scale|vet thuong)/.test(norm)) {
-      const diagScript = [
-        `🔍 CÂU HỎI ĐO LƯỜNG ĐIỂM 10 TRỰC TIẾP:`,
-        `"${ownerCall} ơi, trên thang điểm từ 1 tới 10 — 10 là cực kỳ ưng ý còn 1 là hoàn toàn không phù hợp — nếu ${salonCall} có thêm 50 đánh giá 5 sao thật bảo hành vĩnh viễn để vượt mặt các tiệm đối thủ ở ${stateHint} mà khoản đầu tư chỉ có $149 một lần, không hợp đồng tháng, ${ownerCall} chấm ý tưởng này mấy điểm ạ?"`,
+    // 2. Khách bận làm khách / Đang dùng bên khác / Chê đắt / Gặp thợ lễ tân
+    if (/(tu choi|che dat|gia cao|ton tien|dang dung|ben khac|ban lam khach|dang ban|khong can|gap tho|le tan|so lua|so tut|nghi ngo)/.test(norm)) {
+      let intro = "";
+      let scriptText = "";
+
+      if (/(ban|lam khach|dong khach)/.test(norm)) {
+        intro = `Khách đang giũa móng cho khách thì đừng cố nói tiếp kẻo họ khó chịu. Chốt hẹn ngắn gọn đúng 1 câu này rồi cúp máy:`;
+        scriptText = `"Dạ khách đông là mừng quá rồi ${ownerCall}! Vậy em không làm phiền mình lúc này đâu — để em nhắn tin bảng giá gọn qua số này cho ${ownerCall} xem trước, rồi sáng Thứ 2 tầm 9h30 vắng khách hơn em gọi lại trao đổi đúng 2 phút nha!"`;
+      } else if (/(ben khac|dang dung|co cong ty)/.test(norm)) {
+        intro = `Đừng chê công ty cũ của họ. Khen họ đầu tư bài bản rồi tách gói $149 của mình thành gói lẻ cộng thêm để họ dễ thử:`;
+        scriptText = `"Dạ ${salonCall} mình đầu tư bài bản quá! Thật ra mấy anh chị chủ làm với em cũng đang có bên chạy Web với Facebook sẵn hết rồi, nhưng vẫn lấy thêm gói lẻ 50 Google Reviews 5 sao thật bên em — chỉ có $149 một lần duy nhất, không dính hợp đồng tháng, bảo hành vĩnh viễn không tụt — để kéo điểm sao đè mấy tiệm đối thủ sát bên. ${ownerCall} thử gói nhỏ này để so hiệu quả thực tế xem sao nhé?"`;
+      } else if (/(gap tho|chua gap chu|chu khong co|le tan)/.test(norm)) {
+        intro = `Khi gặp thợ hoặc lễ tân nghe máy, nói ngắn gọn như đối tác quen đang cần báo tin Google Maps để xin giờ gặp chủ hoặc số/tên chủ:`;
+        scriptText = `"Dạ cảm ơn mình nhiều nha! Em là ${rep} gọi từ bên hỗ trợ Google Maps ở Houston, có chút thông tin về thứ hạng tìm kiếm của ${salonCall} ở ${areaCall} cần báo nhanh cho anh/chị chủ. Thường anh/chị chủ hay ghé tiệm tầm mấy giờ sáng để em gọi lại cho tiện, hay cho em xin tên anh/chị chủ để em nhắn tin trước khỏi phiền tiệm lúc đông khách ạ?"`;
+      } else {
+        intro = `Nhiều chủ tiệm từng mất mấy trăm đô mỗi tháng cho công ty quảng cáo mà không có khách nên rất ngán. Hãy gỡ ngay nỗi sợ hợp đồng và kéo về gói thử $149:`;
+        scriptText = `"Dạ em hiểu tâm lý đó của ${ownerCall} lắm — nhiều bên bắt ký hợp đồng $300–$500 mỗi tháng mà không ra khách rất xót tiền! Bởi vậy bên Simple Marketing US tụi em làm thẳng thắn luôn: không hợp đồng ràng buộc tháng, không phí ẩn, đánh giá 5 sao lên tự nhiên và bảo hành vĩnh viễn không tụt.\n\nMình chưa cần làm gói lớn $397 hay $749 đâu, ${ownerCall} cứ thử trước gói nhỏ 50 đánh giá chỉ có $149 (bằng đúng 2 bộ móng bột của tiệm mình thôi). Thấy khách Mỹ gọi hỏi đường đông lên rõ rệt thì lúc đó mình mới tính chuyện đi lâu dài — vậy cho chắc ăn ${ownerCall} ha?"`;
+      }
+
+      const copyId = registerActionPayload({ type: "copy", text: scriptText });
+      actions.push({ id: copyId, label: "📋 Copy câu trả lời này", aqua: true });
+      return {
+        html: `
+          <p>${esc(intro)}</p>
+          <div class="ai-script-card">${esc(scriptText)}</div>
+        `,
+        actions
+      };
+    }
+
+    // 3. Hỏi dò nhu cầu khách (trước khi báo giá) & kéo khách nói lan man quay lại
+    if (/(hoi do|nhu cau|dat cau hoi|khai thac|sang loc|lan man|lac de|noi nhieu|ban cay but|bat cau)/.test(norm)) {
+      if (/(lan man|lac de|noi nhieu)/.test(norm)) {
+        const pivot = `"Dạ nghe ${ownerCall} kể tình hình trên ${areaCall} mùa này vậy là em hiểu liền, mấy anh chị chủ tiệm quen của em cũng bảo y chang! À nhân tiện đang nói chuyện khách khứa, hiện khách Mỹ mới tìm tới ${salonCall} chủ yếu là tự chạy ngang thấy hay tìm trên Google Maps là chính ${ownerCall} ha?"`;
+        const copyPivot = registerActionPayload({ type: "copy", text: pivot });
+        actions.push({ id: copyPivot, label: "📋 Copy câu lái khéo", aqua: true });
+        return {
+          html: `
+            <p>Đừng cắt ngang kẻo mất cảm tình — cứ nghe hết câu, hưởng ứng 1 nhịp thật tình rồi bắc cầu tự nhiên về lại Google Maps bằng câu này:</p>
+            <div class="ai-script-card">${esc(pivot)}</div>
+          `,
+          actions
+        };
+      }
+
+      const qScript = [
+        `• Xin phép hỏi nhanh:`,
+        `"Cho em hỏi nhanh ${ownerCall} 2 câu nhỏ thôi để xem hướng bên em có hợp với ${salonCall} không, đỡ mất thời gian của mình nha?"`,
         ``,
-        `⚖️ CÔNG THỨC HẠ NGƯỠNG HÀNH ĐỘNG (XÓA "VẾT THƯƠNG MUA HÀNG" CŨ):`,
-        `90% chủ tiệm Nail từng bị agency Mỹ thu $300–$500/tháng trói hợp đồng 1 năm mà không ra khách (Ngưỡng hành động cao). Hãy dùng 3 chìa khóa hạ ngưỡng ngay lập tức:`,
-        `  1. No Contract / No Hidden Fees / No Cancellation Fees (Zero rủi ro trói buộc).`,
-        `  2. Bảo hành Lifetime Non-Drop (Tụt review nào bù miễn phí review đó).`,
-        `  3. Bắt đầu nhỏ chỉ $149 + Future Pacing (Vẽ bức tranh thứ 2–thứ 4 ghế thợ vẫn kín khách Mỹ walk-in).`
+        `• Câu 1 — Chạm đúng nỗi lo vắng khách ngày thường:`,
+        `"Hiện mấy ngày đầu tuần từ Thứ 2 tới Thứ 4 lượng khách walk-in của ${salonCall} đã kín ghế thợ chưa, hay chủ yếu chỉ đông cuối tuần thôi ${ownerCall}?"`,
+        ``,
+        `• Câu 2 — Dò xem từng bị mất tiền quảng cáo cũ chưa:`,
+        `"Trước giờ tiệm mình có từng làm Website hay đẩy Google Reviews với bên nào chưa, có điểm nào làm ${ownerCall} chưa ưng ý không?"`,
+        ``,
+        `• Bắc cầu vào gói $149 ngay sau khi khách chia sẻ:`,
+        `"Em hiểu rồi! Nghe ${ownerCall} nói vậy thì gói phủ 50 đánh giá 5 sao thật bên em — làm một lần chỉ có $149, bảo hành vĩnh viễn không tụt và không ký hợp đồng tháng — đúng là khớp y chang cái ${salonCall} đang cần luôn!"`
       ].join("\n");
 
-      const copyId = registerActionPayload({ type: "copy", text: diagScript });
-      actions.push({ id: copyId, label: "📋 Copy Câu Đo Ba Điểm 10", aqua: true });
+      const copyQ = registerActionPayload({ type: "copy", text: qScript });
+      actions.push({ id: copyQ, label: "📋 Copy bộ câu hỏi này", aqua: true });
       return {
         html: `
-          <p>🔟 <strong>Chẩn Đoán Ba Điểm 10 (Three 10s) &amp; Ngưỡng Hành Động (Action Threshold)</strong> từ <em>Way of the Wolf</em> cho <strong>${esc(salonCall)}</strong>:</p>
-          <ul>
-            <li><strong>Điểm 10 #1 — Yêu Sản Phẩm:</strong> Khách phải thấy rõ cả <em>Logic</em> ($149 = 2 bộ móng, hoàn vốn ngay tuần đầu) lẫn <em>Cảm xúc</em> (hãnh diện khi tiệm đứng Top 4.9⭐ khu vực).</li>
-            <li><strong>Điểm 10 #2 — Tin &amp; Quý ${esc(rep)} ("You Care"):</strong> Lắng nghe gấp đôi nói, đồng cảm nỗi vất vả quản lý thợ và vắng khách ngày đầu tuần.</li>
-            <li><strong>Điểm 10 #3 — Tin Tưởng Simple Marketing US:</strong> Trụ sở Houston TX rõ ràng, Hotline Mỹ <code>713-972-6667</code>, xuất Invoice PDF &amp; Email công ty <code>info@simplemarketingus.com</code> minh bạch.</li>
-          </ul>
-          <div class="ai-script-card">${esc(diagScript)}</div>
+          <p>Đừng vội xổ bảng giá ngay — hỏi nhẹ đúng 2 câu này để ${esc(ownerCall)} tự nói ra chỗ tiệm đang thiếu khách trước, lát chốt sẽ dễ hơn nhiều:</p>
+          <div class="ai-script-card">${esc(qScript)}</div>
         `,
         actions
       };
     }
 
-    // 3. 10 NGỮ ĐIỆU THÔI MIÊN QUA ĐIỆN THOẠI (91% TONALITY) & 5 TỪ KÍCH HOẠT (TRIGGER WORDS) / 7 OFFSETTING PATTERNS
-    if (/(ngu dieu|tonality|10 ngu dieu|91%|thi tham|power whisper|reasonable man|tu kich hoat|trigger word|5 tu|7 mau cau|offsetting|virtually|cash outlay)/.test(norm)) {
-      const toneScript = [
-        `🎙️ BẢN ĐỒ ĐẠO DIỄN NGỮ ĐIỆU & 5 TỪ KÍCH HOẠT CHO ${salonCall.toUpperCase()}:`,
+    // 4. Cách nhấn giọng nói chuyện điện thoại cho dễ mến & dễ chốt
+    if (/(giong noi|ngu dieu|nhan giong|tonality|cach noi|5 tu|tu kich hoat|diem 10|ba diem 10)/.test(norm)) {
+      const voiceGuide = [
+        `1. Câu chào đầu (tươi tỉnh, nhanh gọn như người quen):`,
+        `"Hi ${ownerCall}! Em ${rep} bên Simple Marketing US ở Texas gọi thăm mình nè!"`,
         ``,
-        `1. [Giây 1–4 | Giọng tươi sáng, bật năng lượng + Lên giọng nhẹ cuối câu ↗ tạo đồng thuận ngầm]:`,
-        `"Hi ${ownerCall}! Em là ${rep} bên Simple Marketing US ở Houston, Texas đây ạ↗!"`,
+        `2. Lúc nói lý do gọi (hạ nhỏ giọng lại một chút như đang báo tin riêng có lợi cho tiệm):`,
+        `"Em gọi riêng cho mình vì bên em chỉ nhận hỗ trợ tối đa 2 tiệm Nail trong cùng một khu ở ${areaCall} để đẩy lên Top Google Maps thôi..."`,
         ``,
-        `2. [Giây 5–12 | Hạ nhỏ giọng Bí ẩn & Khan hiếm — Power Whisper / Scarcity]:`,
-        `"Lý do hôm nay em gọi riêng cho mình... bởi vì (Because) bên em chỉ nhận tối đa 2 tiệm Nail trong cùng 1 zip code ở ${stateHint} để đẩy lên Top Google Maps thôi..."`,
+        `3. Lúc khách than vắng khách hoặc khó kiếm thợ (chậm nhịp lại, đồng cảm thật lòng):`,
+        `"Dạ em hiểu mà, ngày đầu tuần mà ghế trống thợ ngồi không bấm điện thoại là mình làm chủ xót ruột nhất..."`,
         ``,
-        `3. [Khi khách chia sẻ khó khăn | Giọng trầm ấm 'I Care' & 'I Feel Your Pain']:`,
-        `"Dạ em hiểu cảm giác đó lắm, ngày đầu tuần mà thợ ngồi không bấm điện thoại là mình làm chủ sốt ruột nhất..."`,
-        ``,
-        `4. [Khi báo giá & Xóa rào cản | Đủ 5 Trigger Words + Offsetting + Giọng Điềm Tĩnh Hợp Lý 'Disarming']:`,
-        `"Em rất sẵn lòng (I'd be glad to) hỗ trợ trọn gói từ A-Z cho mình — bắt đầu cực kỳ đơn giản luôn, ${ownerCall} không phải đụng tay vào kỹ thuật gì cả. Hầu như toàn bộ (Virtually) các tiệm Nail đi gói này bên em đều tăng khách gọi chỉ đường ngay tháng đầu bởi vì (Because) lợi ích quá lớn mà rủi ro gần như bằng 0. Khoản đầu tư nhỏ ban đầu (Cash outlay) chỉ có (Only) $149 thôi ạ — quá hợp lý để ${salonCall} mình thử nghiệm ngay đúng không ${ownerCall}?"`
+        `4. Lúc báo giá & hỏi chốt (nói nhẹ tênh, bình thản, đừng gằn giọng):`,
+        `"Làm cái này gọn lắm ${ownerCall}, tụi em lo trọn gói hết, mình không phải đụng tay vô kỹ thuật gì đâu. Khoản đầu tư thử ban đầu chỉ có $149 thôi, không hợp đồng gì cả — mình làm gói nhỏ này trước cho ${salonCall} luôn tuần này ${ownerCall} ha?"`
       ].join("\n");
 
-      const copyId = registerActionPayload({ type: "copy", text: toneScript });
-      actions.push({ id: copyId, label: "📋 Copy Kịch Bản Đạo Diễn Ngữ Điệu", aqua: true });
+      const copyV = registerActionPayload({ type: "copy", text: voiceGuide });
+      actions.push({ id: copyV, label: "📋 Copy mẫu thoại này", aqua: true });
       return {
         html: `
-          <p>🎙️ <strong>91% Sức Mạnh Cold Call Nằm Ở Ngữ Điệu (10 Tonalities) + 5 Từ Kích Hoạt (Module 3 &amp; 9 Action Book):</strong></p>
-          <ul>
-            <li><strong>5 Từ Kích Hoạt (Trigger Words):</strong> <code>Hầu như toàn bộ (Virtually)</code> • <code>Chỉ có (Only)</code> trước mọi con số tiền • <code>Bởi vì (Because)</code> • <code>Khoản đầu tư nhỏ (Cash outlay)</code> thay cho "chi phí/tốn tiền" • <code>Em rất sẵn lòng (I'd be glad to)</code>.</li>
-            <li><strong>Quy tắc Vàng khi xin đơn:</strong> Tuyệt đối KHÔNG gằn giọng áp lực ở câu chốt cuối — hãy mỉm cười, hạ giọng sang <strong>Điềm tĩnh &amp; Hợp tình hợp lý (Calm &amp; Reasonable Man)</strong>!</li>
-          </ul>
-          <div class="ai-script-card">${esc(toneScript)}</div>
+          <p>Gọi điện thoại khách chỉ nghe được giọng mình nên cứ giữ nhịp nói tự nhiên, có lên có xuống như đang trò chuyện ngoài đời (đặc biệt lúc báo giá <strong>\$149</strong> càng nói nhẹ nhàng, bình thản thì khách càng dễ gật):</p>
+          <div class="ai-script-card">${esc(voiceGuide)}</div>
         `,
         actions
       };
     }
 
-    // 4. "BÁN CHO TÔI CÂY BÚT NÀY", 4 NHÓM KHÁCH & 10 QUY TẮC ĐÃI VÀNG (PROSPECTING / QUALIFYING / TRANSITION)
-    if (/(ban cay but|sell me this pen|4 nhom khach|archetype|lookie|buyers in heat|sang loc|qualifying|10 quy tac|dat cau hoi|dai vang|sifter|powder dry|thuoc sung|transition|cau chuyen tiep)/.test(norm)) {
-      const qualScript = [
-        `1️⃣ XIN PHÉP HỎI + LÝ DO CHÍNH ĐÁNG (Rule #4 — Ask Permission + Justifier):`,
-        `"${ownerCall} ơi, cho em hỏi nhanh 2 câu ngắn gọn thôi bởi vì em muốn chắc chắn giải pháp bên em thực sự khớp 100% với ${salonCall}, đỡ làm mất thời gian vàng bạc của mình nha?"`,
+    // 5. Kịch bản mở lời cuộc gọi đầu (10 giây đầu tự nhiên)
+    if (/(kich ban|cold call|mo loi|10 giay|4 giay|chao hang|bat dau goi|goi sao|tu van khach nay)/.test(norm)) {
+      const openScript = [
+        `• Chào mở đầu tươi tỉnh & xin 1 phút:`,
+        `"Hi ${ownerCall}! Em là ${rep} gọi từ Simple Marketing US bên Houston, Texas nè. Hôm nay ${salonCall} mình đông khách không anh/chị?"`,
+        `[Chờ khách đáp 1 nhịp]`,
+        `"Dạ, em gọi nhanh vì bên em vừa xem qua Google Maps mấy tiệm Nail ở ${areaCall}, thấy ${salonCall} có vị trí rất đẹp để đẩy lên Top 3 đón khách Mỹ trắng quanh đó. ${ownerCall} có tiện nghe khoảng 1 phút em chia sẻ nhanh hướng này cho tiệm mình không?"`,
         ``,
-        `2️⃣ CÂU HỎI TỔNG QUÁT → CỤ THỂ (Big Picture → Specific — Module 7):`,
-        `• "Hiện tại lượng khách walk-in đầu tuần từ Thứ 2 đến Thứ 4 của ${salonCall} đã kín ghế thợ chưa, hay chủ yếu chỉ đông dịp cuối tuần thôi ạ?"`,
-        `• "Trước giờ tiệm mình đã từng chạy quảng cáo hay làm Google Reviews với bên nào chưa, và điều gì làm ${ownerCall} chưa hài lòng nhất ở mấy bên đó?"`,
-        `*(Lưu ý Rule #8: Giữ thuốc súng khô — Đừng vội khoe hết ưu đãi lúc này; khi khách than vắng khách, hãy đồng cảm sâu sắc!)*`,
-        ``,
-        `3️⃣ CÂU CHUYỂN TIẾP QUYỀN LỰC (Rule #9 — The Powerful Transition, tr. 122 Action Book):`,
-        `"Em hiểu rõ bức tranh của tiệm mình rồi! Thực sự dựa trên tất cả những gì ${ownerCall} vừa chia sẻ với em, thì chương trình Tăng Trưởng Google Maps Không Hợp Đồng bên em đúng là sinh ra hoàn toàn phù hợp (perfect fit) với ${salonCall} luôn!"`
+        `• Hỏi đúng 1 câu chạm nhu cầu & vào thẳng gói mở hàng $149:`,
+        `"Hiện mấy ngày đầu tuần Thứ 2 tới Thứ 4 khách walk-in của tiệm mình đã kín ghế chưa, hay chủ yếu đông cuối tuần thôi ạ? ... Dạ đúng rồi, vậy mình thử ngay gói phủ 50 đánh giá 5 sao thật bên em đi — chỉ có $149 một lần duy nhất, bảo hành vĩnh viễn không tụt và không ký hợp đồng tháng nào hết. Để em gửi bảng chi tiết qua SMS/Email cho ${ownerCall} xem rồi mình làm luôn tuần này cho tiệm nha?"`
       ].join("\n");
 
-      const copyId = registerActionPayload({ type: "copy", text: qualScript });
-      actions.push({ id: copyId, label: "📋 Copy Bộ Câu Hỏi Đãi Vàng", aqua: true });
+      const copyId = registerActionPayload({ type: "copy", text: openScript });
+      actions.push({ id: copyId, label: "📋 Copy lời mở đầu", aqua: true });
+      if (lead) {
+        const openId = registerActionPayload({ type: "open_drawer", leadId: lead.id });
+        actions.push({ id: openId, label: "📞 Mở bảng gọi khách này" });
+      }
       return {
         html: `
-          <p>⛏️ <strong>Nghệ Thuật Đãi Vàng (Sifter, Not Alchemist) &amp; Bài Học "Hãy Bán Cho Tôi Cây Bút Này" (Ch. 9–10 Way of the Wolf):</strong></p>
-          <ul>
-            <li><strong>4 Nhóm khách trong 7.445 SĐT:</strong> <strong>Buyers in Heat</strong> (15–20% cần gấp → chốt ngay) • <strong>Buyers in Power</strong> (30% có nhu cầu → khuếch đại nỗi đau mất khách vào tay đối thủ) • <strong>Lookie-loos</strong> (30% hỏi dạo) • <strong>Mistakes</strong> (20% không bao giờ mua → chuyển sang <em>Lưu trữ</em> trong 30 giây, đừng cố biến quặng sắt thành vàng!).</li>
-          </ul>
-          <div class="ai-script-card">${esc(qualScript)}</div>
+          <p>Đây là lời mở đầu gọn, tự nhiên nhất để gọi cho <strong>${esc(salonCall)}</strong> mà không bị giống tổng đài quảng cáo:</p>
+          <div class="ai-script-card">${esc(openScript)}</div>
         `,
         actions
       };
     }
 
-    // 5. ĐƯỜNG THẲNG (STRAIGHT LINE / 3 NGUYÊN TẮC / KÉO KHÁCH TỪ SAO DIÊM VƯƠNG PLUTO VỀ ĐƯỜNG THẲNG)
-    if (/(duong thang|straight line|sao diem vuong|pluto|3 nguyen tac|kiem soat cuoc goi|lan man|dao duc)/.test(norm)) {
-      const plutoScript = [
-        `🪐 MẪU THOẠI KÉO CHỦ TIỆM TỪ "SAO DIÊM VƯƠNG" QUAY VỀ ĐƯỜNG THẲNG (Không bao giờ ngắt lời thô lỗ!):`,
-        `"Dạ nghe ${ownerCall} kể chuyện nghề Nail ở ${stateHint} mùa này vậy là em thương và hiểu liền, bên Houston mấy anh chị chủ tiệm thân với em cũng chia sẻ y chang vậy luôn!`,
-        `Nhân tiện đang nói tới chuyện giữ khách, ${ownerCall} cho em hỏi thăm xíu là hiện tại khách Mỹ mới tìm tới ${salonCall} chủ yếu qua Google Maps hay nguồn nào là chính ạ?"`
-      ].join("\n");
-
-      const copyId = registerActionPayload({ type: "copy", text: plutoScript });
-      actions.push({ id: copyId, label: "📋 Copy Câu Điều Hướng Đường Thẳng", aqua: true });
-      return {
-        html: `
-          <p>📏 <strong>Hệ Thống Bán Hàng Đường Thẳng &amp; 3 Nguyên Tắc Sống Còn (Ch. 1–2 Way of the Wolf &amp; Module 1):</strong></p>
-          <ol>
-            <li><strong>Tạo Thiện Cảm Tức Thì (Instant Rapport):</strong> Đừng tán gẫu vô bổ — chủ tiệm chỉ nể trọng khi thấy bạn sắc bén và giúp họ kiếm thêm tiền.</li>
-            <li><strong>Thu Thập Thông Tin (Gather Intelligence):</strong> Không bao giờ giới thiệu gói giá trước khi biết nỗi đau của tiệm.</li>
-            <li><strong>Kiểm Soát Đường Thẳng (Control the Sale):</strong> Mỗi câu bạn nói đều phải vừa xây thiện cảm vừa tiến gần hơn tới điểm Chốt (Close), tuyệt đối không bay ra Sao Diêm Vương (Pluto) và luôn giữ <strong>2 Quy tắc Đạo đức</strong> (chỉ bán gói thực sự mang lại lợi ích thật cho tiệm).</li>
-          </ol>
-          <div class="ai-script-card">${esc(plutoScript)}</div>
-        `,
-        actions
-      };
-    }
-
-    // 6. QUẢN TRỊ TÂM LÝ 4C, NEO CẢM XÚC NLP, PHỄU "A LOT" TÍNH NGƯỢC & KHÁCH HÀNG TRỌN ĐỜI
-    if (/(tam ly|state management|4c|neo cam xuc|neo tam ly|nlp|anchoring|mui huong|act as if|pheu a lot|a lot|tinh nguoc|khach hang tron doi|customers for life|xin gioi thieu|referral|bom nang luong)/.test(norm)) {
-      const targetWeeklyUsd = 2000;
-      const avgDeal = stats.counts.won > 0 && stats.wonRevenue > 0 ? Math.round(stats.wonRevenue / stats.counts.won) : 297;
-      const neededDealsWeek = Math.max(4, Math.ceil(targetWeeklyUsd / avgDeal));
-      const neededPitchesWeek = neededDealsWeek * 3;
-      const neededConnectsWeek = neededPitchesWeek * 3;
-      const neededDialsDay = Math.ceil((neededConnectsWeek * 2.5) / 5);
-
-      const dueAct = registerActionPayload({ type: "jump_due" });
-      const rawAct = registerActionPayload({ type: "jump_tab", tab: "raw" });
-      actions.push({ id: rawAct, label: `🚀 Bấm gọi Kho Data Mới (${stats.counts.raw.toLocaleString("vi-VN")})`, aqua: true });
-      actions.push({ id: dueAct, label: `⏰ Gọi khách hẹn hôm nay (${stats.dueToday})` });
-
-      return {
-        html: `
-          <p>🧠 <strong>Quản Trị Tâm Lý Đỉnh Cao (4C + NLP Anchoring) &amp; Phễu Tính Ngược "A Lot" (Module 4, 5, 8 &amp; 10 Action Book):</strong></p>
-          <ul>
-            <li><strong>📊 Phễu "A Lot" Tính Ngược Mục Tiêu Cho ${esc(rep)}</strong> (dựa trên trung bình đơn <strong>\$${avgDeal}</strong> trên CRM; hôm nay đã gọi <strong>${stats.callsToday}</strong> cuộc):
-              <br/>Mục tiêu <strong>\$${targetWeeklyUsd.toLocaleString("en-US")}/tuần</strong> → Cần chốt <strong>${neededDealsWeek} đơn/tuần</strong> → Cần <strong>${neededPitchesWeek} cuộc tư vấn sâu (Warm/Hot)</strong> → Cần <strong>${neededConnectsWeek} chủ tiệm nghe máy</strong> → Chỉ cần kiểm soát 100% <strong>~${neededDialsDay} cuộc bấm gọi/ngày (Dials)</strong>!</li>
-            <li><strong>⚓ Kỹ thuật Neo Chiến Thắng 10 Giây (NLP + Olfactory Anchoring):</strong> Ngay khoảnh khắc vừa chốt xong 1 đơn <em>Closed Won 🎉</em> trên Simple CRM (đỉnh điểm cảm xúc 4C: <em>Certainty, Clarity, Confidence, Courage</em>), hãy đứng dậy nắm chặt tay hô <em>"Yes!"</em> (hoặc hít hương cà phê/tinh dầu quen thuộc trên bàn). Trước mỗi pha gọi chốt Hot Lead tiếp theo, kích hoạt lại đúng động tác đó để giọng nói tràn đầy uy lực chiến thắng!</li>
-            <li><strong>💎 5 Bí Quyết Tạo Khách Hàng Trọn Đời &amp; Xin Referral:</strong> Xử lý ngay khi khách cần (đừng né máy) • Trung thực 100% • Ghi chú chuyện gia đình/sở thích chủ tiệm vào Timeline CRM • Gửi Email cảm ơn từ <code>info@simplemarketingus.com</code> và xin giới thiệu 2 tiệm bạn bè ở bang khác!</li>
-          </ul>
-        `,
-        actions
-      };
-    }
-
-    // 7. Yêu cầu soạn Email (Tiếng Anh hoặc Việt)
-    if (/(email|viet mail|soan mail|gui mail|thu chào|invoice mail)/.test(norm)) {
+    // 6. Soạn Email gửi chủ tiệm Mỹ
+    if (/(email|viet mail|soan mail|gui mail|thu chao|invoice mail)/.test(norm)) {
       const is749 = /749|6 thang|pos/.test(norm);
       const is397 = /397|3 thang/.test(norm);
       const pkgName = is749
-        ? "Nail Salon Solution (6 Months + Ello POS System — Only $749)"
-        : (is397 ? "3-Month Nail Salon Growth Package (Only $397)" : "Google Business Review Growth (50 Authentic 5-Star Reviews — Only $149)");
+        ? "6-Month Nail Salon Growth + Ello POS Package ($749)"
+        : (is397 ? "3-Month Nail Salon Growth Package ($397)" : "50 Authentic 5-Star Google Reviews Package ($149)");
       const priceStr = is749 ? "$749" : (is397 ? "$397" : "$149");
-      const subject = `${salonEn !== "your nail salon" ? salonEn + " — " : ""}Google Maps Growth Plan (No Contract) | Simple Marketing US`;
+      const subject = `${salonEn !== "your salon" ? salonEn + " — " : ""}Google Maps Growth Details (No Contract) | Simple Marketing US`;
       const emailBodyPlain = [
         `Hi ${ownerEn},`,
         ``,
-        `It was a pleasure speaking with you regarding ${salonEn}! Because we only partner with a select few salons in each area to maximize Top 3 Google Maps visibility, I would be glad to share our most popular starter option — ${pkgName}:`,
+        `Thanks for taking a moment to chat with me today about ${salonEn}! As promised, here is a quick summary of our ${pkgName}:`,
         ``,
-        `• Virtually all of our partner nail salons see stronger local walk-in calls within the first 30 days`,
-        `• 100% Authentic 5-Star Google Reviews backed by our Lifetime Non-Drop Warranty`,
-        `• Incredibly easy to get started — our team handles everything step-by-step for you`,
-        `• Small one-time investment of only ${priceStr} USD (No contract, no hidden fees, no cancellation fees — huge upside with virtually zero downside)`,
+        `• Move ${salonEn} higher on Google Maps to bring in more local walk-in clients`,
+        `• 100% Authentic 5-Star Google Reviews with our Lifetime Non-Drop Warranty`,
+        `• We handle everything step-by-step — super easy to get started`,
+        `• One-time rate of only ${priceStr} USD (No monthly contract, no hidden fees, no cancellation fees)`,
         ``,
-        `Simply reply to this email or call/text me directly at 713-972-6667 whenever you're ready, and we'll get started right away for ${salonEn}!`,
+        `Just reply to this email or call/text me at 713-972-6667 whenever you're ready, and we'll get started right away for your salon!`,
         ``,
         `Best regards,`,
         `${rep} — Simple Marketing US`,
@@ -623,36 +756,35 @@
         bodyText: emailBodyPlain
       });
       actions.push({ id: mailId, label: "✉️ Đưa thẳng vào Mail Hostinger", aqua: true });
-      actions.push({ id: copyId, label: "📋 Copy nội dung Email" });
+      actions.push({ id: copyId, label: "📋 Copy Email" });
 
       return {
         html: `
-          <p>✉️ Mẫu <strong>Email chuẩn Mỹ tích hợp sẵn 5 Trigger Words của Jordan Belfort</strong> (<em>Virtually, Because, Only, Investment, I would be glad to</em> + <em>Huge upside, zero downside</em>) cho <strong>${esc(salonCall)}</strong>:</p>
+          <p>Mẫu Email tiếng Anh gọn, lịch sự, gửi đi được ngay cho <strong>${esc(salonCall)}</strong> (gói <strong>${esc(priceStr)}</strong>):</p>
           <div class="ai-script-card"><strong>Subject:</strong> ${esc(subject)}\n\n${esc(emailBodyPlain)}</div>
-          <p>💡 Bấm <strong>"✉️ Đưa thẳng vào Mail Hostinger"</strong> bên dưới để mở ngay khung gửi thư từ <code>info@simplemarketingus.com</code>!</p>
         `,
         actions
       };
     }
 
-    // 8. Yêu cầu soạn SMS / Zalo / Tin nhắn ngắn
+    // 7. Soạn SMS / Tin nhắn ngắn gửi sau cuộc gọi
     if (/(sms|zalo|tin nhan|nhan tin|text|imessage|bang gia)/.test(norm)) {
-      const smsVi = `Dạ chào ${ownerCall}, em là ${rep} bên Simple Marketing US vừa gọi cho mình ở ${salonCall} ạ! Em rất sẵn lòng gửi nhanh các gói đẩy Top Google Maps (KHÔNG hợp đồng ràng buộc, rủi ro bằng 0) để mình tham khảo:\n- 50 Google Reviews 5 sao thật (Bảo hành vĩnh viễn không tụt): Khoản đầu tư chỉ có $149\n- 100 Google Reviews 5 sao: Chỉ có $279\n- Marketing tổng thể 3 tháng: Chỉ có $397 (6 tháng tặng máy Ello POS: $749)\nBắt đầu cực kỳ đơn giản, bên em lo trọn gói từ A-Z. Rảnh tay ${ownerCall} nhắn lại giúp em nhé! (713-972-6667)`;
-      const smsEn = `Hi ${ownerEn}! This is ${rep} from Simple Marketing US following up for ${salonEn}. Here are our no-contract Nail Salon growth options (huge upside, zero contract risk):\n• 50 Authentic 5-Star Google Reviews (Lifetime Non-Drop Warranty): Only $149\n• 3-Month Salon Growth Package: Only $397\n• 6-Month Growth + Free Ello POS: Only $749\nIncredibly easy to get started — text me back anytime when you have a free minute!`;
+      const smsVi = `Chào ${ownerCall}, em là ${rep} bên Simple Marketing US vừa gọi cho mình ở ${salonCall} nè! Em gửi nhanh mấy gói đẩy Top Google Maps (KHÔNG hợp đồng tháng, làm 1 lần gọn lẹ) để mình dễ xem nha:\n- 50 Google Reviews 5 sao thật (Bảo hành vĩnh viễn không tụt): $149\n- 100 Google Reviews 5 sao: $279\n- Gói chăm sóc tổng thể 3 tháng: $397 (6 tháng tặng máy Ello POS: $749)\nRảnh tay ${ownerCall} nhắn lại em tư vấn thêm cho tiệm nha! (713-972-6667)`;
+      const smsEn = `Hi ${ownerEn}! This is ${rep} from Simple Marketing US following up for ${salonEn}. Here are our no-contract Google Maps specials:\n• 50 Authentic 5-Star Google Reviews (Lifetime Warranty): $149\n• 3-Month Salon Growth Package: $397\n• 6-Month Growth + Free Ello POS: $749\nText me back anytime when you have a free minute!`;
 
       const copyViId = registerActionPayload({ type: "copy", text: smsVi });
       const copyEnId = registerActionPayload({ type: "copy", text: smsEn });
       actions.push({ id: copyViId, label: "📋 Copy SMS Tiếng Việt", aqua: true });
       actions.push({ id: copyEnId, label: "📋 Copy SMS Tiếng Anh" });
       if (lead) {
-        const noteId = registerActionPayload({ type: "save_note", leadId: lead.id, note: "💬 Đã gửi SMS bảng giá Straight Line ($149 / $397 / $749 — No Contract)." });
+        const noteId = registerActionPayload({ type: "save_note", leadId: lead.id, note: "💬 Đã nhắn SMS bảng giá ($149 / $397 / $749)." });
         actions.push({ id: noteId, label: "📝 Lưu vào Ghi chú khách" });
       }
 
       return {
         html: `
-          <p>💬 2 phiên bản <strong>SMS / iMessage áp dụng Trigger Words ("Chỉ có / Only", "Khoản đầu tư", "Rủi ro bằng 0")</strong> cho <strong>${esc(salonCall)}</strong>:</p>
-          <p><strong>🇻🇳 Bản cho chủ tiệm người Việt tại Mỹ:</strong></p>
+          <p>Gửi luôn 1 trong 2 tin nhắn ngắn này qua SMS / iMessage cho <strong>${esc(salonCall)}</strong> ngay lúc khách vừa nghe máy xong:</p>
+          <p><strong>🇻🇳 Bản tiếng Việt gần gũi:</strong></p>
           <div class="ai-script-card">${esc(smsVi)}</div>
           <p><strong>🇺🇸 Bản tiếng Anh ngắn gọn:</strong></p>
           <div class="ai-script-card">${esc(smsEn)}</div>
@@ -661,86 +793,20 @@
       };
     }
 
-    // 9. Xử lý từ chối (Objection Handling thực chiến ngành Nail Mỹ + Straight Line Deflection & Action Threshold)
-    if (/(tu choi|che dat|gia cao|dang dung|ben khac|ban lam khach|khong can|gap tho|so tut|luong lu)/.test(norm)) {
-      let specificTitle = "Xử lý từ chối chuẩn Straight Line cho Chủ Tiệm Nail Mỹ";
-      let scriptText = "";
-
-      if (/(ban|lam khach|dong khach)/.test(norm)) {
-        specificTitle = "Khi chủ tiệm nói: \"Chị đang bận làm khách em ơi!\" (Sắc bén + Xin lịch hẹn chuẩn)";
-        scriptText = `[Giọng nhanh nhẹn, tôn trọng thời gian — Sharp as a tack]\n"Dạ tuyệt quá, khách đông là lộc lớn của tiệm mình ạ! Em chỉ xin đúng 5 giây thôi: em rất sẵn lòng nhắn trước ưu đãi gói 50 Review 5 sao bảo hành vĩnh viễn (chỉ có $149, không hợp đồng) qua SMS số này cho ${ownerCall}, tầm sáng Thứ 2 lúc 9h30 tiệm vắng khách hơn em gọi lại đúng 2 phút trao đổi với mình nha — hợp lý không ạ?"`;
-      } else if (/(ben khac|dang dung|co cong ty|hop dong)/.test(norm)) {
-        specificTitle = "Khi khách nói: \"Tiệm đang chạy Marketing bên công ty khác rồi\" (Đánh lệch hướng + Gói bổ trợ $149)";
-        scriptText = `[Giọng tán thưởng + Chuyển hướng mượt — Deflection]\n"Dạ tuyệt quá, ${salonCall} mình đầu tư Marketing bài bản vậy hèn chi thương hiệu rất tốt! Thực ra hầu như toàn bộ các chủ tiệm làm việc với bên em ban đầu cũng đã có 1 bên chạy Web/FB rồi, bởi vì gói bên em không hề đụng chạm bên cũ mà là vũ khí cộng thêm: phủ 50 Google Reviews 5 sao thật có bảo hành vĩnh viễn với khoản đầu tư một lần chỉ có $149 (không hợp đồng tháng). ${ownerCall} bắt đầu nhỏ với gói $149 này để so sánh hiệu quả kéo khách Mỹ trực tiếp với bên kia nhé — quá hợp lý đúng không ạ?"`;
-      } else if (/(gap tho|chua gap chu|chu khong co|le tan)/.test(norm)) {
-        specificTitle = "Khi gặp Thợ / Lễ tân (Vượt Gatekeeper bằng Vị thế Chuyên gia — Authority)";
-        scriptText = `[Giọng tự tin, chuyên nghiệp như đối tác quen — Expert & Authority]\n"Dạ cảm ơn mình nhiều nha! Em là ${rep} gọi từ bộ phận tối ưu Google Maps bên Houston có thông tin quan trọng về thứ hạng hiển thị khu vực ${stateHint} cần báo nhanh cho anh/chị chủ ${salonCall}. Thường anh/chị chủ hay ghé tiệm tầm mấy giờ sáng để em gọi lại, hay mình cho em xin tên anh/chị chủ để em nhắn tin trước khỏi làm phiền tiệm lúc đông khách ạ?"`;
-      } else {
-        specificTitle = "Khi khách chê Giá cao / Ngại tốn tiền (Đánh lệch hướng Deflection + Hạ Ngưỡng Hành Động + Đòn 'Tệ nhất')";
-        scriptText = `[Bước 1 — Đánh lệch hướng, giọng điềm tĩnh]:\n"Dạ em nghe rõ băn khoăn của ${ownerCall} rồi — rất nhiều chủ tiệm từng bị mấy công ty bắt ký hợp đồng $400-$500 mỗi tháng mà không ra khách! Nhưng tạm khoan nói gói lớn, cho em hỏi thật: bản thân ý tưởng đẩy ${salonCall} lên Top Google Maps với dàn review 5 sao uy tín để hút khách Mỹ walk-in thì ${ownerCall} thấy có hợp lý không ạ?"\n\n[Bước 2 — Hạ Ngưỡng Hành Động + Bắt đầu nhỏ $149]:\n"Chính vì hiểu nỗi lo đó nên bên Simple Marketing US hoàn toàn KHÔNG có hợp đồng ràng buộc (No Contract). Thay vì vào gói $397 hay $749, mình bắt đầu nhỏ (Start off small) với gói 50 Google Reviews bảo hành vĩnh viễn — khoản đầu tư chỉ có $149 (tương đương đúng 2 bộ móng bột). Tệ nhất đi nữa thì $149 cũng không ảnh hưởng gì tài chính tiệm mình, nhưng khi khách mới nhìn thấy tiệm 4.9 sao gọi tới đặt lịch liên tục thì lợi nhuận gấp cả chục lần. Mình thử trước gói nhỏ $149 hôm nay nhé — hợp lý không ${ownerCall}?"`;
-      }
-
-      const copyId = registerActionPayload({ type: "copy", text: scriptText });
-      actions.push({ id: copyId, label: "📋 Copy Kịch Bản Xử Lý Từ Chối", aqua: true });
-      return {
-        html: `
-          <p>🛡️ <strong>${esc(specificTitle)}:</strong></p>
-          <div class="ai-script-card">${esc(scriptText)}</div>
-          <p>💡 <em>Bí quyết Straight Line:</em> Không bao giờ tranh cãi trực diện về giá — hãy dùng <strong>Deflection</strong> xác nhận khách vẫn thích ý tưởng, sau đó hạ <strong>Action Threshold</strong> bằng gói mồi <strong>Chỉ có \$149 (No Contract)</strong>!</p>
-        `,
-        actions
-      };
-    }
-
-    // 10. Kịch bản mở lời Cold Call chuẩn 4 GIÂY ĐẦU TIÊN (First 4 Seconds — Way of the Wolf Ch. 3 & Action Book tr. 52, 177)
-    if (/(kich ban|cold call|mo loi|4 giay|four seconds|chao hang|bat dau goi|goi sao|tu van khach nay)/.test(norm)) {
-      const script = [
-        `⚡ GIAI ĐOẠN 1 — 4 GIÂY ĐẦU TIÊN (Sắc bén • Nhiệt huyết nén nội lực • Vị thế Chuyên gia):`,
-        `[Ngồi thẳng lưng, mỉm cười, bật năng lượng ở tên khách + lên giọng nhẹ cuối câu ↗]:`,
-        `"Hi ${ownerCall}! Em là ${rep} gọi từ Simple Marketing US bên Houston, Texas đây ạ↗! Hôm nay ${salonCall} mình đông khách không anh/chị?"`,
-        ``,
-        `🔉 GIAI ĐOẠN 2 — LÝ DO GỌI BÍẨN & KHAN HIẾM (Hạ nhẹ âm lượng — Power Whisper + Xin 60 giây):`,
-        `"Tuyệt quá! Lý do hôm nay em gọi nhanh cho mình... bởi vì bên em vừa rà soát thứ hạng Google Maps các tiệm Nail ở ${stateHint}, thấy ${salonCall} có vị trí cực đẹp để bứt lên Top 3 hút khách Mỹ walk-in — nếu ${ownerCall} có đúng 60 giây thôi, em chia sẻ nhanh ý tưởng này cho mình nghe thử nhé, được không ạ?"`,
-        ``,
-        `⛏️ GIAI ĐOẠN 3 — 2 CÂU SÀNG LỌC ĐÃI VÀNG & CHUYỂN TIẾP (Qualifying + Transition):`,
-        `"Để đỡ mất thời gian của mình, cho em hỏi nhanh: hiện những ngày đầu tuần Thứ 2 đến Thứ 4 ghế thợ tiệm mình đã kín lịch chưa, hay chủ yếu chỉ đông cuối tuần thôi ạ?"`,
-        `[Khách trả lời → Đồng cảm 'I Care' rồi chốt câu Chuyển Tiếp]:`,
-        `"Em hiểu hoàn toàn luôn! Dựa trên đúng những gì ${ownerCall} vừa chia sẻ, thì gói phủ 50 Google Reviews 5 sao thật bảo hành vĩnh viễn bên em — khoản đầu tư thử nghiệm chỉ có $149 một lần, KHÔNG hợp đồng ràng buộc — thực sự sinh ra hoàn toàn phù hợp với ${salonCall} lúc này luôn!"`,
-        ``,
-        `🎯 GIAI ĐOẠN 4 — XIN ĐƠN / XIN EMAIL GỬI BÁO CÁO (Giọng Điềm Tĩnh Hợp Lý — Reasonable Man):`,
-        `"Em gửi ngay bản kế hoạch + ưu đãi gói $149 qua Email/SMS để ${ownerCall} xem và mình bắt đầu nhỏ cho tiệm ngay tuần này luôn nhé — quá hợp lý đúng không ạ?"`
-      ].join("\n");
-
-      const copyId = registerActionPayload({ type: "copy", text: script });
-      actions.push({ id: copyId, label: "📋 Copy Kịch Bản Đường Thẳng 4 Giây", aqua: true });
-      if (lead) {
-        const openId = registerActionPayload({ type: "open_drawer", leadId: lead.id });
-        actions.push({ id: openId, label: "📞 Mở bảng gọi khách này" });
-      }
-      return {
-        html: `
-          <p>🐺 <strong>Kịch Bản Cold Call Đường Thẳng Chuẩn "4 Giây Đầu Tiên" (Jordan Belfort)</strong> dành riêng cho <strong>${esc(salonCall)}</strong>:</p>
-          <div class="ai-script-card">${esc(script)}</div>
-          <p>💡 <strong>Lưu ý từ Sói Già Phố Wall:</strong> Trong 4 giây đầu, nếu bạn rụt rè đọc như robot, bạn mất tới 8 lần tương tác mới gỡ lại được! Hãy giữ đúng 3 ấn tượng: <strong>Sắc bén (Sharp)</strong> + <strong>Nhiệt huyết (Enthusiastic)</strong> + <strong>Chuyên gia (Expert)</strong>.</p>
-        `,
-        actions
-      };
-    }
-
-    // 11. Phân tích Giờ Vàng gọi Mỹ ngay lúc này
+    // 8. Xem giờ bên Mỹ lúc này bang nào dễ bắt máy nhất
     if (/(gio vang|gio my|mui gio|bang nao|goi luc nay|mo cua)/.test(norm)) {
       const goldenZones = zones.filter((z) => z.status === "golden");
-      const rowsHtml = zones.map((z) => `<li><strong>${esc(z.code)} — ${esc(z.timeStr)}</strong> (${esc(z.name)}): ${esc(z.advice)}</li>`).join("");
+      const rowsHtml = zones.map((z) => `<li><strong>${esc(z.code)} (${esc(z.timeStr)})</strong> — ${esc(z.name)}: ${esc(z.advice)}</li>`).join("");
       const recText = goldenZones.length > 0
-        ? `✅ <strong>Chiến thuật Đường Thẳng ngay lúc này:</strong> Hãy lọc ưu tiên gọi các tiểu bang thuộc <strong>${goldenZones.map((g) => g.code).join(" & ")}</strong> trên thanh Bộ lọc Múi giờ Mỹ để gặp trực tiếp chủ tiệm!`
-        : `🌙 Hiện đa số các bang Mỹ đang đông khách hoặc ngoài giờ — thời điểm vàng để <strong>gửi Email Hostinger / chuẩn bị Poster Kho Ảnh</strong> và lên danh sách mục tiêu Dials cho ca tiếp theo!`;
+        ? `👉 <strong>Gọi ngay lúc này:</strong> Lọc ưu tiên các bang thuộc <strong>${goldenZones.map((g) => g.code).join(" & ")}</strong> ở thanh Bộ lọc Múi giờ phía trên bảng khách hàng!`
+        : `👉 Bên Mỹ lúc này đa số đang bận khách hoặc ngoài giờ mở cửa — tranh thủ gửi Email báo giá, chuẩn bị ảnh Poster và rà lại danh sách khách hẹn gọi lại nhé!`;
 
       const dueActId = registerActionPayload({ type: "jump_due" });
-      actions.push({ id: dueActId, label: `⏰ Xem khách hẹn hôm nay (${stats.dueToday})`, aqua: true });
+      actions.push({ id: dueActId, label: `⏰ Khách hẹn hôm nay (${stats.dueToday})`, aqua: true });
 
       return {
         html: `
-          <p>🌎 <strong>Phân tích Khung Giờ Thực Tế Tại Mỹ Ngay Lúc Này:</strong></p>
+          <p>Giờ thực tế tại các vùng nước Mỹ ngay lúc này:</p>
           <ul>${rowsHtml}</ul>
           <p>${recText}</p>
         `,
@@ -748,12 +814,16 @@
       };
     }
 
-    // 12. Báo cáo nhanh hiệu suất CRM & Đội Sale Leon / Sully
-    if (/(bao cao|hieu suat|thong ke|hom nay|doanh thu|leon|sully|doi sale|kpi)/.test(norm)) {
+    // 9. Xem số liệu hôm nay / Mục tiêu cuộc gọi / Đội Sale Leon & Sully
+    if (/(bao cao|hieu suat|thong ke|so lieu|hom nay|doanh thu|leon|sully|doi sale|kpi|muc tieu|pheu|a lot|bao nhieu cuoc)/.test(norm)) {
+      const avgDeal = stats.counts.won > 0 && stats.wonRevenue > 0 ? Math.round(stats.wonRevenue / stats.counts.won) : 297;
+      const targetDealsWeek = Math.max(4, Math.ceil(2000 / avgDeal));
+      const targetCallsDay = Math.ceil((targetDealsWeek * 9 * 2.5) / 5);
+
       const repLines = Object.keys(stats.byRep).map((r) => {
         const d = stats.byRep[r];
-        return `<li><strong>👤 ${esc(r)}</strong>: Phụ trách <strong>${d.total}</strong> khách • <strong>${d.hotWarm}</strong> Hot/Warm • <strong>${d.due}</strong> cần gọi hôm nay • Đã chốt <strong>${d.won}</strong> đơn</li>`;
-      }).join("") || `<li>Chưa có khách nào được phân công riêng — bấm nút <strong>👥 Đội Sale</strong> để chia nhanh 50–100 SĐT cho Leon &amp; Sully!</li>`;
+        return `<li><strong>${esc(r)}</strong>: Đang giữ <strong>${d.total}</strong> khách • <strong>${d.hotWarm}</strong> khách tiềm năng • <strong>${d.due}</strong> khách đến hẹn hôm nay • Đã chốt <strong>${d.won}</strong> đơn</li>`;
+      }).join("") || `<li>Chưa chia khách riêng — bấm nút <strong>👥 Đội Sale</strong> trên đầu trang để chia nhanh SĐT cho Leon &amp; Sully.</li>`;
 
       const hotAct = registerActionPayload({ type: "jump_tab", tab: "hot" });
       const followAct = registerActionPayload({ type: "jump_tab", tab: "follow" });
@@ -762,81 +832,80 @@
 
       return {
         html: `
-          <p>📊 <strong>Báo cáo Trực tiếp Hệ thống Simple CRM:</strong></p>
+          <p>Tình hình gọi hàng thực tế trên CRM lúc này:</p>
           <ul>
-            <li>📞 <strong>Cuộc gọi hôm nay (Dials):</strong> <strong>${stats.callsToday}</strong> cuộc | Đã liên hệ tổng: <strong>${stats.contacted.toLocaleString("vi-VN")} / ${stats.total.toLocaleString("vi-VN")}</strong> SĐT</li>
-            <li>⏰ <strong>Khách cần gọi lại hôm nay / quá hẹn:</strong> <strong>${stats.dueToday}</strong> khách</li>
-            <li>🔥 <strong>Phễu Đường Thẳng:</strong> <strong>${stats.counts.hot}</strong> Hot Leads • <strong>${stats.counts.warm}</strong> Warm Leads • <strong>${stats.counts.callback}</strong> Gọi lại sau</li>
-            <li>🎉 <strong>Đã chốt (Closed Won):</strong> <strong>${stats.counts.won}</strong> hợp đồng — Tổng doanh thu: <strong>$${stats.wonRevenue.toLocaleString("en-US")}</strong> (Tỷ lệ chốt: <strong>${stats.convRate}%</strong>)</li>
+            <li>📞 <strong>Hôm nay đã gọi:</strong> <strong>${stats.callsToday}</strong> cuộc (Để đều đặn chốt ~${targetDealsWeek} đơn/tuần đạt mốc \$2,000, mỗi ngày chỉ cần giữ nhịp bấm khoảng <strong>${targetCallsDay} cuộc gọi</strong>).</li>
+            <li>⏰ <strong>Khách cần gọi lại hôm nay:</strong> <strong>${stats.dueToday}</strong> khách</li>
+            <li>🔥 <strong>Đang chăm:</strong> <strong>${stats.counts.hot}</strong> Rất tiềm năng (Hot) • <strong>${stats.counts.warm}</strong> Tiềm năng vừa (Warm) • <strong>${stats.counts.callback}</strong> Gọi lại sau</li>
+            <li>🎉 <strong>Đã chốt thành công:</strong> <strong>${stats.counts.won}</strong> đơn — Doanh thu: <strong>$${stats.wonRevenue.toLocaleString("en-US")}</strong> (Tỷ lệ chốt: <strong>${stats.convRate}%</strong>)</li>
           </ul>
-          <p><strong>👥 Hiệu suất theo Sale Take Care:</strong></p>
+          <p><strong>Theo nhân viên phụ trách:</strong></p>
           <ul>${repLines}</ul>
         `,
         actions
       };
     }
 
-    // 13. Hỏi về Bảng giá / Gói dịch vụ Simple Marketing US
+    // 10. Bảng giá các gói dịch vụ Simple Marketing US
     if (/(gia|goi dich vu|package|pos|ello|review|website|seo|149|279|397|499|749|1399)/.test(norm)) {
-      const pkgList = PACKAGES.map((p) => `<li><strong>Chỉ có $${p.price.toLocaleString("en-US")}</strong> — <strong>${esc(p.name)}</strong>: ${esc(p.short)}</li>`).join("");
+      const pkgList = PACKAGES.map((p) => `<li><strong>$${p.price.toLocaleString("en-US")}</strong> — <strong>${esc(p.name)}</strong>: ${esc(p.short)}</li>`).join("");
       const invAct = registerActionPayload({ type: "open_invoice", leadId: lead ? lead.id : null });
       actions.push({ id: invAct, label: "🧾 Mở Tạo Invoice Báo Giá", aqua: true });
       return {
         html: `
-          <p>💎 <strong>Bảng Giá Simple Marketing US (Áp dụng Trigger Word "Chỉ có / Khoản đầu tư"):</strong></p>
+          <p>Bảng giá các gói bên mình đang bán tốt nhất cho tiệm Nail Mỹ (tất cả đều <strong>không hợp đồng ràng buộc, không phí ẩn</strong>):</p>
           <ul>${pkgList}</ul>
-          <p>✅ <strong>3 Vũ khí hạ Ngưỡng Hành Động (Lower Action Threshold):</strong> Không hợp đồng ràng buộc (<em>No Contract</em>) • Không phí ẩn/phí hủy • Review 5 sao thật bảo hành <em>Lifetime Non-Drop</em>.</p>
         `,
         actions
       };
     }
 
-    // 14. Hướng dẫn sử dụng các tính năng trên Simple CRM
-    if (/(huong dan|cach dung|su dung|tinh nang|invoice|hostinger|kho anh|poster|qr|dong bo|import|export|auto-routing|hoan tac)/.test(norm)) {
-      const galAct = registerActionPayload({ type: "open_gallery" });
+    // 11. Hướng dẫn thao tác nhanh trên CRM
+    if (/(huong dan|cach dung|su dung|tinh nang|invoice|hostinger|kho anh|poster|qr|dong bo|import|export|tai lieu|pdf|word)/.test(norm)) {
+      const kbAct = registerActionPayload({ type: "open_kb" });
       const invAct = registerActionPayload({ type: "open_invoice", leadId: lead ? lead.id : null });
-      actions.push({ id: invAct, label: "🧾 Mở Tạo Invoice", aqua: true });
-      actions.push({ id: galAct, label: "🖼️ Mở Kho Ảnh" });
+      actions.push({ id: kbAct, label: "📚 Mở Kho Tài Liệu AI (PDF/Word/Ảnh)", aqua: true });
+      actions.push({ id: invAct, label: "🧾 Mở Tạo Invoice" });
 
       return {
         html: `
-          <p>📘 <strong>Cẩm nang thao tác nhanh trên Simple CRM:</strong></p>
-          <ol>
-            <li><strong>Auto-Routing Pipeline (7 Trang):</strong> Đổi <em>Mức độ tiềm năng</em> của khách → tự động chuyển trang kèm nút <strong>Hoàn tác 5 giây</strong>.</li>
-            <li><strong>📚 Kho Kỹ Năng Sale (Straight Line):</strong> Bấm nút <strong>📚 Kỹ năng Sale</strong> ngay trên khung chat AI để xem toàn bộ 8 học phần từ 2 cuốn sách của Jordan Belfort hoặc nạp thêm tài liệu mới cho đội Sale.</li>
-            <li><strong>🧾 Tạo Invoice &amp; ✉️ Mail Hostinger:</strong> Xuất PDF hóa đơn chuẩn Mỹ và gửi trực tiếp từ <code>info@simplemarketingus.com</code> (hỗ trợ dán <code>Ctrl + V</code> mã QR vào Option 1).</li>
-            <li><strong>🖼️ Kho Ảnh &amp; Thư mục:</strong> Lưu trữ Poster/Feedback theo thư mục, Copy 1 chạm gửi SMS/Zalo hoặc đính kèm thẳng vào Mail.</li>
-          </ol>
+          <p>Cách dùng nhanh các mục trên Simple CRM:</p>
+          <ul>
+            <li><strong>📚 Nạp tài liệu dạy thêm cho AI:</strong> Bấm nút <strong>📚 Tài liệu Sale</strong> ngay trên thanh chat này → chọn <strong>➕ Nạp tài liệu</strong> → thả file <strong>PDF, Word (.docx/.doc) hoặc Ảnh chụp</strong> vào là AI tự đọc chữ và nhớ luôn.</li>
+            <li><strong>💎 Kết nối Gemini AI Ultra:</strong> Bấm biểu tượng <strong>⚙️</strong> góc trên khung chat để dán mã kết nối từ tài khoản Google AI của bạn.</li>
+            <li><strong>🧾 Xuất Invoice &amp; Gửi Mail Công Ty:</strong> Bấm <strong>🧾 Tạo Invoice</strong> → chọn khách → bấm <strong>✉️ Viết &amp; Gửi Email Khách</strong> (hỗ trợ bấm <code>Ctrl + V</code> dán ảnh mã QR thanh toán thẳng vào thư).</li>
+            <li><strong>🖼️ Kho Ảnh:</strong> Lưu Poster theo từng thư mục để copy 1 chạm gửi SMS/Zalo hoặc đính kèm vào Email.</li>
+          </ul>
         `,
         actions
       };
     }
 
-    // 15. Tư vấn tổng hợp thông minh theo ngữ cảnh khách hàng hiện tại (chuẩn Straight Line)
+    // 12. Khi đang ghim 1 khách hàng cụ thể — gợi ý ngắn gọn bước đi sát nhất
     if (lead) {
-      const stageAdvice = {
-        raw: "Khách mới 100% (Raw Lead). Áp dụng 'Quy tắc 4 Giây Đầu Tiên' (Sắc bén - Nhiệt huyết - Chuyên gia) + 2 câu hỏi đãi vàng Google Maps để phân loại xem khách thuộc nhóm Buyers in Heat hay Buyers in Power.",
-        callback: "Khách hẹn gọi lại. Mở lời ấm áp nhắc lại lời hẹn, dùng câu Chuyển tiếp (Transition) rồi gửi ngay SMS/Email gói mồi 'Chỉ có $149' không hợp đồng.",
-        low: "Khách chưa vội mua (Điểm 10 dưới mức 6). Đừng ép chốt — hãy gửi 1 Poster case study từ Kho Ảnh để nuôi dưỡng Điểm 10 Công ty.",
-        warm: "Khách ĐÃ THÍCH Ý TƯỞNG (Warm — Điểm 10 Sản phẩm đạt 7–8)! Hãy gỡ rào cản Ngưỡng Hành Động bằng cam kết No Contract + Bảo hành vĩnh viễn và chạy Vòng lặp #1 & #2.",
-        hot: "🔥 KHÁCH RẤT TIỀM NĂNG (Hot — Điểm 10 đạt 8–9)! Nếu khách còn nói 'Để suy nghĩ', hãy tung ngay Vòng lặp #3 ('Điều tệ nhất có thể xảy ra với $149?' + Giọng điềm tĩnh hợp lý) và gửi sẵn Invoice PDF qua Mail Hostinger!",
-        won: "🎉 Đã chốt thành công! Hãy kích hoạt ngay 'Neo Chiến Thắng 10 Giây (NLP Anchoring)', chăm sóc chuẩn 5 quy tắc Khách Hàng Trọn Đời để xin giới thiệu bạn bè và upsell gói 6–12 tháng + Ello POS!",
-        lost: "Khách thuộc nhóm Từ chối / Sai số (Đã lọc sạch khỏi phễu gọi chính theo đúng quy tắc Người Đãi Vàng)."
-      }[lead.status] || "Hãy dùng 2 câu hỏi sàng lọc để đo Ba Điểm 10 của chủ tiệm.";
+      const nextStep = {
+        raw: "Khách này chưa gọi lần nào. Cứ gọi mở lời gọn 45 giây hỏi thăm lượng khách đầu tuần Thứ 2–Thứ 4 rồi xin gửi tin nhắn gói thử 50 đánh giá ($149).",
+        callback: "Khách đang hẹn gọi lại. Nhấc máy nhắc nhẹ cuộc nói chuyện hôm trước xem anh/chị đã kịp ngó qua tin nhắn bảng giá $149 chưa.",
+        low: "Khách chưa cần gấp. Gửi nhẹ 1 tấm ảnh kết quả tiệm mẫu từ Kho Ảnh qua SMS/Email để giữ liên lạc, đừng giục mua.",
+        warm: "Khách đã ưng ý tưởng rồi! Gửi Email báo giá gói $149 / $397 từ hộp thư công ty rồi gọi lại gỡ nốt tâm lý sợ hợp đồng là chốt được.",
+        hot: "🔥 Khách đang rất kết! Xuất sẵn Invoice PDF gửi qua Mail Hostinger kèm mã QR thanh toán để dứt điểm đơn hôm nay luôn.",
+        won: "🎉 Khách đã mua hàng! Nhớ hỏi thăm hiệu quả và nhờ anh/chị giới thiệu thêm bạn bè mở tiệm Nail ở khu khác hoặc nâng cấp gói 6 tháng có máy Ello POS.",
+        lost: "Khách này đã đưa vào mục Lưu trữ / Từ chối."
+      }[lead.status] || "Hãy gọi hỏi nhanh tình hình Google Maps hiện tại của tiệm.";
 
       const openId = registerActionPayload({ type: "open_drawer", leadId: lead.id });
       const loopAskId = registerActionPayload({
         type: "ask_ai",
-        prompt: "Viết kịch bản 3 Vòng Lặp (Looping + Deflection + Điều tệ nhất có thể xảy ra) để chốt khách đang nói 'Để suy nghĩ thêm'"
+        prompt: "Khách này đang bảo để suy nghĩ thêm, cho mình lời thoại tự nhiên để chốt nhẹ gói $149"
       });
-      actions.push({ id: openId, label: "📞 Mở Bảng Gọi Khách Này", aqua: true });
-      actions.push({ id: loopAskId, label: "🔄 Soạn 3 Vòng Lặp Chốt Khách Này" });
+      actions.push({ id: openId, label: "📞 Mở bảng gọi khách này", aqua: true });
+      actions.push({ id: loopAskId, label: "🔄 Cách chốt khi khách bảo 'Để suy nghĩ'" });
 
       return {
         html: `
-          <p>Chào <strong>${esc(rep)}</strong>! Em đang phân tích hồ sơ của <strong>${esc(salonCall)}</strong> (SĐT: <strong>${esc(lead._formattedPhone)}</strong> • Bang: <strong>${esc(lead.stateCode || "US")}</strong> • Đã gọi: <strong>${lead.callCount || 0} lần</strong>) theo hệ thống <strong>Straight Line Persuasion™</strong>:</p>
-          <p>🎯 <strong>Chiến lược Đường Thẳng tiếp theo:</strong> ${esc(stageAdvice)}</p>
-          <p>Bạn có thể bấm <strong>"📚 Kỹ năng Sale"</strong> phía trên hoặc chọn nhanh 1 kỹ thuật (<em>Mở lời 4 Giây, 3 Vòng Lặp Looping, Ba Điểm 10, 10 Ngữ Điệu, Soạn SMS/Email</em>) để em viết thoại riêng cho <strong>${esc(ownerCall)}</strong> ngay nhé!</p>
+          <p>Đang xem <strong>${esc(salonCall)}</strong> (${esc(lead._formattedPhone)} • ${esc(lead.stateCode || "US")} • Đã gọi ${lead.callCount || 0} lần):</p>
+          <p>👉 <strong>Bước nên làm ngay:</strong> ${esc(nextStep)}</p>
+          <p>Cần mình viết luôn lời mở đầu, tin nhắn SMS, Email hay cách trả lời câu từ chối nào của <strong>${esc(ownerCall)}</strong> thì nhắn thẳng vào dưới nhé!</p>
         `,
         actions
       };
@@ -844,19 +913,18 @@
 
     const kbOpenAct = registerActionPayload({ type: "open_kb" });
     const dueId = registerActionPayload({ type: "jump_due" });
-    actions.push({ id: kbOpenAct, label: "📚 Mở Kho Kỹ Năng Sale (2 Sách)", aqua: true });
+    actions.push({ id: kbOpenAct, label: "📚 Nạp thêm PDF / Word / Ảnh cho AI", aqua: true });
     actions.push({ id: dueId, label: `⏰ Khách hẹn hôm nay (${stats.dueToday})` });
 
     return {
       html: `
-        <p>Xin chào <strong>${esc(rep)}</strong>! Em là <strong>Trợ Lý AI Support của Simple CRM</strong> — đã được nạp trọn bộ 2 giáo trình kinh điển của Jordan Belfort (<strong><em>Way of the Wolf</em></strong> &amp; <strong><em>Straight Line Persuasion™ Action Book</em></strong>) kết nối trực tiếp <strong>${stats.total.toLocaleString("vi-VN")}</strong> SĐT tiệm Nail Mỹ!</p>
+        <p>Chào <strong>${esc(rep)}</strong>! Cần xử lý ca khách nào bạn cứ nhắn tự nhiên như nói chuyện hàng ngày nhé — ví dụ:</p>
         <ul>
-          <li>⚡ <strong>Kịch bản Đường Thẳng &amp; 4 Giây Đầu Tiên:</strong> Mở lời sắc bén, bộ câu hỏi Đãi vàng (<em>Sell Me This Pen</em>) &amp; Câu Chuyển Tiếp quyền lực</li>
-          <li>🔄 <strong>Nghệ thuật 3 Vòng Lặp (Looping) &amp; Ba Điểm 10:</strong> Đánh lệch hướng (<em>Deflection</em>), hạ Ngưỡng Hành Động và chốt dứt điểm câu <em>"Để chị suy nghĩ / Hỏi ông xã"</em></li>
-          <li>🎙️ <strong>10 Ngữ điệu (91% Tonality) &amp; 5 Từ Kích Hoạt:</strong> Đạo diễn cách nhấn giọng + soạn SMS / Email tiếng Anh đẩy thẳng sang <strong>Mail Hostinger</strong></li>
-          <li>🧠 <strong>Phễu "A Lot" &amp; Neo Tâm Lý NLP:</strong> Tính ngược mục tiêu Dials mỗi ngày &amp; báo cáo KPI của <strong>Leon &amp; Sully</strong></li>
+          <li><em>"Khách bảo đang bận làm khách hoặc để hỏi ông xã thì nói sao?"</em></li>
+          <li><em>"Viết giúp tin nhắn SMS hoặc Email tiếng Anh gửi gói \$149 cho tiệm này"</em></li>
+          <li><em>"Giờ này bên Mỹ gọi bang nào chủ tiệm dễ bắt máy nhất?"</em></li>
         </ul>
-        <p>💡 Bấm nút <strong>"📚 Kỹ năng Sale"</strong> trên thanh công cụ chat để duyệt toàn bộ 8 học phần hoặc nạp thêm tài liệu mới bất cứ lúc nào!</p>
+        <p>💡 Muốn dạy thêm giáo trình hay kịch bản riêng cho mình, bấm <strong>"📚 Tài liệu Sale"</strong> ở trên để tải trực tiếp file <strong>PDF, Word hoặc Ảnh</strong> lên nhé!</p>
       `,
       actions
     };
@@ -873,7 +941,7 @@
   }
 
   async function callCloudAiIfConfigured(userText) {
-    const pref = localStorage.getItem(LS_AI_PROVIDER) || serverAiInfo.serverProvider || "auto";
+    const pref = localStorage.getItem(LS_AI_PROVIDER) || serverAiInfo.serverProvider || "gemini_ultra";
     if (pref === "builtin") return null;
 
     const localKey = (localStorage.getItem(LS_AI_LOCAL_KEY) || "").trim();
@@ -899,6 +967,7 @@
         if (res.ok) {
           const data = await res.json();
           if (data && data.ok && data.reply) {
+            if (data.modelUsed) serverAiInfo.activeModel = data.modelUsed;
             return data.reply;
           }
         }
@@ -906,29 +975,40 @@
     }
 
     if (!localKey) return null;
-    const useGemini = pref === "gemini" || (pref === "auto" && localKey.startsWith("AIza"));
+    const useGemini = pref.startsWith("gemini") || (pref === "auto" && localKey.startsWith("AIza"));
 
     if (useGemini) {
       const contents = recentMsgs.map((m) => ({
         role: m.role === "assistant" ? "model" : "user",
         parts: [{ text: m.content }]
       }));
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(localKey)}`;
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemPrompt }] },
-          contents,
-          generationConfig: { temperature: 0.65, maxOutputTokens: 1150 }
-        })
-      });
-      if (res.ok) {
-        const data = await res.json();
-        const txt = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts
-          ? data.candidates[0].content.parts.map((p) => p.text || "").join("")
-          : "";
-        if (txt) return txt;
+      const cascade = pref === "gemini_flash"
+        ? ["gemini-2.5-flash", "gemini-2.0-flash"]
+        : ["gemini-2.5-pro", "gemini-2.5-flash", "gemini-2.0-flash"];
+
+      for (const modelName of cascade) {
+        try {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(localKey)}`;
+          const res = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: systemPrompt }] },
+              contents,
+              generationConfig: { temperature: 0.65, maxOutputTokens: 1400 }
+            })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            const txt = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts
+              ? data.candidates[0].content.parts.map((p) => p.text || "").join("")
+              : "";
+            if (txt && txt.trim()) {
+              serverAiInfo.activeModel = modelName;
+              return txt;
+            }
+          }
+        } catch (e) {}
       }
     } else {
       const isGroq = localKey.startsWith("gsk_");
@@ -992,10 +1072,10 @@
       {
         role: "assistant",
         time: nowTimeLabel(),
-        rawText: "Xin chào! Đã nạp đầy đủ kho dữ liệu kỹ năng Sale Straight Line Persuasion & Way of the Wolf.",
+        rawText: "Chào bạn! Cần xử lý ca khách nào hay soạn nhanh lời thoại, SMS, Email thì nhắn thẳng vào đây nhé.",
         html: `
-          <p>Xin chào <strong>${esc(rep)}</strong> 👋! Em đã được nạp đầy đủ bộ dữ liệu huấn luyện kỹ năng Sale đỉnh cao từ 2 cuốn sách <strong><em>Way of the Wolf</em></strong> &amp; <strong><em>Straight Line Persuasion™ Action Book</em></strong> (Jordan Belfort), chuyển hóa riêng cho <strong>Tiệm Nail Mỹ</strong>!</p>
-          <p>Bấm <strong>"📚 Kỹ năng Sale"</strong> phía trên để tra cứu 8 học phần thực chiến, hoặc chọn nhanh các nút gợi ý (<em>Mở lời 4 Giây, 3 Vòng lặp Looping, Ba Điểm 10, 10 Ngữ điệu...</em>) để áp dụng ngay cho khách hàng đang gọi nhé!</p>
+          <p>Chào <strong>${esc(rep)}</strong> 👋! Đang vướng ca khách nào hay cần viết nhanh câu trả lời, tin nhắn SMS, Email cho chủ tiệm thì cứ hỏi thẳng mình nhé.</p>
+          <p>Bạn có thể bấm <strong>"📚 Tài liệu Sale"</strong> ở trên để tải thêm file <strong>PDF, Word hoặc Ảnh chụp kịch bản</strong> mới cho mình học thêm, hoặc bấm <strong>⚙️</strong> để kết nối trực tiếp tài khoản <strong>Gemini AI Ultra</strong> của bạn!</p>
         `,
         actions: []
       }
@@ -1017,7 +1097,7 @@
               ${m.html}
               ${actHtml}
             </div>
-            <div class="ai-msg-meta">${isUser ? "Bạn" : "AI Support • Straight Line"} • ${esc(m.time || "")}</div>
+            <div class="ai-msg-meta">${isUser ? "Bạn" : "Trợ lý Sale"} • ${esc(m.time || "")}</div>
           </div>
         </div>
       `;
@@ -1069,19 +1149,19 @@
         botRaw = cloudReply;
         botHtml = formatCloudReplyToHtml(cloudReply);
         const copyId = registerActionPayload({ type: "copy", text: cloudReply });
-        botActions.push({ id: copyId, label: "📋 Copy câu trả lời", aqua: true });
+        botActions.push({ id: copyId, label: "📋 Copy nội dung", aqua: true });
         const lead = getActiveLead();
         if (lead && /(subject:|dear |hi |best regards|simple marketing us)/i.test(cloudReply)) {
           const mailId = registerActionPayload({
             type: "open_mail",
             leadId: lead.id,
-            subject: `Proposal for ${lead.salonName || "Your Salon"} — Simple Marketing US`,
+            subject: `Google Maps Growth Details for ${lead.salonName || "Your Salon"} — Simple Marketing US`,
             bodyText: cloudReply
           });
           botActions.push({ id: mailId, label: "✉️ Đưa vào Mail Hostinger" });
         }
       } else {
-        await new Promise((r) => setTimeout(r, 220));
+        await new Promise((r) => setTimeout(r, 180));
         const built = generateSmartBuiltinReply(text);
         botHtml = built.html;
         botRaw = text;
@@ -1126,7 +1206,7 @@
     if (payload.type === "copy") {
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(payload.text).then(() => {
-          bridge.toast("📋 Đã copy kịch bản từ AI Support vào Clipboard!");
+          bridge.toast("📋 Đã copy nội dung vào Clipboard!");
         }).catch(() => {});
       }
     } else if (payload.type === "open_mail") {
@@ -1150,6 +1230,15 @@
     }
   }
 
+  function resetAddKbForm() {
+    pendingUploadMeta = { fileType: "text", fileName: "", thumbDataUrl: "" };
+    if (dom.aiKbTitleInput) dom.aiKbTitleInput.value = "";
+    if (dom.aiKbContentInput) dom.aiKbContentInput.value = "";
+    if (dom.aiKbFileInput) dom.aiKbFileInput.value = "";
+    setKbParseStatus("", false);
+    renderKbPreviewThumb("", "");
+  }
+
   function toggleKnowledgeDrawer(forceOpen) {
     if (!dom.aiKnowledgeBox) return;
     const nextOpen = typeof forceOpen === "boolean" ? forceOpen : dom.aiKnowledgeBox.hidden;
@@ -1158,6 +1247,33 @@
       if (dom.aiLeadPickerBox) dom.aiLeadPickerBox.hidden = true;
       if (dom.aiSettingsBox) dom.aiSettingsBox.hidden = true;
       renderKnowledgeDrawer();
+    }
+  }
+
+  function openSettingsDrawer() {
+    if (!dom.aiSettingsBox) return;
+    const nextHidden = !dom.aiSettingsBox.hidden;
+    dom.aiSettingsBox.hidden = nextHidden;
+    if (!nextHidden) {
+      if (dom.aiKnowledgeBox) dom.aiKnowledgeBox.hidden = true;
+      if (dom.aiLeadPickerBox) dom.aiLeadPickerBox.hidden = true;
+      const savedProv = localStorage.getItem(LS_AI_PROVIDER) || serverAiInfo.serverProvider || "gemini_ultra";
+      if (dom.aiProviderSelect) {
+        dom.aiProviderSelect.value = ["gemini_ultra", "gemini_flash", "openai", "builtin"].includes(savedProv)
+          ? savedProv
+          : "gemini_ultra";
+      }
+      if (dom.aiApiKeyInput) {
+        dom.aiApiKeyInput.value = "";
+        const localKey = (localStorage.getItem(LS_AI_LOCAL_KEY) || "").trim();
+        if (serverAiInfo.hasServerKey) {
+          dom.aiApiKeyInput.placeholder = `✅ Đã lưu mã trên máy chủ (${serverAiInfo.maskedKey || "Gemini Key"}) — Dán mã mới nếu muốn đổi`;
+        } else if (localKey) {
+          dom.aiApiKeyInput.placeholder = `✅ Đã lưu mã trên trình duyệt (${localKey.slice(0, 4)}...${localKey.slice(-4)})`;
+        } else {
+          dom.aiApiKeyInput.placeholder = "Dán mã AIza... từ tài khoản Google Gemini AI Ultra của bạn vào đây...";
+        }
+      }
     }
   }
 
@@ -1222,7 +1338,7 @@
         const lid = bridge ? bridge.getActiveDrawerLeadId() : null;
         openPanel({
           leadId: lid,
-          autoPrompt: "Phân tích hồ sơ khách hàng này theo Ba Điểm 10 (Straight Line) và gợi ý kịch bản gọi / vòng lặp chốt tiếp theo"
+          autoPrompt: "Xem nhanh khách này giúp mình và gợi ý câu nói tự nhiên để gọi chốt bước tiếp theo"
         });
       });
     }
@@ -1244,11 +1360,24 @@
         seedWelcomeMessage();
         saveChatHistory();
         renderMessages();
-        if (bridge) bridge.toast("✨ Đã làm mới cuộc trò chuyện AI Support");
+        if (bridge) bridge.toast("✨ Đã làm mới khung chat");
       });
     }
 
-    // Sự kiện Kho Kỹ Năng Sale (2 sách Straight Line + Nạp thêm tài liệu)
+    // Mở cài đặt kết nối Gemini AI Ultra
+    if (dom.btnToggleAiSettings) dom.btnToggleAiSettings.addEventListener("click", openSettingsDrawer);
+    if (dom.aiEngineStatusPill) {
+      dom.aiEngineStatusPill.style.cursor = "pointer";
+      dom.aiEngineStatusPill.addEventListener("click", openSettingsDrawer);
+    }
+    if (dom.btnOpenAiStudioKey) {
+      dom.btnOpenAiStudioKey.addEventListener("click", () => {
+        window.open("https://aistudio.google.com/apikey", "_blank", "noopener,noreferrer");
+        if (dom.aiApiKeyInput) setTimeout(() => dom.aiApiKeyInput.focus(), 120);
+      });
+    }
+
+    // Kho Tài Liệu Kỹ Năng Sale (PDF, Word, Ảnh, Ctrl+V, Kéo thả)
     if (dom.btnToggleAiKnowledge) {
       dom.btnToggleAiKnowledge.addEventListener("click", () => toggleKnowledgeDrawer());
     }
@@ -1266,26 +1395,56 @@
     }
     if (dom.btnCancelAddKb) {
       dom.btnCancelAddKb.addEventListener("click", () => {
+        resetAddKbForm();
         if (dom.aiAddKbForm) dom.aiAddKbForm.hidden = true;
       });
     }
     if (dom.aiKbFileInput) {
       dom.aiKbFileInput.addEventListener("change", (e) => {
-        const file = e.target.files && e.target.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = () => {
-          const text = String(reader.result || "").trim();
-          if (dom.aiKbTitleInput && !dom.aiKbTitleInput.value.trim()) {
-            dom.aiKbTitleInput.value = file.name.replace(/\.[^.]+$/, "");
-          }
-          if (dom.aiKbContentInput) {
-            dom.aiKbContentInput.value = text.slice(0, 18000);
-          }
-        };
-        reader.readAsText(file, "UTF-8");
+        if (e.target.files && e.target.files.length > 0) {
+          handleTrainingFiles(e.target.files);
+        }
       });
     }
+    if (dom.aiKbDropzone) {
+      dom.aiKbDropzone.addEventListener("click", (e) => {
+        if (e.target.closest("input")) return;
+        if (dom.aiKbFileInput) dom.aiKbFileInput.click();
+      });
+      dom.aiKbDropzone.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        dom.aiKbDropzone.classList.add("is-dragover");
+      });
+      dom.aiKbDropzone.addEventListener("dragleave", () => {
+        dom.aiKbDropzone.classList.remove("is-dragover");
+      });
+      dom.aiKbDropzone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        dom.aiKbDropzone.classList.remove("is-dragover");
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+          handleTrainingFiles(e.dataTransfer.files);
+        }
+      });
+    }
+    // Hỗ trợ bấm Ctrl + V dán trực tiếp ảnh chụp màn hình vào form nạp tài liệu AI
+    document.addEventListener("paste", (e) => {
+      if (!isOpen() || !dom.aiKnowledgeBox || dom.aiKnowledgeBox.hidden || !dom.aiAddKbForm || dom.aiAddKbForm.hidden) {
+        return;
+      }
+      const items = (e.clipboardData && e.clipboardData.items) ? Array.from(e.clipboardData.items) : [];
+      const imgFiles = [];
+      for (const it of items) {
+        if (it.kind === "file" && it.type.startsWith("image/")) {
+          const f = it.getAsFile();
+          if (f) imgFiles.push(new File([f], `anh-dan-${Date.now()}.png`, { type: f.type }));
+        }
+      }
+      if (imgFiles.length > 0) {
+        e.preventDefault();
+        handleTrainingFiles(imgFiles);
+      }
+    });
+
     if (dom.btnSaveCustomKb) {
       dom.btnSaveCustomKb.addEventListener("click", () => {
         const kb = getKB();
@@ -1293,18 +1452,23 @@
         const title = (dom.aiKbTitleInput ? dom.aiKbTitleInput.value : "").trim();
         const content = (dom.aiKbContentInput ? dom.aiKbContentInput.value : "").trim();
         if (!title || !content) {
-          if (bridge) bridge.toast("⚠️ Vui lòng nhập Tên tài liệu và Nội dung kỹ năng sale!");
+          if (bridge) bridge.toast("⚠️ Vui lòng chọn file (PDF/Word/Ảnh) hoặc nhập Tên & Nội dung tài liệu!");
           return;
         }
-        kb.addCustomDoc({ title, content });
-        if (dom.aiKbTitleInput) dom.aiKbTitleInput.value = "";
-        if (dom.aiKbContentInput) dom.aiKbContentInput.value = "";
-        if (dom.aiKbFileInput) dom.aiKbFileInput.value = "";
+        kb.addCustomDoc({
+          title,
+          content,
+          fileType: pendingUploadMeta.fileType,
+          fileName: pendingUploadMeta.fileName,
+          thumbDataUrl: pendingUploadMeta.thumbDataUrl
+        });
+        resetAddKbForm();
         if (dom.aiAddKbForm) dom.aiAddKbForm.hidden = true;
         renderKnowledgeDrawer();
-        if (bridge) bridge.toast(`📚 Đã nạp tài liệu "${title}" vào bộ nhớ AI Support!`);
+        if (bridge) bridge.toast(`📚 Đã nạp tài liệu "${title}" cho AI học xong!`);
       });
     }
+
     if (dom.aiKnowledgeList) {
       dom.aiKnowledgeList.addEventListener("click", (e) => {
         const applyBtn = e.target.closest("[data-apply-kb]");
@@ -1314,7 +1478,7 @@
           const found = kb.getAllPlaybooks().find((p) => p.id === applyBtn.dataset.applyKb);
           if (found) {
             toggleKnowledgeDrawer(false);
-            handleUserSend(found.promptAsk || `Áp dụng học phần "${found.title}" cho khách hàng này`);
+            handleUserSend(found.promptAsk || `Áp dụng tài liệu "${found.title}" cho khách hàng này`);
           }
           return;
         }
@@ -1324,40 +1488,31 @@
           if (!kb) return;
           kb.deleteCustomDoc(delBtn.dataset.delKb);
           renderKnowledgeDrawer();
-          if (bridge) bridge.toast("🗑️ Đã xóa tài liệu bổ sung khỏi Kho Kỹ Năng");
-        }
-      });
-    }
-
-    if (dom.btnToggleAiSettings) {
-      dom.btnToggleAiSettings.addEventListener("click", () => {
-        if (!dom.aiSettingsBox) return;
-        const nextHidden = !dom.aiSettingsBox.hidden;
-        dom.aiSettingsBox.hidden = nextHidden;
-        if (!nextHidden) {
-          if (dom.aiKnowledgeBox) dom.aiKnowledgeBox.hidden = true;
-          dom.aiProviderSelect.value = localStorage.getItem(LS_AI_PROVIDER) || serverAiInfo.serverProvider || "auto";
-          dom.aiApiKeyInput.value = "";
-          if (serverAiInfo.hasServerKey) {
-            dom.aiApiKeyInput.placeholder = `Đã lưu bảo mật trên Server (${serverAiInfo.maskedKey || "Cloud Key"})`;
-          }
+          if (bridge) bridge.toast("🗑️ Đã xóa tài liệu khỏi bộ nhớ AI");
         }
       });
     }
 
     if (dom.btnSaveAiSettings) {
       dom.btnSaveAiSettings.addEventListener("click", async () => {
-        const prov = dom.aiProviderSelect.value || "auto";
-        const keyVal = (dom.aiApiKeyInput.value || "").trim();
+        const prov = (dom.aiProviderSelect ? dom.aiProviderSelect.value : "") || "gemini_ultra";
+        const keyVal = (dom.aiApiKeyInput ? dom.aiApiKeyInput.value : "").trim();
+        const origBtnText = dom.btnSaveAiSettings.textContent;
+        dom.btnSaveAiSettings.disabled = true;
+        dom.btnSaveAiSettings.textContent = "⏳ Đang kiểm tra kết nối...";
+
         localStorage.setItem(LS_AI_PROVIDER, prov);
         if (keyVal) localStorage.setItem(LS_AI_LOCAL_KEY, keyVal);
+
+        let verifiedModel = "";
+        let verifyFailedMsg = "";
 
         if (serverAiInfo.cfgUrl) {
           try {
             const res = await fetch(serverAiInfo.cfgUrl, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ provider: prov, apiKey: keyVal })
+              body: JSON.stringify({ provider: prov, apiKey: keyVal, verify: true })
             });
             if (res.ok) {
               const d = await res.json();
@@ -1365,14 +1520,55 @@
                 serverAiInfo.hasServerKey = Boolean(d.hasServerKey);
                 serverAiInfo.serverProvider = prov;
                 serverAiInfo.maskedKey = d.maskedKey || "";
+                if (d.verified && d.bestModel) verifiedModel = d.bestModel;
+                if (keyVal && !d.verified && d.verifyError) verifyFailedMsg = d.verifyError;
               }
             }
           } catch (e) {}
         }
 
+        // Kiểm tra trực tiếp từ trình duyệt nếu chạy trên GitHub Pages tĩnh
+        const effectiveKey = keyVal || (localStorage.getItem(LS_AI_LOCAL_KEY) || "").trim();
+        if (!verifiedModel && effectiveKey && effectiveKey.startsWith("AIza") && prov !== "builtin") {
+          try {
+            const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(effectiveKey)}`);
+            if (r.ok) {
+              const d = await r.json();
+              const names = (d.models || []).map((m) => m.name || "");
+              verifiedModel = names.includes("models/gemini-2.5-pro") ? "gemini-2.5-pro" : "gemini-2.5-flash";
+              verifyFailedMsg = "";
+            } else {
+              verifyFailedMsg = "Mã kết nối chưa hợp lệ";
+            }
+          } catch (e) {}
+        }
+
+        dom.btnSaveAiSettings.disabled = false;
+        dom.btnSaveAiSettings.textContent = origBtnText;
         refreshEngineStatusPill();
-        dom.aiSettingsBox.hidden = true;
-        if (bridge) bridge.toast("✅ Đã lưu cấu hình động cơ AI Support!");
+
+        if (dom.aiVerifyBadge) {
+          if (verifyFailedMsg) {
+            dom.aiVerifyBadge.hidden = false;
+            dom.aiVerifyBadge.className = "ai-verify-badge is-warn";
+            dom.aiVerifyBadge.textContent = `⚠️ Không xác thực được mã vừa nhập — vui lòng kiểm tra lại mã AIza... từ Google AI Studio.`;
+            return;
+          }
+          if (verifiedModel || serverAiInfo.hasServerKey) {
+            dom.aiVerifyBadge.hidden = false;
+            dom.aiVerifyBadge.className = "ai-verify-badge is-ok";
+            dom.aiVerifyBadge.textContent = `✅ Đã kết nối trực tiếp tài khoản Gemini (${verifiedModel || "Gemini 2.5 Pro / Ultra"})!`;
+          }
+        }
+
+        setTimeout(() => {
+          if (dom.aiSettingsBox) dom.aiSettingsBox.hidden = true;
+        }, 650);
+        if (bridge) {
+          bridge.toast(verifiedModel
+            ? `💎 Đã kết nối thành công ${verifiedModel} từ tài khoản Google của bạn!`
+            : "✅ Đã lưu chế độ trí tuệ AI Support!");
+        }
       });
     }
 
@@ -1402,7 +1598,7 @@
         updateContextBar();
         const lead = getActiveLead();
         if (lead && bridge) {
-          bridge.toast(`🎯 AI Support đang hỗ trợ khách: ${lead.salonName || lead._formattedPhone}`);
+          bridge.toast(`🎯 Đang hỗ trợ khách: ${lead.salonName || lead._formattedPhone}`);
         }
       });
     }

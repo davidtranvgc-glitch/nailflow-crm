@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=20261229f" />
+  <link rel="stylesheet" href="css/styles.css?v=20261229h" />
 </head>
 <body>
   <!-- Màn hình khởi tạo IndexedDB lần đầu -->
@@ -1510,85 +1510,107 @@
         <div class="ai-brand-titles">
           <div class="ai-title-line">
             <strong>AI Support Trực Tiếp</strong>
-            <span id="aiEngineStatusPill" class="ai-status-pill">🐺 Straight Line Live</span>
+            <span id="aiEngineStatusPill" class="ai-status-pill" title="Bấm để kết nối tài khoản Google Gemini AI Ultra">💎 Gemini Ultra / Pro</span>
           </div>
-          <span class="ai-subtitle-text">Huấn luyện Straight Line (Jordan Belfort) &amp; Chốt Sale Tiệm Nail</span>
+          <span class="ai-subtitle-text">Đồng nghiệp chốt Sale Tiệm Nail thực chiến &amp; Hỗ trợ CRM</span>
         </div>
       </div>
 
       <div class="ai-header-controls">
-        <button type="button" class="ai-hdr-btn" id="btnToggleAiSettings" title="Kết nối Google Gemini / OpenAI API nâng cao">⚙️</button>
+        <button type="button" class="ai-hdr-btn" id="btnToggleAiSettings" title="Kết nối tài khoản Google Gemini AI Ultra">⚙️</button>
         <button type="button" class="ai-hdr-btn" id="btnExpandAiPanel" title="Mở rộng / Thu nhỏ khung chat">⛶</button>
         <button type="button" class="ai-hdr-btn" id="btnClearAiChat" title="Làm mới cuộc trò chuyện">🗑️</button>
         <button type="button" class="ai-hdr-btn ai-hdr-close" id="btnCloseAiPanel" title="Thu gọn cửa sổ chat (Esc)">✕</button>
       </div>
     </header>
 
-    <!-- Khối Cấu hình Kết nối Cloud AI (Ẩn mặc định, mở khi bấm ⚙️) -->
+    <!-- Khối Kết nối trực tiếp Tài khoản Google Gemini AI Ultra (Mở khi bấm ⚙️ hoặc bấm vào huy hiệu trạng thái) -->
     <div id="aiSettingsBox" class="ai-settings-box" hidden>
-      <div class="ai-settings-title">⚡ Chế độ Động cơ AI Support</div>
+      <div class="ai-settings-title">💎 Kết Nối Tài Khoản Google Gemini AI Ultra Của Bạn</div>
+      <div class="ai-ultra-connect-banner">
+        <div>
+          <strong>Kết nối 1 lần dùng chung cho cả đội (đọc cả PDF &amp; Ảnh):</strong>
+          <span>Bấm nút bên phải để lấy mã <code>AIza...</code> từ đúng tài khoản Google Ultra bạn đang đăng nhập, rồi dán vào ô bên dưới.</span>
+        </div>
+        <button type="button" class="btn btn-soft-aqua btn-xs" id="btnOpenAiStudioKey">🔗 Lấy mã từ Google AI này</button>
+      </div>
       <div class="ai-settings-grid">
         <div class="ai-cfg-field">
-          <label for="aiProviderSelect">Nguồn trí tuệ AI</label>
+          <label for="aiProviderSelect">Mô hình trí tuệ sử dụng</label>
           <select id="aiProviderSelect">
-            <option value="auto">✨ Tự động (Ưu tiên Cloud AI nếu có Key + Straight Line AI tích hợp)</option>
-            <option value="gemini">💎 Google Gemini AI (gemini-2.5-flash / 2.0-flash)</option>
-            <option value="openai">🧠 OpenAI ChatGPT (gpt-4o-mini)</option>
-            <option value="builtin">⚡ Straight Line CRM AI Nội Bộ (0 cần API Key • Phản hồi tức thì)</option>
+            <option value="gemini_ultra">💎 Gemini AI Ultra / 2.5 Pro (Trí tuệ cao nhất • Đa phương thức PDF &amp; Ảnh)</option>
+            <option value="gemini_flash">⚡ Gemini 2.5 Flash (Tốc độ phản hồi siêu nhanh 1 giây)</option>
+            <option value="openai">🧠 OpenAI ChatGPT / Groq</option>
+            <option value="builtin">🟢 Trí tuệ Nội bộ Simple CRM (Dùng ngay không cần mã kết nối)</option>
           </select>
         </div>
         <div class="ai-cfg-field">
-          <label for="aiApiKeyInput">🔑 API Key (Tùy chọn — Lưu bảo mật cho đội Sale)</label>
-          <input type="password" id="aiApiKeyInput" placeholder="Dán Gemini API Key (AIza...) hoặc OpenAI Key (sk-...) nếu muốn..." autocomplete="off" />
+          <label for="aiApiKeyInput">🔑 Mã kết nối tài khoản Gemini (Lưu bảo mật trên máy chủ)</label>
+          <input type="password" id="aiApiKeyInput" placeholder="Dán mã AIza... từ tài khoản Google Gemini AI Ultra của bạn vào đây..." autocomplete="off" />
         </div>
       </div>
+      <div id="aiVerifyBadge" class="ai-verify-badge" hidden></div>
       <div class="ai-settings-foot">
-        <span id="aiSettingsSavedHint" class="ai-cfg-hint">💡 Đã nạp sẵn 2 sách Jordan Belfort! Nếu gắn thêm Gemini/OpenAI Key, Cloud AI sẽ tự động truy xuất RAG từ kho sách này.</span>
-        <button type="button" class="btn btn-soft-blue btn-xs" id="btnSaveAiSettings">💾 Lưu cấu hình AI</button>
+        <span id="aiSettingsSavedHint" class="ai-cfg-hint">💡 Mã được cất an toàn riêng trên máy chủ (không bao giờ lộ lên GitHub), tự đồng bộ cho cả Leon &amp; Sully.</span>
+        <button type="button" class="btn btn-soft-blue btn-xs" id="btnSaveAiSettings">💎 Kết nối &amp; Kiểm tra ngay</button>
       </div>
     </div>
 
-    <!-- Thanh Ngữ Cảnh Trực Tiếp & Nút Mở Kho Kỹ Năng Sale -->
+    <!-- Thanh Ngữ Cảnh Trực Tiếp & Nút Mở Kho Tài Liệu Sale -->
     <div class="ai-context-bar" id="aiContextBar">
       <div class="ai-ctx-main">
         <span class="ai-ctx-dot"></span>
         <span id="aiContextLabel" class="ai-ctx-text">📊 Đang kết nối dữ liệu thực Simple CRM (7.445+ SĐT)</span>
       </div>
       <div class="ai-ctx-actions">
-        <button type="button" class="ai-ctx-btn ai-ctx-kb" id="btnToggleAiKnowledge" title="Xem Kho Kỹ Năng Sale đã nạp (Way of the Wolf & Straight Line Persuasion) hoặc nạp thêm tài liệu mới">
-          📚 Kỹ năng Sale <span id="aiKbCountBadge" class="ai-kb-badge">8</span>
+        <button type="button" class="ai-ctx-btn ai-ctx-kb" id="btnToggleAiKnowledge" title="Xem tài liệu sale đã học hoặc tải thêm file PDF, Word, Ảnh mới cho AI">
+          📚 Tài liệu Sale <span id="aiKbCountBadge" class="ai-kb-badge">8</span>
         </button>
-        <button type="button" class="ai-ctx-btn" id="btnPickAiLead" title="Chọn 1 khách hàng cụ thể để AI soạn kịch bản / SMS / Email riêng">🎯 Chọn khách</button>
+        <button type="button" class="ai-ctx-btn" id="btnPickAiLead" title="Chọn 1 khách hàng cụ thể để AI soạn lời thoại / SMS / Email riêng">🎯 Chọn khách</button>
         <button type="button" class="ai-ctx-btn ai-ctx-clear" id="btnClearAiLead" hidden title="Bỏ ghim khách hàng hiện tại">✕</button>
       </div>
     </div>
 
-    <!-- Ngăn Kho Tri Thức Kỹ Năng Sale Đã Nạp (Way of the Wolf + Straight Line Persuasion + Nạp Tài Liệu Mới) -->
+    <!-- Ngăn Kho Tài Liệu & Cổng Nạp File PDF / Word / Ảnh Cho AI Training -->
     <div id="aiKnowledgeBox" class="ai-knowledge-box" hidden>
       <div class="ai-kb-header">
         <div>
-          <div class="ai-kb-heading">📚 Kho Dữ Liệu Kỹ Năng Sale Trong Bộ Nhớ AI</div>
+          <div class="ai-kb-heading">📚 Kho Tài Liệu &amp; Kịch Bản AI Đã Học</div>
           <div class="ai-kb-books-row">
-            <span class="ai-book-pill">📗 Way of the Wolf (13 Chương)</span>
-            <span class="ai-book-pill">📘 Straight Line Persuasion™ Action Book (10 Modules)</span>
+            <span class="ai-book-pill">✅ Đã nạp 2 sách kỹ năng Sale thực chiến</span>
+            <span class="ai-book-pill">📎 Hỗ trợ tải thêm PDF • Word • Ảnh</span>
           </div>
         </div>
         <div class="ai-kb-hdr-btns">
-          <button type="button" class="btn btn-soft-aqua btn-xs" id="btnToggleAddKbForm">➕ Nạp thêm tài liệu</button>
-          <button type="button" class="ai-ctx-btn ai-ctx-clear" id="btnCloseAiKnowledge" title="Đóng kho kỹ năng">✕</button>
+          <button type="button" class="btn btn-soft-aqua btn-xs" id="btnToggleAddKbForm">➕ Nạp tài liệu</button>
+          <button type="button" class="ai-ctx-btn ai-ctx-clear" id="btnCloseAiKnowledge" title="Đóng kho tài liệu">✕</button>
         </div>
       </div>
 
-      <!-- Form Nạp Thêm Tài Liệu Kỹ Năng Sale (.txt / .md hoặc dán trực tiếp) -->
+      <!-- Cổng Nạp Thêm Tài Liệu Cho AI Training (Hỗ trợ PDF, Word, Ảnh + Ctrl+V, Excel, TXT) -->
       <div id="aiAddKbForm" class="ai-add-kb-form" hidden>
-        <div class="ai-add-kb-row">
-          <input type="text" id="aiKbTitleInput" placeholder="Tên tài liệu / kịch bản mới (VD: Kịch bản Upsell POS Mùa Lễ)..." maxlength="90" />
-          <label class="ai-kb-file-lbl" for="aiKbFileInput" title="Tải nội dung từ file .txt hoặc .md">
-            📂 Chọn file .txt/.md
-            <input type="file" id="aiKbFileInput" accept=".txt,.md,.csv" hidden />
-          </label>
+        <div id="aiKbDropzone" class="ai-kb-dropzone" role="button" tabindex="0" aria-label="Tải lên file PDF, Word hoặc Ảnh tài liệu cho AI học">
+          <input
+            type="file"
+            id="aiKbFileInput"
+            accept=".pdf,.doc,.docx,.rtf,.png,.jpg,.jpeg,.webp,.gif,.bmp,.txt,.md,.csv,.xlsx,.xls,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/*"
+            multiple
+            hidden
+          />
+          <div class="ai-kb-drop-icon">📄📘🖼️</div>
+          <div class="ai-kb-drop-text">
+            <strong>Bấm chọn hoặc kéo thả file PDF, Word, Ảnh vào đây</strong>
+            <span>Hỗ trợ <code>.pdf</code>, <code>.docx</code>, <code>.doc</code>, ảnh <code>.png/.jpg/.webp</code> (hoặc bấm <kbd>Ctrl</kbd>+<kbd>V</kbd> dán ảnh chụp màn hình)</span>
+          </div>
         </div>
-        <textarea id="aiKbContentInput" rows="3" placeholder="Dán nội dung tài liệu đào tạo, quy trình xử lý từ chối hoặc mẫu kịch bản vào đây để nạp thêm cho AI Support..."></textarea>
+
+        <div id="aiKbParseStatus" class="ai-kb-parse-status" hidden></div>
+        <div id="aiKbPreviewStrip" class="ai-kb-preview-strip" hidden></div>
+
+        <div class="ai-add-kb-row">
+          <input type="text" id="aiKbTitleInput" placeholder="Tên tài liệu / kịch bản (tự điền khi chọn file)..." maxlength="110" />
+        </div>
+        <textarea id="aiKbContentInput" rows="3" placeholder="Nội dung trích xuất từ PDF / Word / Ảnh sẽ hiện tại đây (bạn có thể sửa thêm hoặc gõ/dán trực tiếp)..."></textarea>
         <div class="ai-add-kb-actions">
           <button type="button" class="btn btn-ghost btn-xs" id="btnCancelAddKb">Hủy</button>
           <button type="button" class="btn btn-soft-blue btn-xs" id="btnSaveCustomKb">💾 Lưu vào bộ nhớ AI</button>
@@ -1604,19 +1626,18 @@
       <div id="aiLeadSearchResults" class="ai-lead-results"></div>
     </div>
 
-    <!-- Thanh Gợi Ý Câu Hỏi 1-Chạm (Chuẩn Straight Line + Simple CRM) -->
+    <!-- Thanh Gợi Ý Tình Huống Thực Chiến (Ngôn ngữ tự nhiên, vào thẳng việc) -->
     <div class="ai-quick-chips" id="aiQuickChips" aria-label="Gợi ý câu hỏi nhanh">
-      <button type="button" class="ai-qchip is-wolf" data-aiprompt="Viết kịch bản mở lời 4 giây đầu tiên chuẩn Jordan Belfort (Sắc bén - Nhiệt huyết - Chuyên gia) cho khách hàng này">🐺 Mở lời 4 Giây Đường Thẳng</button>
-      <button type="button" class="ai-qchip is-wolf" data-aiprompt="Viết kịch bản 3 Vòng Lặp (Looping + Deflection + Điều tệ nhất có thể xảy ra) để chốt khách đang nói 'Để suy nghĩ thêm / Hỏi chồng'">🔄 3 Vòng lặp chốt "Để suy nghĩ"</button>
-      <button type="button" class="ai-qchip is-wolf" data-aiprompt="Chẩn đoán Ba Điểm 10 (Sản phẩm - Sale - Công ty) và cách hạ Ngưỡng Hành Động (Action Threshold) cho chủ tiệm Nail này">🔟 Chẩn đoán Ba Điểm 10</button>
-      <button type="button" class="ai-qchip is-wolf" data-aiprompt="Hướng dẫn 10 Ngữ điệu (91% Tonality) và viết đoạn chốt dùng 5 Từ Kích Hoạt (Trigger Words) của Jordan Belfort cho tiệm Nail này">🎙️ 10 Ngữ điệu &amp; 5 Từ kích hoạt</button>
-      <button type="button" class="ai-qchip" data-aiprompt="Soạn bộ câu hỏi sàng lọc Đãi vàng (Sell Me This Pen) và Câu Chuyển Tiếp (Transition) chuẩn Straight Line cho tiệm Nail này">⛏️ Câu hỏi Đãi vàng &amp; Chuyển tiếp</button>
-      <button type="button" class="ai-qchip" data-aiprompt="Khách bảo đang bận làm khách hoặc đang chạy Marketing bên công ty khác rồi thì xử lý từ chối thế nào?">🛡️ Xử lý Bận / Đang dùng bên khác</button>
-      <button type="button" class="ai-qchip" data-aiprompt="Soạn tin nhắn SMS gửi bảng giá các gói Simple Marketing US sau cuộc gọi">💬 Soạn SMS bảng giá</button>
-      <button type="button" class="ai-qchip" data-aiprompt="Soạn Email tiếng Anh chuẩn Mỹ giới thiệu gói 50 Google Reviews $149 bảo hành vĩnh viễn">✉️ Soạn Email mẫu Mỹ</button>
-      <button type="button" class="ai-qchip" data-aiprompt="Tính toán phễu cuộc gọi 'A Lot' (Dials -> Connects -> Hot -> Closed Won) từ dữ liệu CRM hiện tại và hướng dẫn Neo Tâm Lý NLP">🧠 Phễu "A Lot" &amp; Neo Tâm Lý</button>
-      <button type="button" class="ai-qchip" data-aiprompt="Phân tích khung giờ Mỹ ngay lúc này: Bang nào đang mở cửa vắng khách dễ bắt máy nhất?">⏰ Giờ vàng gọi Mỹ</button>
-      <button type="button" class="ai-qchip" data-aiprompt="Báo cáo nhanh hiệu suất gọi hôm nay, khách hẹn gọi lại và tình hình đội Sale Leon & Sully">📊 Báo cáo Leon &amp; Sully</button>
+      <button type="button" class="ai-qchip is-wolf" data-aiprompt="Cho mình câu mở lời tự nhiên 10 giây đầu để gọi cho tiệm Nail này không bị cúp máy">📞 Mở lời 10 giây đầu</button>
+      <button type="button" class="ai-qchip is-wolf" data-aiprompt="Khách này đang bảo để suy nghĩ thêm / hỏi ý chồng, cho mình lời thoại tự nhiên để chốt nhẹ gói $149">🔄 Khách bảo "Để suy nghĩ / Hỏi chồng"</button>
+      <button type="button" class="ai-qchip is-wolf" data-aiprompt="Khách bảo đang bận làm khách hoặc đang chạy bên công ty khác rồi thì trả lời sao cho khéo?">🛡️ Khách bận / Đang dùng bên khác</button>
+      <button type="button" class="ai-qchip is-wolf" data-aiprompt="Khách chê giá cao hoặc từng bị công ty cũ làm mất tiền nên sợ hợp đồng, nói sao để khách yên tâm thử gói $149?">💰 Khách chê đắt / Sợ hợp đồng</button>
+      <button type="button" class="ai-qchip" data-aiprompt="Cho mình 2 câu hỏi dò nhu cầu tự nhiên cho tiệm Nail này trước khi báo giá">❓ Hỏi dò nhu cầu tự nhiên</button>
+      <button type="button" class="ai-qchip" data-aiprompt="Chỉ giúp mình cách nhấn giọng và dùng từ tự nhiên khi báo giá chốt khách này">🎙️ Cách nhấn giọng dễ chốt</button>
+      <button type="button" class="ai-qchip" data-aiprompt="Soạn tin nhắn SMS ngắn gọn gửi bảng giá các gói Simple Marketing US sau cuộc gọi">💬 Soạn SMS bảng giá</button>
+      <button type="button" class="ai-qchip" data-aiprompt="Soạn Email tiếng Anh tự nhiên giới thiệu gói 50 Google Reviews $149 bảo hành vĩnh viễn">✉️ Soạn Email tiếng Anh</button>
+      <button type="button" class="ai-qchip" data-aiprompt="Giờ bên Mỹ ngay lúc này bang nào đang mở cửa vắng khách dễ bắt máy nhất?">⏰ Giờ này gọi bang nào dễ nghe?</button>
+      <button type="button" class="ai-qchip" data-aiprompt="Xem nhanh số liệu gọi hôm nay, khách đến hẹn và mục tiêu cuộc gọi cho Leon & Sully">📊 Xem số liệu hôm nay</button>
     </div>
 
     <!-- Danh sách tin nhắn Chat trực tiếp -->
@@ -1627,7 +1648,7 @@
       <textarea
         id="aiChatInput"
         rows="1"
-        placeholder="Hỏi AI (VD: Khách nói để hỏi chồng, viết 3 vòng lặp chốt gói $149...) — Enter để gửi"
+        placeholder="Nhắn thẳng tình huống bạn đang gặp (VD: Khách chê đắt, viết giúp câu trả lời...) — Enter để gửi"
         aria-label="Nhập nội dung chat với AI Support"
       ></textarea>
       <button type="submit" id="btnSendAiMsg" class="btn-ai-send" title="Gửi tin nhắn (Enter)">
@@ -1643,14 +1664,14 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
   <script src="js/firebase-config.js"></script>
-  <script src="js/mail-config.js?v=20261229f"></script>
+  <script src="js/mail-config.js?v=20261229h"></script>
   <script src="js/xlsx.full.min.js"></script>
   <script src="js/us-area-codes.js"></script>
   <script src="js/seed-phones.js"></script>
-  <script src="js/db.js?v=20261229f"></script>
+  <script src="js/db.js?v=20261229h"></script>
   <script src="js/push-reminder.js"></script>
-  <script src="js/sales-knowledge.js?v=20261229f"></script>
-  <script src="js/ai-support.js?v=20261229f"></script>
-  <script src="js/app.js?v=20261229f"></script>
+  <script src="js/sales-knowledge.js?v=20261229h"></script>
+  <script src="js/ai-support.js?v=20261229h"></script>
+  <script src="js/app.js?v=20261229h"></script>
 </body>
 </html>
