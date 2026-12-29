@@ -36,7 +36,7 @@
   let mediaDbInstance = null;
   let salesTeamCache = [...DEFAULT_SALES_TEAM];
   let syncMode = "local"; // "local" | "server_ps" | "server_php" | "firebase"
-  let serverEndpoints = { ping: "", sync: "", info: null };
+  let serverEndpoints = { ping: "", sync: "", media: "", info: null };
   let cloudConfig = { dbUrl: "", room: "nailflow-7445-main" };
 
   // Firebase WebSocket SDK instances
@@ -985,7 +985,7 @@
         const data = await res.json();
         if (data && data.ok) {
           syncMode = "server_ps";
-          serverEndpoints = { ping: "/api/ping", sync: "/api/online-sync", info: data };
+          serverEndpoints = { ping: "/api/ping", sync: "/api/online-sync", media: "/api/media", info: data };
           notifySyncStatus("online", data.publicUrl ? "Online Tunnel Sync" : "Server Đồng Bộ");
           return syncMode;
         }
@@ -998,10 +998,41 @@
         const dataPhp = await resPhp.json();
         if (dataPhp && dataPhp.ok) {
           syncMode = "server_php";
-          serverEndpoints = { ping: "api.php?action=ping", sync: "api.php?action=sync", info: dataPhp };
+          serverEndpoints = { ping: "api.php?action=ping", sync: "api.php?action=sync", media: "api.php?action=media", info: dataPhp };
           notifySyncStatus("online", "Hosting Online 24/7");
           return syncMode;
         }
+      }
+    } catch (e) {}
+
+    // Trên GitHub Pages / Hosting tĩnh: tự động kết nối về cổng HTTPS Tunnel Online nếu đang hoạt động
+    try {
+      const urlParams = new URLSearchParams(window.location.search);
+      const paramRelay = (urlParams.get("relay") || "").trim().replace(/\/+$/, "");
+      const savedRelay = (localStorage.getItem("simplecrm_mail_relay_url") || "").trim().replace(/\/+$/, "");
+      const defaultRelay = ((window.SIMPLECRM_MAIL_DEFAULT && window.SIMPLECRM_MAIL_DEFAULT.relayUrl) || "").trim().replace(/\/+$/, "");
+      const candidates = Array.from(new Set([paramRelay, savedRelay, defaultRelay].filter((u) => /^https?:\/\//i.test(u))));
+      for (const base of candidates) {
+        try {
+          const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+          const timer = ctrl ? setTimeout(() => ctrl.abort(), 5000) : null;
+          const rPing = await fetch(`${base}/api/ping`, { cache: "no-store", signal: ctrl ? ctrl.signal : undefined });
+          if (timer) clearTimeout(timer);
+          if (rPing.ok && (rPing.headers.get("content-type") || "").includes("application/json")) {
+            const dPing = await rPing.json();
+            if (dPing && dPing.ok) {
+              syncMode = "server_ps";
+              serverEndpoints = {
+                ping: `${base}/api/ping`,
+                sync: `${base}/api/online-sync`,
+                media: `${base}/api/media`,
+                info: Object.assign({}, dPing, { publicUrl: dPing.publicUrl || base })
+              };
+              notifySyncStatus("online", "Online Sync Live");
+              return syncMode;
+            }
+          }
+        } catch (err) {}
       }
     } catch (e) {}
 
@@ -1343,6 +1374,14 @@
       startRealtimeSync();
       if (syncMode !== "firebase" || !fbListenersAttached) {
         await pullOnlineDelta(true);
+        // Nếu máy chủ mới khởi tạo (revision === 0) nhưng trình duyệt đã có các thay đổi cục bộ, tự đẩy lên đồng bộ ngay
+        if ((syncMode === "server_ps" || syncMode === "server_php") && lastKnownRevision === 0) {
+          const curLocal = await getAllLeads();
+          const modifiedLocal = curLocal.filter(isModifiedLead).map(sanitizeForStorage);
+          if (modifiedLocal.length > 0) {
+            await pushOnlineDelta(modifiedLocal, []);
+          }
+        }
       }
       existing = await getAllLeads();
     }
@@ -1383,26 +1422,19 @@
     return salesTeamCache;
   }
 
-  // ==================== KHO ẢNH (MEDIA FOLDERS & IMAGES — INDEXEDDB + SERVER SYNC) ====================
+  // ==================== KHO ẢNH (MEDIA FOLDERS & IMAGES — INDEXEDDB + ONLINE SYNC) ====================
   function getMediaApiUrl() {
+    if ((syncMode === "server_ps" || syncMode === "server_php") && serverEndpoints.media) {
+      return serverEndpoints.media;
+    }
     if (syncMode === "server_ps") return "/api/media";
     if (syncMode === "server_php") return "api.php?action=media";
     return "";
   }
 
-  async function initMediaLibrary() {
+  async function pullMediaLibrary() {
     const db = await openMediaDB();
     let folders = await getAllMediaFoldersLocal();
-    if (!folders || folders.length === 0) {
-      await new Promise((resolve, reject) => {
-        const tx = db.transaction(STORE_MEDIA_FOLDERS, "readwrite");
-        const st = tx.objectStore(STORE_MEDIA_FOLDERS);
-        for (const f of DEFAULT_MEDIA_FOLDERS) st.put(f);
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-      });
-      folders = await getAllMediaFoldersLocal();
-    }
     let items = await getAllMediaItemsLocal();
 
     const apiUrl = getMediaApiUrl();
@@ -1421,17 +1453,15 @@
                 tx.oncomplete = () => resolve();
                 tx.onerror = () => reject(tx.error);
               });
-              folders = remote.folders;
+              folders = await getAllMediaFoldersLocal();
             }
-            if (Array.isArray(remote.items) && remote.items.length > 0) {
-              const localMap = new Map(items.map((x) => [x.id, x]));
+            if (Array.isArray(remote.items)) {
               await new Promise((resolve, reject) => {
                 const tx = db.transaction(STORE_MEDIA_ITEMS, "readwrite");
                 const st = tx.objectStore(STORE_MEDIA_ITEMS);
+                st.clear();
                 for (const ri of remote.items) {
-                  if (!localMap.has(ri.id) || (ri.updatedAt || ri.createdAt || "") > (localMap.get(ri.id).updatedAt || localMap.get(ri.id).createdAt || "")) {
-                    st.put(ri);
-                  }
+                  if (ri && ri.id) st.put(ri);
                 }
                 tx.oncomplete = () => resolve();
                 tx.onerror = () => reject(tx.error);
@@ -1441,9 +1471,60 @@
           }
         }
       } catch (e) {}
+    } else if (syncMode === "firebase" && cloudConfig.dbUrl) {
+      try {
+        const base = `${cloudConfig.dbUrl}/nailflow_rooms/${encodeURIComponent(cloudConfig.room)}/media`;
+        const [fRes, iRes] = await Promise.all([
+          fetch(`${base}/folders.json`, { cache: "no-store" }),
+          fetch(`${base}/items.json`, { cache: "no-store" })
+        ]);
+        const fObj = fRes.ok ? await fRes.json() : null;
+        const iObj = iRes.ok ? await iRes.json() : null;
+        if (fObj && typeof fObj === "object") {
+          const rFolders = Object.values(fObj).filter((x) => x && x.id);
+          if (rFolders.length > 0) {
+            await new Promise((resolve, reject) => {
+              const tx = db.transaction(STORE_MEDIA_FOLDERS, "readwrite");
+              const st = tx.objectStore(STORE_MEDIA_FOLDERS);
+              st.clear();
+              for (const rf of rFolders) st.put(rf);
+              tx.oncomplete = () => resolve();
+              tx.onerror = () => reject(tx.error);
+            });
+            folders = await getAllMediaFoldersLocal();
+          }
+        }
+        if (iObj !== null && typeof iObj === "object") {
+          const rItems = Object.values(iObj).filter((x) => x && x.id);
+          await new Promise((resolve, reject) => {
+            const tx = db.transaction(STORE_MEDIA_ITEMS, "readwrite");
+            const st = tx.objectStore(STORE_MEDIA_ITEMS);
+            st.clear();
+            for (const ri of rItems) st.put(ri);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+          });
+          items = await getAllMediaItemsLocal();
+        }
+      } catch (e) {}
     }
 
     return { folders, items };
+  }
+
+  async function initMediaLibrary() {
+    const db = await openMediaDB();
+    let folders = await getAllMediaFoldersLocal();
+    if (!folders || folders.length === 0) {
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_MEDIA_FOLDERS, "readwrite");
+        const st = tx.objectStore(STORE_MEDIA_FOLDERS);
+        for (const f of DEFAULT_MEDIA_FOLDERS) st.put(f);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+    return pullMediaLibrary();
   }
 
   async function getAllMediaFoldersLocal() {
@@ -1468,14 +1549,38 @@
 
   async function pushMediaActionToServer(payload) {
     const apiUrl = getMediaApiUrl();
-    if (!apiUrl) return;
-    try {
-      await fetch(apiUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      });
-    } catch (e) {}
+    if (apiUrl) {
+      try {
+        await fetch(apiUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+      } catch (e) {}
+      return;
+    }
+    if (syncMode === "firebase" && cloudConfig.dbUrl) {
+      try {
+        const base = `${cloudConfig.dbUrl}/nailflow_rooms/${encodeURIComponent(cloudConfig.room)}/media`;
+        if (payload.op === "save_folder" && payload.folder) {
+          await fetch(`${base}/folders/${encodeURIComponent(payload.folder.id)}.json`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload.folder)
+          });
+        } else if (payload.op === "delete_folder" && payload.folderId) {
+          await fetch(`${base}/folders/${encodeURIComponent(payload.folderId)}.json`, { method: "DELETE" });
+        } else if (payload.op === "save_item" && payload.item) {
+          await fetch(`${base}/items/${encodeURIComponent(payload.item.id)}.json`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload.item)
+          });
+        } else if (payload.op === "delete_item" && payload.itemId) {
+          await fetch(`${base}/items/${encodeURIComponent(payload.itemId)}.json`, { method: "DELETE" });
+        }
+      } catch (e) {}
+    }
   }
 
   async function saveMediaFolder(folder) {
@@ -1575,6 +1680,7 @@
     getSalesTeam,
     saveSalesTeam,
     initMediaLibrary,
+    pullMediaLibrary,
     getAllMediaFolders: getAllMediaFoldersLocal,
     getAllMediaItems: getAllMediaItemsLocal,
     saveMediaFolder,

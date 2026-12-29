@@ -3757,6 +3757,16 @@
     el.btnSyncNowManual.addEventListener("click", async () => {
       el.btnSyncNowManual.textContent = "⏳ Đang đồng bộ...";
       await window.NailCRMDB.pullOnlineDelta(true);
+      if (window.NailCRMDB.pullMediaLibrary) {
+        const refreshedMedia = await window.NailCRMDB.pullMediaLibrary();
+        state.mediaFolders = refreshedMedia.folders || state.mediaFolders;
+        state.mediaItems = refreshedMedia.items || state.mediaItems;
+        updateGalleryHeaderCount();
+        if (el.galleryModalBackdrop && !el.galleryModalBackdrop.hidden) {
+          renderGalleryFolders();
+          renderGalleryGrid();
+        }
+      }
       el.btnSyncNowManual.textContent = "✓ Đã đồng bộ";
       setTimeout(() => { el.btnSyncNowManual.textContent = "🔄 Đồng bộ ngay"; }, 1400);
     });
@@ -4686,6 +4696,19 @@
     renderGalleryGrid();
     if (el.galleryModalBackdrop) {
       el.galleryModalBackdrop.hidden = false;
+    }
+    // Tự động kéo danh sách thư mục & ảnh mới nhất từ Online ngay khi mở Kho Ảnh
+    if (window.NailCRMDB && window.NailCRMDB.pullMediaLibrary) {
+      window.NailCRMDB.pullMediaLibrary().then((res) => {
+        if (!res) return;
+        state.mediaFolders = res.folders || state.mediaFolders;
+        state.mediaItems = res.items || state.mediaItems;
+        updateGalleryHeaderCount();
+        if (el.galleryModalBackdrop && !el.galleryModalBackdrop.hidden) {
+          renderGalleryFolders();
+          renderGalleryGrid();
+        }
+      }).catch(() => {});
     }
   }
 
