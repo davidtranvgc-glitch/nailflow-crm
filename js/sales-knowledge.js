@@ -612,7 +612,13 @@
 
   async function detectAndSyncServerKB() {
     const candidates = [];
-    if (window.location.protocol !== "file:") {
+    const dbBase = (window.NailCRMDB && typeof window.NailCRMDB.getServerBaseUrl === "function")
+      ? (window.NailCRMDB.getServerBaseUrl() || "").trim().replace(/\/+$/, "")
+      : "";
+    if (dbBase && /^https?:\/\//i.test(dbBase)) {
+      candidates.push(`${dbBase}/api/ai-knowledge`);
+    }
+    if (window.location.protocol !== "file:" && !(window.location.hostname || "").endsWith("github.io")) {
       candidates.push("/api/ai-knowledge");
       candidates.push("api.php?action=ai_knowledge");
     }
@@ -620,7 +626,8 @@
     const defRelay = ((window.SIMPLECRM_MAIL_DEFAULT && window.SIMPLECRM_MAIL_DEFAULT.relayUrl) || "").trim().replace(/\/+$/, "");
     for (const r of [savedRelay, defRelay]) {
       if (r && /^https?:\/\//i.test(r)) {
-        candidates.push(`${r}/api/ai-knowledge`);
+        const u = `${r}/api/ai-knowledge`;
+        if (!candidates.includes(u)) candidates.push(u);
       }
     }
 

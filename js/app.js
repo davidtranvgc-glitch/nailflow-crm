@@ -3807,20 +3807,42 @@
     showSimpleToast("🔄 Đã khôi phục kho dữ liệu 7.445 SĐT về mặc định ban đầu!");
   }
 
+  async function syncAllModulesFromOnlineNow() {
+    try {
+      await window.NailCRMDB.forceFullBidirectionalSync();
+      const freshAll = await window.NailCRMDB.getAllLeads();
+      state.allLeads = freshAll;
+      rebuildLookupMaps();
+      if (window.NailCRMDB.pullMediaLibrary) {
+        const refreshedMedia = await window.NailCRMDB.pullMediaLibrary();
+        state.mediaFolders = refreshedMedia.folders || state.mediaFolders;
+        state.mediaItems = refreshedMedia.items || state.mediaItems;
+        updateGalleryHeaderCount();
+      }
+      if (window.SimpleCRMSalesKB && typeof window.SimpleCRMSalesKB.syncWithServer === "function") {
+        window.SimpleCRMSalesKB.syncWithServer().catch(() => {});
+      }
+      refreshDashboardAndTabs();
+      populateDynamicFilterOptions();
+      applyFiltersAndRender();
+      if (state.activeDrawerLeadId && state.leadMap.has(state.activeDrawerLeadId)) {
+        renderDrawerContent();
+      }
+    } catch (e) {}
+  }
+
   // ==================== EVENT BINDINGS ====================
   function bindEvents() {
-    // Đổi tên hiển thị Nhân viên Sale khi làm việc chung qua Link Online
+    // Đổi tên / Đăng nhập tài khoản Nhân viên Sale khi mở trang web mới hoặc làm việc chung qua Link Online
     el.btnRepName.addEventListener("click", async () => {
       const current = window.NailCRMDB.getRepName();
-      const next = window.prompt("Nhập tên hiển thị của bạn (sẽ gắn kèm trên mỗi lịch sử cuộc gọi và danh sách Khách Của Tôi):", current);
+      const next = window.prompt("Đăng nhập / Chọn tên Nhân viên Sale của bạn (VD: Leon, Sully...) — Hệ thống sẽ đồng bộ ngay toàn bộ dữ liệu mới nhất:", current);
       if (next !== null) {
         const saved = window.NailCRMDB.setRepName(next);
         await ensureRepInTeam(saved);
         el.repNameText.textContent = saved;
-        refreshDashboardAndTabs();
-        populateDynamicFilterOptions();
-        applyFiltersAndRender();
-        showSimpleToast(`👤 Đã chuyển sang tài khoản Sale: ${saved}`);
+        await syncAllModulesFromOnlineNow();
+        showSimpleToast(`👤 Đã đăng nhập tài khoản Sale: ${saved} & đồng bộ dữ liệu mới nhất!`);
       }
     });
 
@@ -3850,11 +3872,9 @@
           const saved = window.NailCRMDB.setRepName(rep);
           el.repNameText.textContent = saved;
           state.followSelectedRep = saved;
-          refreshDashboardAndTabs();
-          populateDynamicFilterOptions();
+          await syncAllModulesFromOnlineNow();
           renderTeamModalContent();
-          applyFiltersAndRender();
-          showSimpleToast(`👤 Đã chọn làm việc dưới tên: ${saved}`);
+          showSimpleToast(`👤 Đã chọn làm việc dưới tên: ${saved} & đồng bộ dữ liệu mới nhất!`);
         } else if (act === "remove-rep" && rep) {
           const nextTeam = window.NailCRMDB.getSalesTeam().filter((r) => r !== rep);
           await window.NailCRMDB.saveSalesTeam(nextTeam);
@@ -5644,14 +5664,26 @@
               hit = state.phoneMap.get(snap.normalizedPhone) || null;
             }
             if (hit) {
-              hit.fulfillment = snap;
-              if (snap.salonName) hit.salonName = snap.salonName;
-              if (snap.ownerName) hit.ownerName = snap.ownerName;
-              if (snap.email) hit.email = snap.email;
-              if (snap.dealValue > 0) hit.dealValue = snap.dealValue;
-              if (snap.dealPackage) hit.dealPackage = snap.dealPackage;
-              enrichLeadRuntime(hit);
-              await window.NailCRMDB.putLead(hit);
+              let changed = false;
+              const prevFulfAt = hit.fulfillment ? (hit.fulfillment.updatedAt || "") : "";
+              if ((snap.updatedAt || "") !== prevFulfAt) {
+                hit.fulfillment = snap;
+                changed = true;
+              }
+              // Khách đang có hồ sơ trong CRM Vận Hành luôn là khách đã chốt (không bao giờ để trình duyệt mới ghi đè nhầm thành "raw")
+              if (!hit.status || hit.status === "raw") {
+                hit.status = "won";
+                changed = true;
+              }
+              if (snap.salonName && snap.salonName !== hit.salonName) { hit.salonName = snap.salonName; changed = true; }
+              if (snap.ownerName && snap.ownerName !== hit.ownerName) { hit.ownerName = snap.ownerName; changed = true; }
+              if (snap.email && snap.email !== hit.email) { hit.email = snap.email; changed = true; }
+              if (snap.dealValue > 0 && Number(snap.dealValue) !== Number(hit.dealValue)) { hit.dealValue = snap.dealValue; changed = true; }
+              if (snap.dealPackage && snap.dealPackage !== hit.dealPackage) { hit.dealPackage = snap.dealPackage; changed = true; }
+              if (changed) {
+                enrichLeadRuntime(hit);
+                await window.NailCRMDB.putLead(hit);
+              }
             }
           }
           refreshDashboardAndTabs(["won", "follow"]);

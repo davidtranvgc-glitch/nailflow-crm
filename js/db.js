@@ -122,6 +122,20 @@
     merged.callLogs = mergedLogs;
     merged.callCount = Math.max(Number(primary.callCount) || 0, Number(secondary.callCount) || 0, mergedLogs.length);
 
+    // Bảo vệ trạng thái khách hàng: Không bao giờ để bản ghi "raw" từ trình duyệt mới chưa đồng bộ ghi đè mất trạng thái đã chăm sóc / đã chốt Won!
+    const pStatus = primary.status || "raw";
+    const sStatus = secondary.status || "raw";
+    if ((merged.status || "raw") === "raw" && (pStatus !== "raw" || sStatus !== "raw")) {
+      const nonRaw = pStatus !== "raw" ? pStatus : sStatus;
+      const explicitRevertToRaw = mergedLogs.length > 0 && mergedLogs[0].stageTo === "raw" && mergedLogs[0].stageFrom === nonRaw;
+      if (!explicitRevertToRaw) {
+        merged.status = nonRaw;
+      }
+    }
+    if ((merged.status || "raw") === "raw" && (merged.wonAt || (Number(merged.dealValue) > 0 && mergedLogs[0] && mergedLogs[0].stageTo === "won"))) {
+      merged.status = "won";
+    }
+
     // Gộp Quick Tags
     const tagSet = new Set();
     for (const arr of [primary.tags, secondary.tags]) {
@@ -133,6 +147,49 @@
     }
     merged.tags = Array.from(tagSet);
     return merged;
+  }
+
+  function hasLeadDifference(a, b) {
+    if (!a || !b) return true;
+    const scalarKeys = [
+      "status", "assignedTo", "salonName", "ownerName", "email",
+      "followUpAt", "region", "stateCode", "dealValue", "dealPackage",
+      "wonAt", "paymentStatus", "callCount", "lastCalledAt", "updatedAt"
+    ];
+    for (const k of scalarKeys) {
+      if (String(a[k] ?? "") !== String(b[k] ?? "")) return true;
+    }
+    const aLogs = Array.isArray(a.callLogs) ? a.callLogs.length : 0;
+    const bLogs = Array.isArray(b.callLogs) ? b.callLogs.length : 0;
+    if (aLogs !== bLogs) return true;
+    const aTags = Array.isArray(a.tags) ? a.tags.join("|") : "";
+    const bTags = Array.isArray(b.tags) ? b.tags.join("|") : "";
+    if (aTags !== bTags) return true;
+    const aFulf = a.fulfillment ? (a.fulfillment.updatedAt || a.fulfillment.stage || "1") : "";
+    const bFulf = b.fulfillment ? (b.fulfillment.updatedAt || b.fulfillment.stage || "1") : "";
+    if (aFulf !== bFulf) return true;
+    return false;
+  }
+
+  function applyAuthoritativeServerLead(localLead, remoteLead) {
+    if (!localLead) return remoteLead;
+    const applied = Object.assign({}, localLead, remoteLead);
+    // Vẫn giữ lại các ghi chú callLogs cục bộ (nếu có) không mất dữ liệu
+    const logMap = new Map();
+    for (const arr of [remoteLead.callLogs, localLead.callLogs]) {
+      const list = Array.isArray(arr) ? arr : (arr && typeof arr === "object" ? Object.values(arr) : []);
+      for (const lg of list) {
+        if (!lg) continue;
+        const key = lg.id || `${lg.at || ""}_${lg.note || ""}`;
+        if (!logMap.has(key)) logMap.set(key, lg);
+      }
+    }
+    applied.callLogs = Array.from(logMap.values()).sort((x, y) => String(y.at || "").localeCompare(String(x.at || "")));
+    applied.callCount = Math.max(Number(remoteLead.callCount) || 0, applied.callLogs.length);
+    if ((applied.status || "raw") === "raw" && (applied.wonAt || (Number(applied.dealValue) > 0 && applied.callLogs[0] && applied.callLogs[0].stageTo === "won"))) {
+      applied.status = "won";
+    }
+    return applied;
   }
 
   if (tabChannel) {
@@ -1012,18 +1069,19 @@
       if (localMap.has(delId)) applyDeletes.push(delId);
     }
 
+    const dirtyBox = readDirtyOutbox();
     for (const rLead of upserts) {
       if (!Array.isArray(rLead.tags)) rLead.tags = rLead.tags ? Object.values(rLead.tags) : [];
       if (!Array.isArray(rLead.callLogs)) rLead.callLogs = rLead.callLogs ? Object.values(rLead.callLogs) : [];
       const lLead = localMap.get(rLead.id);
       if (!lLead) {
         applyUpserts.push(rLead);
-      } else {
-        const rLogsLen = Array.isArray(rLead.callLogs) ? rLead.callLogs.length : 0;
-        const lLogsLen = Array.isArray(lLead.callLogs) ? lLead.callLogs.length : 0;
-        if ((rLead.updatedAt || "") > (lLead.updatedAt || "") || rLogsLen > lLogsLen) {
-          applyUpserts.push(mergeLeadRecordsClient(lLead, rLead));
+      } else if (!dirtyBox.upserts.has(rLead.id)) {
+        if (hasLeadDifference(lLead, rLead)) {
+          applyUpserts.push(applyAuthoritativeServerLead(lLead, rLead));
         }
+      } else if (hasLeadDifference(lLead, rLead)) {
+        applyUpserts.push(mergeLeadRecordsClient(lLead, rLead));
       }
     }
 
@@ -1084,29 +1142,22 @@
     }
   }
 
-  async function discoverLiveRelayFromGithub() {
-    const urls = [];
-    // 1. GitHub Contents API (Zero CDN cache — lấy ngay địa chỉ Tunnel mới nhất trong 0 giây!)
-    try {
-      const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-      const t = ctrl ? setTimeout(() => ctrl.abort(), 3500) : null;
-      const res = await fetch(GH_LIVE_RELAY_API, { cache: "no-store", signal: ctrl ? ctrl.signal : undefined });
-      if (t) clearTimeout(t);
-      if (res.ok) {
-        const meta = await res.json();
-        if (meta && meta.content) {
-          const decoded = JSON.parse(atob(String(meta.content).replace(/\s/g, "")));
-          if (decoded && decoded.relayUrl && /^https?:\/\//i.test(decoded.relayUrl)) {
-            urls.push(decoded.relayUrl.trim().replace(/\/+$/, ""));
-          }
-        }
-      }
-    } catch (e) {}
+  let cachedGhRelays = { list: [], at: 0 };
+  const GH_RAW_LIVE_RELAY = "https://raw.githubusercontent.com/davidtranvgc-glitch/nailflow-crm/main/live-relay.json";
 
-    // 2. Tệp live-relay.json cùng thư mục
+  async function discoverLiveRelayFromGithub(forceRefresh) {
+    if (!forceRefresh && cachedGhRelays.list.length > 0 && (Date.now() - cachedGhRelays.at) < 45000) {
+      return cachedGhRelays.list;
+    }
+    const urls = [];
+
+    // 1. Tệp live-relay.json cùng thư mục (nhanh nhất, không giới hạn lượt gọi)
     if (window.location.protocol !== "file:") {
       try {
-        const rLocal = await fetch(`live-relay.json?t=${Date.now()}`, { cache: "no-store" });
+        const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+        const t = ctrl ? setTimeout(() => ctrl.abort(), 3000) : null;
+        const rLocal = await fetch(`live-relay.json?t=${Date.now()}`, { cache: "no-store", signal: ctrl ? ctrl.signal : undefined });
+        if (t) clearTimeout(t);
         if (rLocal.ok) {
           const dLocal = await rLocal.json();
           if (dLocal && dLocal.relayUrl && /^https?:\/\//i.test(dLocal.relayUrl)) {
@@ -1114,6 +1165,45 @@
           }
         }
       } catch (e) {}
+    }
+
+    // 2. GitHub Raw Content (Không giới hạn 60 req/giờ như api.github.com!)
+    try {
+      const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const t = ctrl ? setTimeout(() => ctrl.abort(), 3800) : null;
+      const rRaw = await fetch(`${GH_RAW_LIVE_RELAY}?t=${Date.now()}`, { cache: "no-store", signal: ctrl ? ctrl.signal : undefined });
+      if (t) clearTimeout(t);
+      if (rRaw.ok) {
+        const dRaw = await rRaw.json();
+        if (dRaw && dRaw.relayUrl && /^https?:\/\//i.test(dRaw.relayUrl)) {
+          const u = dRaw.relayUrl.trim().replace(/\/+$/, "");
+          if (!urls.includes(u)) urls.push(u);
+        }
+      }
+    } catch (e) {}
+
+    // 3. Fallback GitHub Contents API (chỉ gọi khi chưa tìm thấy hoặc cần làm mới tức thì)
+    if (urls.length === 0 || forceRefresh) {
+      try {
+        const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+        const t = ctrl ? setTimeout(() => ctrl.abort(), 3500) : null;
+        const res = await fetch(GH_LIVE_RELAY_API, { cache: "no-store", signal: ctrl ? ctrl.signal : undefined });
+        if (t) clearTimeout(t);
+        if (res.ok) {
+          const meta = await res.json();
+          if (meta && meta.content) {
+            const decoded = JSON.parse(atob(String(meta.content).replace(/\s/g, "")));
+            if (decoded && decoded.relayUrl && /^https?:\/\//i.test(decoded.relayUrl)) {
+              const u = decoded.relayUrl.trim().replace(/\/+$/, "");
+              if (!urls.includes(u)) urls.unshift(u);
+            }
+          }
+        }
+      } catch (e) {}
+    }
+
+    if (urls.length > 0) {
+      cachedGhRelays = { list: urls, at: Date.now() };
     }
     return urls;
   }
@@ -1123,7 +1213,7 @@
     const pingUrl = clean ? `${clean}/api/ping` : "/api/ping";
     try {
       const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-      const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs || 3800) : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs || 6500) : null;
       const res = await fetch(pingUrl, { cache: "no-store", signal: ctrl ? ctrl.signal : undefined });
       if (timer) clearTimeout(timer);
       if (res.ok && (res.headers.get("content-type") || "").includes("application/json")) {
@@ -1138,13 +1228,22 @@
     parseCloudParamsFromUrl();
     internalMirrorSyncUrl = "";
 
-    // Luôn dò xem CRM Nội Bộ (127.0.0.1:8895 hoặc Tunnel trực tiếp) có đang mở không để đồng bộ song song!
+    const host = (window.location.hostname || "").toLowerCase();
+    const isGithubPages = host.endsWith("github.io");
+    const isHttpsOrigin = window.location.protocol === "https:";
+
+    // 1. Khi mở trực tiếp trên Link Tunnel (.trycloudflare.com), Localhost hoặc LAN IP:
+    // Dò ngay chính Origin hiện tại với thời gian chờ rộng + tự động thử lại nếu máy chủ đang bận tải file tĩnh!
     let foundServer = null;
-    if (window.location.protocol !== "file:") {
-      foundServer = await probeServerBase("", 2200);
+    if (window.location.protocol !== "file:" && !isGithubPages) {
+      foundServer = await probeServerBase("", 6500);
+      if (!foundServer) {
+        await new Promise((r) => setTimeout(r, 420));
+        foundServer = await probeServerBase("", 7500);
+      }
     }
 
-    if (!foundServer && window.location.protocol !== "file:") {
+    if (!foundServer && window.location.protocol !== "file:" && !isGithubPages) {
       try {
         const resPhp = await fetch("api.php?action=ping", { cache: "no-store" });
         if (resPhp.ok && (resPhp.headers.get("content-type") || "").includes("application/json")) {
@@ -1162,6 +1261,9 @@
             if (!cloudConfig.dbUrl) {
               syncMode = "server_php";
               notifySyncStatus("online", "Hosting Realtime 24/7");
+              try {
+                window.dispatchEvent(new CustomEvent("simplecrm:backend-ready", { detail: { mode: syncMode, base: "" } }));
+              } catch (e) {}
               return syncMode;
             }
           }
@@ -1174,19 +1276,28 @@
       const paramRelay = (urlParams.get("relay") || "").trim().replace(/\/+$/, "");
       const savedRelay = (localStorage.getItem("simplecrm_mail_relay_url") || "").trim().replace(/\/+$/, "");
       const defaultRelay = ((window.SIMPLECRM_MAIL_DEFAULT && window.SIMPLECRM_MAIL_DEFAULT.relayUrl) || "").trim().replace(/\/+$/, "");
-      const ghRelays = await discoverLiveRelayFromGithub();
+      const ghRelays = await discoverLiveRelayFromGithub(Boolean(forceReprobe));
 
-      // Ưu tiên kết nối thẳng CRM Nội Bộ 127.0.0.1:8895 nếu mở trên chính máy chủ, sau đó tới cổng HTTPS Tunnel mới nhất từ GitHub
-      const candidates = Array.from(new Set([
-        "http://127.0.0.1:8895",
+      // Không gọi http://127.0.0.1:8895 từ trang https:// để tránh bị trình duyệt chặn Mixed Content / hỏi quyền mạng cục bộ
+      const rawCandidates = [
+        ...(!isHttpsOrigin ? ["http://127.0.0.1:8895"] : []),
         paramRelay,
         ...ghRelays,
         defaultRelay,
         savedRelay
-      ].filter((u) => /^https?:\/\//i.test(u))));
+      ].filter((u) => {
+        if (!/^https?:\/\//i.test(u)) return false;
+        if (isHttpsOrigin && /^http:\/\//i.test(u)) return false;
+        return true;
+      });
+      const candidates = Array.from(new Set(rawCandidates));
 
       for (const cand of candidates) {
-        const hit = await probeServerBase(cand, cand.includes("127.0.0.1") ? 1200 : 4200);
+        let hit = await probeServerBase(cand, cand.includes("127.0.0.1") ? 2000 : 6500);
+        if (!hit && !cand.includes("127.0.0.1")) {
+          await new Promise((r) => setTimeout(r, 350));
+          hit = await probeServerBase(cand, 7000);
+        }
         if (hit) {
           foundServer = hit;
           break;
@@ -1204,6 +1315,7 @@
         } catch (e) {}
       } else if (d && d.publicUrl && /^https:\/\//i.test(d.publicUrl)) {
         try {
+          localStorage.setItem("simplecrm_mail_relay_url", d.publicUrl);
           if (window.SIMPLECRM_MAIL_DEFAULT) window.SIMPLECRM_MAIL_DEFAULT.relayUrl = d.publicUrl;
         } catch (e) {}
       }
@@ -1222,6 +1334,9 @@
     if (cloudConfig.dbUrl && /^https:\/\//i.test(cloudConfig.dbUrl)) {
       syncMode = "firebase";
       notifySyncStatus("online", internalMirrorSyncUrl ? "Cloud + CRM Nội Bộ Live" : "Firebase Cloud Live");
+      try {
+        window.dispatchEvent(new CustomEvent("simplecrm:backend-ready", { detail: { mode: syncMode, base: serverEndpoints.base || "" } }));
+      } catch (e) {}
       return syncMode;
     }
 
@@ -1229,6 +1344,9 @@
       syncMode = "server_ps";
       const isDirectLocal = foundServer.base === "" || foundServer.base.includes("127.0.0.1");
       notifySyncStatus("online", isDirectLocal ? "CRM Nội Bộ Realtime" : "Realtime Online Live");
+      try {
+        window.dispatchEvent(new CustomEvent("simplecrm:backend-ready", { detail: { mode: syncMode, base: serverEndpoints.base || "" } }));
+      } catch (e) {}
       return syncMode;
     }
 
@@ -1384,6 +1502,9 @@
       const localMap = new Map();
       for (const l of currentAll) localMap.set(l.id, l);
 
+      const dirtyBox = readDirtyOutbox();
+      const hasInitialSynced = Boolean(await getMeta("initial_server_synced_v2"));
+
       const toUpsertLocal = [];
       const toDeleteLocal = [];
       const toPushUpRemote = [];
@@ -1398,34 +1519,42 @@
         if (!rLead || !rLead.id) continue;
         if (!Array.isArray(rLead.tags)) rLead.tags = rLead.tags ? Object.values(rLead.tags) : [];
         if (!Array.isArray(rLead.callLogs)) rLead.callLogs = rLead.callLogs ? Object.values(rLead.callLogs) : [];
+        if ((rLead.status || "raw") === "raw" && (rLead.wonAt || (Number(rLead.dealValue) > 0 && rLead.callLogs[0] && rLead.callLogs[0].stageTo === "won"))) {
+          rLead.status = "won";
+        }
+
         const lLead = localMap.get(id);
+        const isLocalDirty = dirtyBox.upserts.has(id);
+
         if (!lLead) {
           toUpsertLocal.push(rLead);
-        } else {
-          const rTime = rLead.updatedAt || "";
-          const lTime = lLead.updatedAt || "";
-          const rLogs = Array.isArray(rLead.callLogs) ? rLead.callLogs.length : 0;
-          const lLogs = Array.isArray(lLead.callLogs) ? lLead.callLogs.length : 0;
-          if (rTime > lTime || rLogs > lLogs) {
-            const merged = mergeLeadRecordsClient(lLead, rLead);
-            toUpsertLocal.push(merged);
-            // Nếu máy cục bộ cũng có lịch sử gọi riêng chưa có trên Server, đẩy bản đã gộp lên lại Server!
-            if (Array.isArray(merged.callLogs) && merged.callLogs.length > rLogs) {
-              toPushUpRemote.push(sanitizeForStorage(merged));
+        } else if (!isLocalDirty) {
+          // Máy này KHÔNG có thay đổi Offline chờ đẩy cho khách này -> Máy chủ là nguồn chuẩn 100% (không bị chặn bởi lệch đồng hồ giữa các máy!)
+          if (!hasInitialSynced || hasLeadDifference(lLead, rLead)) {
+            const applied = applyAuthoritativeServerLead(lLead, rLead);
+            toUpsertLocal.push(applied);
+            const rLogs = Array.isArray(rLead.callLogs) ? rLead.callLogs.length : 0;
+            if (hasInitialSynced && Array.isArray(applied.callLogs) && applied.callLogs.length > rLogs) {
+              toPushUpRemote.push(sanitizeForStorage(applied));
             }
           }
+        } else {
+          // Máy này vừa có thay đổi Offline trong dirtyOutbox vừa có bản ghi trên Server -> Gộp thông minh 2 chiều
+          const merged = mergeLeadRecordsClient(lLead, rLead);
+          toUpsertLocal.push(merged);
+          toPushUpRemote.push(sanitizeForStorage(merged));
         }
       }
 
-      // Khi forceApply === true (lúc mới mở trang hoặc bấm nút 🔄 Đồng bộ):
-      // Tự động đối soát & đẩy TOÀN BỘ thao tác đã lưu trên máy này (kể cả khi làm Offline trước đó!) lên Server
+      // Khi forceApply === true:
+      // - Nếu là trình duyệt ĐÃ từng đồng bộ hoặc có thao tác lưu trong dirtyOutbox (VD: làm Offline khi rớt mạng), đẩy toàn bộ thay đổi lên Server!
+      // - Nếu là trình duyệt MỚI TINH vừa mở trang lần đầu (!hasInitialSynced && !isDirty), TUYỆT ĐỐI KHÔNG đẩy data gốc chưa đồng bộ lên đè dữ liệu Server!
       if (forceApply) {
-        const dirtyBox = readDirtyOutbox();
         const pushedIds = new Set(toPushUpRemote.map((x) => x.id));
         for (const l of currentAll) {
           if (remoteDeletedMap[l.id] || pushedIds.has(l.id)) continue;
           const isDirty = dirtyBox.upserts.has(l.id);
-          const isUserEditedRealLead = !l.isDemo && isModifiedLead(l);
+          const isUserEditedRealLead = hasInitialSynced && !l.isDemo && isModifiedLead(l);
           if (!isDirty && !isUserEditedRealLead) continue;
 
           const rLead = remoteLeadsMap[l.id];
@@ -1439,7 +1568,7 @@
             const rTime = rLead.updatedAt || "";
             const rLogs = Array.isArray(rLead.callLogs) ? rLead.callLogs.length : 0;
             const lLogs = Array.isArray(l.callLogs) ? l.callLogs.length : 0;
-            if (lTime > rTime || lLogs > rLogs) {
+            if (isDirty || lTime > rTime || lLogs > rLogs) {
               const merged = mergeLeadRecordsClient(l, rLead);
               toPushUpRemote.push(sanitizeForStorage(merged));
               toUpsertLocal.push(merged);
@@ -1451,14 +1580,17 @@
 
       if (toDeleteLocal.length > 0) await deleteLeadsByIdsLocalOnly(toDeleteLocal);
       if (toUpsertLocal.length > 0) await putLeadsBatchLocalOnly(toUpsertLocal);
+      if (!hasInitialSynced) {
+        await setMeta("initial_server_synced_v2", true);
+      }
 
       if (toPushUpRemote.length > 0) {
-        await pushOnlineDelta(toPushUpRemote, Array.from(readDirtyOutbox().deletes));
+        await pushOnlineDelta(toPushUpRemote, Array.from(dirtyBox.deletes));
       }
 
       const didChange = toDeleteLocal.length > 0 || toUpsertLocal.length > 0;
       if (didChange && typeof remoteChangeCallback === "function") {
-        remoteChangeCallback({ upserted: toUpsertLocal, deletedIds: toDeleteLocal });
+        remoteChangeCallback({ upserted: toUpsertLocal, deletedIds: toDeleteLocal, salesTeamUpdated: true });
       }
       return { changed: didChange, pushedCount: toPushUpRemote.length, pulledCount: toUpsertLocal.length };
     } catch (e) {
@@ -2162,7 +2294,8 @@
     deleteMediaFolder,
     saveMediaItem,
     deleteMediaItem,
-    getSyncState: () => ({ mode: syncMode, serverInfo: serverEndpoints.info, cloudConfig, wsConnected: fbListenersAttached, internalConnected: Boolean(internalMirrorSyncUrl) }),
+    getSyncState: () => ({ mode: syncMode, serverInfo: serverEndpoints.info, cloudConfig, wsConnected: fbListenersAttached, internalConnected: Boolean(internalMirrorSyncUrl), baseUrl: serverEndpoints.base || "" }),
+    getServerBaseUrl: () => serverEndpoints.base || "",
     onRemoteChange: (cb) => { remoteChangeCallback = cb; },
     onSyncStatusChange: (cb) => { syncStatusCallback = cb; },
     pullOnlineDelta,

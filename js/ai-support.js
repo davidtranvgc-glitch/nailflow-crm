@@ -1753,13 +1753,20 @@
     loadChatHistory();
     bindEvents();
     updateContextBar();
-    detectAiServerBackend();
-    const kb = getKB();
-    if (kb && typeof kb.syncWithServer === "function") {
-      kb.syncWithServer().then((synced) => {
-        if (synced) updateKnowledgeBadge();
-      });
-    }
+    const runBackendSync = () => {
+      detectAiServerBackend();
+      const kb = getKB();
+      if (kb && typeof kb.syncWithServer === "function") {
+        kb.syncWithServer().then((synced) => {
+          if (synced) {
+            updateKnowledgeBadge();
+            if (dom.aiKnowledgeBox && !dom.aiKnowledgeBox.hidden) renderKnowledgeDrawer();
+          }
+        });
+      }
+    };
+    runBackendSync();
+    window.addEventListener("simplecrm:backend-ready", runBackendSync);
   }
 
   window.SimpleCRMAISupport = {
