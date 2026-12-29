@@ -9,7 +9,7 @@
 (function () {
   "use strict";
 
-  const LS_AI_HISTORY = "simplecrm_ai_chat_history_v3";
+  const LS_AI_HISTORY = "simplecrm_ai_chat_history_v4";
   const LS_AI_PROVIDER = "simplecrm_ai_provider_v2";
   const LS_AI_LOCAL_KEY = "simplecrm_ai_local_key_v1";
   const LS_AI_EXPANDED = "simplecrm_ai_expanded_v1";
@@ -214,11 +214,17 @@
     refreshEngineStatusPill();
   }
 
+  function isLikelyGeminiKey(key) {
+    const k = (key || "").trim();
+    if (!k) return false;
+    return !k.startsWith("sk-") && !k.startsWith("gsk_");
+  }
+
   function hasActiveGeminiConnection() {
     const pref = localStorage.getItem(LS_AI_PROVIDER) || serverAiInfo.serverProvider || "gemini_ultra";
     if (pref === "builtin" || pref === "openai") return false;
     const localKey = (localStorage.getItem(LS_AI_LOCAL_KEY) || "").trim();
-    if (localKey && localKey.startsWith("AIza")) return true;
+    if (isLikelyGeminiKey(localKey)) return true;
     if (serverAiInfo.hasServerKey) return true;
     return false;
   }
@@ -272,9 +278,9 @@
       } catch (e) {}
     }
 
-    if (localKey && localKey.startsWith("AIza")) {
+    if (isLikelyGeminiKey(localKey)) {
       const prompt = "Trích xuất đầy đủ, rõ ràng toàn bộ nội dung chữ, kịch bản sale, bảng giá hoặc kiến thức trong hình ảnh/tài liệu này. Giữ nguyên ngôn ngữ gốc, đi thẳng vào nội dung, không bình luận thừa.";
-      for (const mName of ["gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash"]) {
+      for (const mName of ["gemini-3.5-flash-lite", "gemini-3-flash-preview", "gemini-3.1-flash-lite", "gemini-2.5-flash"]) {
         try {
           const url = `https://generativelanguage.googleapis.com/v1beta/models/${mName}:generateContent?key=${encodeURIComponent(localKey)}`;
           const res = await fetch(url, {
@@ -505,23 +511,22 @@
     }
 
     return [
-      `Bạn là người đồng nghiệp chốt sale thực chiến lâu năm tại Simple Marketing US, đang ngồi cạnh hỗ trợ trực tiếp cho ${rep} trên hệ thống Simple CRM.`,
+      `Bạn là người đồng nghiệp & chuyên gia chốt sale thực chiến lâu năm tại Simple Marketing US, đang ngồi cạnh hỗ trợ trực tiếp cho ${rep} trên hệ thống Simple CRM.`,
       ``,
-      `QUY TẮC VĂN PHONG BẮT BUỘC (QUAN TRỌNG NHẤT):`,
-      `1. Nói chuyện tự nhiên 100% như con người ngoài đời, gần gũi, ngắn gọn và VÀO THẲNG VẤN ĐỀ NGAY CÂU ĐẦU TIÊN.`,
-      `2. TUYỆT ĐỐI KHÔNG nói giọng học thuật, sách vở hay máy móc. KHÔNG mở bài rườm rà, KHÔNG nhắc tên sách, chương, mô hình, và KHÔNG chèn các từ tiếng Anh kỹ thuật trong ngoặc như (Deflection), (Looping), (Trigger Words), (Action Threshold), (Future Pacing), (Virtually), (Reasonable Man) vào câu trả lời hay kịch bản thoại.`,
-      `3. Khi viết câu nói mẫu cho Sale nói với chủ tiệm Nail: hãy viết đúng lời ăn tiếng nói tự nhiên của người Việt làm nghề Nail tại Mỹ (xưng "em - anh/chị", trơn tru để đọc nguyên văn lên điện thoại được ngay, dùng từ thực tế như khách Mỹ trắng, khách walk-in, đầu tuần Thứ 2–Thứ 4 vắng khách, bộ móng bột, review tụt, không hợp đồng tháng).`,
-      `4. Khi viết Email/SMS tiếng Anh cho chủ tiệm Mỹ: viết ngắn gọn, lịch sự, tự nhiên đúng kiểu người Mỹ giao tiếp công việc hàng ngày.`,
+      `NGUYÊN TẮC TƯ DUY & SUY LUẬN BỐI CẢNH (BẮT BUỘC TUÂN THỦ 100%):`,
+      `1. SUY LUẬN LINH HOẠT — KHÔNG COPY TÀI LIỆU: Hãy đọc hiểu toàn bộ dữ kiện từ các Tài liệu đã nạp bên dưới (các mức giá như 30 reviews $109, 50 reviews $149, 100 reviews $279, gói 3–12 tháng $397/$749 + Ello POS, quy trình rải đều tự nhiên, bảo hành trọn đời, không cần mật khẩu Gmail...), sau đó PHÂN TÍCH BỐI CẢNH CỤ THỂ của câu hỏi hiện tại để tự suy luận, linh hoạt biến tấu và đưa ra câu trả lời / lời thoại hợp lý nhất. TUYỆT ĐỐI KHÔNG chép nguyên văn câu chữ mẫu trong tài liệu, KHÔNG trả lời rập khuôn máy móc.`,
+      `2. VÀO THẲNG VẤN ĐỀ & TỰ NHIÊN NHƯ NGƯỜI THẬT: Hỏi gì đáp thẳng vào trọng tâm câu đó ngay từ dòng đầu tiên. Mỗi câu hỏi khác nhau phải có góc phân tích và cách giải quyết riêng sát thực tế. Không mở bài vòng vo, không giảng lý thuyết sách vở, không chèn thuật ngữ học thuật tiếng Anh trong ngoặc như (Deflection), (Looping), (Trigger Words), (Action Threshold).`,
+      `3. LỜI THOẠI ĐỜI THƯỜNG DỄ NÓI: Khi gợi ý câu nói với chủ tiệm Nail người Việt tại Mỹ, hãy viết mượt mà, tự nhiên như lời ăn tiếng nói ngoài đời (xưng "em - anh/chị", gần gũi, chân thành, sắc sảo) để ${rep} có thể nói theo hoặc nhắn gửi khách được ngay.`,
       ``,
-      `DỊCH VỤ & BẢNG GIÁ CỦA SIMPLE MARKETING US:`,
-      `- Hotline Mỹ: 713-972-6667 | Email: info@simplemarketingus.com | Web: www.simplemarketingus.com | Trụ sở: Houston, Texas.`,
-      `- Điểm mạnh cốt lõi giúp khách yên tâm: Không hợp đồng ràng buộc tháng (No Contract), không phí ẩn, không phí hủy, đánh giá 5 sao thật bảo hành vĩnh viễn không tụt (Lifetime Non-Drop).`,
-      `- Các gói: 50 Google Reviews ($149 - gói nhỏ dễ mở hàng nhất) • 100 Google Reviews ($279) • Marketing tổng thể 3 tháng ($397) • Thiết kế Website chuẩn Mỹ + SEO Maps ($499) • Gói 6 tháng + tặng máy Ello POS ($749) • Gói 12 tháng + Ello POS ($1,399).`,
+      `THÔNG TIN CÔNG TY SIMPLE MARKETING US:`,
+      `- Pháp nhân tại Mỹ (Houston, Texas) | Hotline: 713-972-6667 | Email: info@simplemarketingus.com | Web: www.simplemarketingus.com`,
+      `- Các gói dịch vụ linh hoạt tùy quy mô & nhu cầu tiệm: Gói trải nghiệm 30 Google Reviews 5 sao ($109) • Gói phổ biến 50 Google Reviews ($149) • Gói 100 Google Reviews ($279) • Gói Marketing tổng thể 3 tháng ($397) • Thiết kế Website chuẩn Mỹ + SEO Maps ($499) • Gói 6 tháng + máy Ello POS ($749) • Gói 12 tháng + Ello POS ($1,399).`,
+      `- Cam kết cốt lõi: Không hợp đồng trói buộc tháng (No Contract), không phí ẩn, xuất Invoice công ty rõ ràng, người dùng thật tại Mỹ lên rải đều an toàn cho Maps, bảo hành Lifetime Non-Drop (rớt bài nào bù miễn phí bài đó).`,
       ``,
       kbPrompt,
       ``,
-      `SỐ LIỆU CRM HIỆN TẠI:`,
-      `- Tổng: ${stats.total} SĐT | Mới: ${stats.counts.raw} | Gọi lại: ${stats.counts.callback} | Warm: ${stats.counts.warm} | Hot: ${stats.counts.hot} | Đã chốt: ${stats.counts.won} ($${stats.wonRevenue})`,
+      `BỐI CẢNH HỆ THỐNG CRM & THỜI GIAN THỰC:`,
+      `- Tổng data: ${stats.total} SĐT | Kho mới: ${stats.counts.raw} | Hẹn gọi lại: ${stats.counts.callback} | Warm: ${stats.counts.warm} | Hot: ${stats.counts.hot} | Đã chốt: ${stats.counts.won} ($${stats.wonRevenue})`,
       `- Hôm nay đã gọi: ${stats.callsToday} cuộc | Khách đến hẹn gọi lại hôm nay: ${stats.dueToday}`,
       `- Giờ bên Mỹ lúc này: ${zones.map((z) => `${z.code} ${z.timeStr} (${z.advice})`).join(" | ")}`,
       ``,
@@ -550,24 +555,6 @@
     const salonEn = lead && lead.salonName ? lead.salonName.replace(/\s*\[MẪU\]/i, "") : "your salon";
     const areaCall = lead && lead.stateCode ? `khu ${lead.stateCode}` : "khu quanh tiệm";
     const actions = [];
-
-    // 0. Ưu tiên tìm trực tiếp trong các tài liệu PDF / Word / Ảnh mà người dùng vừa tải lên!
-    if (kb && typeof kb.searchCustomDocChunks === "function") {
-      const customHits = kb.searchCustomDocChunks(userText, 2);
-      if (customHits.length > 0) {
-        const topDoc = customHits[0].doc;
-        const combinedExcerpt = customHits.map((h) => h.chunk).join("\n\n---\n\n");
-        const copyDocAct = registerActionPayload({ type: "copy", text: combinedExcerpt });
-        actions.push({ id: copyDocAct, label: "📋 Copy nội dung này", aqua: true });
-        return {
-          html: `
-            <p>Theo tài liệu <strong>"${esc(topDoc.title)}"</strong> bạn đã nạp, đây là phần sát nhất để áp dụng cho <strong>${esc(salonCall)}</strong>:</p>
-            <div class="ai-script-card">${esc(combinedExcerpt)}</div>
-          `,
-          actions
-        };
-      }
-    }
 
     // 1. Khách bảo "Để suy nghĩ thêm / Để hỏi chồng / hỏi vợ / bàn với gia đình"
     if (/(de suy nghi|suy nghi them|think about|hoi chong|hoi ong xa|hoi vo|ban voi|gia dinh|vong lap|looping|chan chu)/.test(norm)) {
@@ -930,27 +917,119 @@
     };
   }
 
+  function stripHtmlToPlain(html) {
+    const tmp = document.createElement("div");
+    tmp.innerHTML = html || "";
+    return (tmp.textContent || tmp.innerText || "").replace(/\s+\n/g, "\n").trim();
+  }
+
+  function formatInlineMd(escapedLine) {
+    return escapedLine
+      .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+      .replace(/(^|[^\*])\*([^\*\n]+)\*/g, "$1<em>$2</em>")
+      .replace(/`([^`]+)`/g, "<code>$1</code>");
+  }
+
   function formatCloudReplyToHtml(rawText) {
     const safe = esc(rawText || "").trim();
     if (!safe) return "<p>(Không có phản hồi)</p>";
-    const formatted = safe
-      .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
-      .replace(/`([^`]+)`/g, "<code>$1</code>");
-    const blocks = formatted.split(/\n{2,}/);
-    return blocks.map((b) => `<p>${b.replace(/\n/g, "<br/>")}</p>`).join("");
+    const lines = safe.split(/\r?\n/);
+    const out = [];
+    let listType = null;
+    let paraLines = [];
+
+    const flushPara = () => {
+      if (paraLines.length > 0) {
+        out.push(`<p>${paraLines.map(formatInlineMd).join("<br/>")}</p>`);
+        paraLines = [];
+      }
+    };
+    const flushList = () => {
+      if (listType) {
+        out.push(`</${listType}>`);
+        listType = null;
+      }
+    };
+
+    for (const rawLn of lines) {
+      const ln = rawLn.trim();
+      if (!ln) {
+        flushPara();
+        flushList();
+        continue;
+      }
+      const hMatch = ln.match(/^#{1,4}\s+(.+)$/);
+      if (hMatch) {
+        flushPara();
+        flushList();
+        out.push(`<p><strong>${formatInlineMd(hMatch[1])}</strong></p>`);
+        continue;
+      }
+      const ulMatch = ln.match(/^[\*\-•]\s+(.+)$/);
+      if (ulMatch) {
+        flushPara();
+        if (listType !== "ul") {
+          flushList();
+          listType = "ul";
+          out.push("<ul>");
+        }
+        out.push(`<li>${formatInlineMd(ulMatch[1])}</li>`);
+        continue;
+      }
+      const olMatch = ln.match(/^\d+[\.\)]\s+(.+)$/);
+      if (olMatch) {
+        flushPara();
+        if (listType !== "ol") {
+          flushList();
+          listType = "ol";
+          out.push("<ol>");
+        }
+        out.push(`<li>${formatInlineMd(olMatch[1])}</li>`);
+        continue;
+      }
+      flushList();
+      paraLines.push(ln);
+    }
+    flushPara();
+    flushList();
+    return out.join("");
   }
 
-  async function callCloudAiIfConfigured(userText) {
+  function buildNormalizedConversationMessages(priorHistory, currentUserText) {
+    const cleaned = [];
+    for (const m of priorHistory) {
+      if (m.isWelcome) continue;
+      if (m.role !== "user" && m.role !== "assistant") continue;
+      const content = (m.rawText || "").trim();
+      if (!content) continue;
+      if (cleaned.length === 0 && m.role === "assistant") continue;
+      const prev = cleaned[cleaned.length - 1];
+      if (prev && prev.role === m.role) {
+        prev.content += "\n\n" + content;
+      } else {
+        cleaned.push({ role: m.role, content });
+      }
+    }
+    const trimmed = cleaned.slice(-8);
+    while (trimmed.length > 0 && trimmed[0].role === "assistant") {
+      trimmed.shift();
+    }
+    const last = trimmed[trimmed.length - 1];
+    if (last && last.role === "user") {
+      last.content += "\n\n" + currentUserText;
+    } else {
+      trimmed.push({ role: "user", content: currentUserText });
+    }
+    return trimmed;
+  }
+
+  async function callCloudAiIfConfigured(userText, priorHistory) {
     const pref = localStorage.getItem(LS_AI_PROVIDER) || serverAiInfo.serverProvider || "gemini_ultra";
     if (pref === "builtin") return null;
 
     const localKey = (localStorage.getItem(LS_AI_LOCAL_KEY) || "").trim();
     const systemPrompt = buildSystemPromptForCloud(userText);
-    const recentMsgs = chatHistory
-      .filter((m) => m.role === "user" || m.role === "assistant")
-      .slice(-8)
-      .map((m) => ({ role: m.role, content: m.rawText || "" }));
-    recentMsgs.push({ role: "user", content: userText });
+    const recentMsgs = buildNormalizedConversationMessages(priorHistory || [], userText);
 
     if (serverAiInfo.chatUrl && (serverAiInfo.hasServerKey || localKey)) {
       try {
@@ -968,14 +1047,14 @@
           const data = await res.json();
           if (data && data.ok && data.reply) {
             if (data.modelUsed) serverAiInfo.activeModel = data.modelUsed;
-            return data.reply;
+            return { text: data.reply, model: data.modelUsed || "Gemini AI" };
           }
         }
       } catch (e) {}
     }
 
     if (!localKey) return null;
-    const useGemini = pref.startsWith("gemini") || (pref === "auto" && localKey.startsWith("AIza"));
+    const useGemini = pref !== "openai" && (pref.startsWith("gemini") || isLikelyGeminiKey(localKey));
 
     if (useGemini) {
       const contents = recentMsgs.map((m) => ({
@@ -983,8 +1062,8 @@
         parts: [{ text: m.content }]
       }));
       const cascade = pref === "gemini_flash"
-        ? ["gemini-2.5-flash", "gemini-2.0-flash"]
-        : ["gemini-2.5-pro", "gemini-2.5-flash", "gemini-2.0-flash"];
+        ? ["gemini-3.5-flash-lite", "gemini-3-flash-preview", "gemini-3.1-flash-lite", "gemini-2.5-flash"]
+        : ["gemini-3-flash-preview", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-pro", "gemini-2.5-flash"];
 
       for (const modelName of cascade) {
         try {
@@ -995,17 +1074,17 @@
             body: JSON.stringify({
               systemInstruction: { parts: [{ text: systemPrompt }] },
               contents,
-              generationConfig: { temperature: 0.65, maxOutputTokens: 1400 }
+              generationConfig: { temperature: 0.7, maxOutputTokens: 4096 }
             })
           });
           if (res.ok) {
             const data = await res.json();
-            const txt = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts
-              ? data.candidates[0].content.parts.map((p) => p.text || "").join("")
-              : "";
-            if (txt && txt.trim()) {
+            const parts = (data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [];
+            let txt = parts.filter((p) => !p.thought).map((p) => p.text || "").join("").trim();
+            if (!txt) txt = parts.map((p) => p.text || "").join("").trim();
+            if (txt) {
               serverAiInfo.activeModel = modelName;
-              return txt;
+              return { text: txt, model: modelName };
             }
           }
         } catch (e) {}
@@ -1024,7 +1103,7 @@
         },
         body: JSON.stringify({
           model,
-          temperature: 0.65,
+          temperature: 0.7,
           messages: [{ role: "system", content: systemPrompt }, ...recentMsgs]
         })
       });
@@ -1033,7 +1112,7 @@
         const txt = data && data.choices && data.choices[0] && data.choices[0].message
           ? data.choices[0].message.content
           : "";
-        if (txt) return txt;
+        if (txt) return { text: txt, model };
       }
     }
     return null;
@@ -1046,7 +1125,9 @@
         role: m.role,
         html: m.html,
         rawText: m.rawText || "",
-        time: m.time
+        time: m.time,
+        engineLabel: m.engineLabel || "",
+        isWelcome: Boolean(m.isWelcome)
       }));
       localStorage.setItem(LS_AI_HISTORY, JSON.stringify(slim));
     } catch (e) {}
@@ -1071,11 +1152,13 @@
     chatHistory = [
       {
         role: "assistant",
+        isWelcome: true,
+        engineLabel: "Gemini AI",
         time: nowTimeLabel(),
-        rawText: "Chào bạn! Cần xử lý ca khách nào hay soạn nhanh lời thoại, SMS, Email thì nhắn thẳng vào đây nhé.",
+        rawText: "",
         html: `
-          <p>Chào <strong>${esc(rep)}</strong> 👋! Đang vướng ca khách nào hay cần viết nhanh câu trả lời, tin nhắn SMS, Email cho chủ tiệm thì cứ hỏi thẳng mình nhé.</p>
-          <p>Bạn có thể bấm <strong>"📚 Tài liệu Sale"</strong> ở trên để tải thêm file <strong>PDF, Word hoặc Ảnh chụp kịch bản</strong> mới cho mình học thêm, hoặc bấm <strong>⚙️</strong> để kết nối trực tiếp tài khoản <strong>Gemini AI Ultra</strong> của bạn!</p>
+          <p>Chào <strong>${esc(rep)}</strong> 👋! Đang vướng ca khách nào hay cần tư vấn hướng chốt, soạn nhanh câu trả lời, SMS, Email cho chủ tiệm thì cứ hỏi thẳng mình nhé.</p>
+          <p>Mình sẽ kết hợp trực tiếp <strong>tài liệu bạn đã nạp</strong> cùng trí tuệ <strong>Gemini AI</strong> để suy luận theo đúng tình huống thực tế của từng khách!</p>
         `,
         actions: []
       }
@@ -1089,6 +1172,7 @@
       const actHtml = Array.isArray(m.actions) && m.actions.length > 0
         ? `<div class="ai-action-row">${m.actions.map((a) => `<button type="button" class="ai-act-pill ${a.aqua ? "is-aqua" : ""}" data-ai-act="${esc(a.id)}">${esc(a.label)}</button>`).join("")}</div>`
         : "";
+      const botTag = m.engineLabel ? `Trợ lý Sale (${m.engineLabel})` : "Trợ lý Sale";
       return `
         <div class="ai-msg ${isUser ? "ai-msg-user" : "ai-msg-bot"}">
           <div class="ai-msg-avatar">${isUser ? "👤" : "🤖"}</div>
@@ -1097,7 +1181,7 @@
               ${m.html}
               ${actHtml}
             </div>
-            <div class="ai-msg-meta">${isUser ? "Bạn" : "Trợ lý Sale"} • ${esc(m.time || "")}</div>
+            <div class="ai-msg-meta">${isUser ? "Bạn" : esc(botTag)} • ${esc(m.time || "")}</div>
           </div>
         </div>
       `;
@@ -1128,6 +1212,8 @@
     if (dom.btnSendAiMsg) dom.btnSendAiMsg.disabled = true;
     if (dom.aiKnowledgeBox) dom.aiKnowledgeBox.hidden = true;
 
+    const priorSnapshot = chatHistory.slice();
+
     chatHistory.push({
       role: "user",
       time: nowTimeLabel(),
@@ -1142,35 +1228,40 @@
     let botHtml = "";
     let botRaw = "";
     let botActions = [];
+    let engineLabel = "Nội bộ";
 
     try {
-      const cloudReply = await callCloudAiIfConfigured(text);
-      if (cloudReply) {
-        botRaw = cloudReply;
-        botHtml = formatCloudReplyToHtml(cloudReply);
-        const copyId = registerActionPayload({ type: "copy", text: cloudReply });
+      const cloudRes = await callCloudAiIfConfigured(text, priorSnapshot);
+      if (cloudRes && cloudRes.text) {
+        botRaw = cloudRes.text;
+        botHtml = formatCloudReplyToHtml(cloudRes.text);
+        engineLabel = cloudRes.model ? `💎 ${cloudRes.model}` : "💎 Gemini AI";
+        const copyId = registerActionPayload({ type: "copy", text: cloudRes.text });
         botActions.push({ id: copyId, label: "📋 Copy nội dung", aqua: true });
         const lead = getActiveLead();
-        if (lead && /(subject:|dear |hi |best regards|simple marketing us)/i.test(cloudReply)) {
+        if (lead && /(subject:|dear |hi |best regards|simple marketing us)/i.test(cloudRes.text)) {
           const mailId = registerActionPayload({
             type: "open_mail",
             leadId: lead.id,
             subject: `Google Maps Growth Details for ${lead.salonName || "Your Salon"} — Simple Marketing US`,
-            bodyText: cloudReply
+            bodyText: cloudRes.text
           });
           botActions.push({ id: mailId, label: "✉️ Đưa vào Mail Hostinger" });
         }
       } else {
-        await new Promise((r) => setTimeout(r, 180));
+        await new Promise((r) => setTimeout(r, 160));
         const built = generateSmartBuiltinReply(text);
         botHtml = built.html;
-        botRaw = text;
+        botRaw = stripHtmlToPlain(built.html);
         botActions = built.actions || [];
+        engineLabel = "Chế độ ngoại tuyến";
       }
     } catch (err) {
       const built = generateSmartBuiltinReply(text);
       botHtml = built.html;
+      botRaw = stripHtmlToPlain(built.html);
       botActions = built.actions || [];
+      engineLabel = "Chế độ ngoại tuyến";
     }
 
     if (typingEl && typingEl.parentNode) typingEl.parentNode.removeChild(typingEl);
@@ -1180,7 +1271,8 @@
       time: nowTimeLabel(),
       rawText: botRaw,
       html: botHtml,
-      actions: botActions
+      actions: botActions,
+      engineLabel
     });
     renderMessages();
     saveChatHistory();
@@ -1529,13 +1621,15 @@
 
         // Kiểm tra trực tiếp từ trình duyệt nếu chạy trên GitHub Pages tĩnh
         const effectiveKey = keyVal || (localStorage.getItem(LS_AI_LOCAL_KEY) || "").trim();
-        if (!verifiedModel && effectiveKey && effectiveKey.startsWith("AIza") && prov !== "builtin") {
+        if (!verifiedModel && isLikelyGeminiKey(effectiveKey) && prov !== "builtin" && prov !== "openai") {
           try {
-            const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(effectiveKey)}`);
+            const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?pageSize=100&key=${encodeURIComponent(effectiveKey)}`);
             if (r.ok) {
               const d = await r.json();
               const names = (d.models || []).map((m) => m.name || "");
-              verifiedModel = names.includes("models/gemini-2.5-pro") ? "gemini-2.5-pro" : "gemini-2.5-flash";
+              verifiedModel = names.includes("models/gemini-3-flash-preview")
+                ? "gemini-3-flash-preview"
+                : "gemini-3.5-flash-lite";
               verifyFailedMsg = "";
             } else {
               verifyFailedMsg = "Mã kết nối chưa hợp lệ";

@@ -802,29 +802,41 @@
   }
 
   function buildCompactKnowledgePrompt(userQuery) {
-    const topMatches = searchRelevantPlaybooks(userQuery, 2);
-    const customChunks = searchCustomDocChunks(userQuery, 3);
+    const customDocs = getCustomDocs();
+    let customKnowledgeBlock = "";
 
-    const customSection = customChunks.length > 0
-      ? [
-          `TRÍCH ĐOẠN TÀI LIỆU NỘI BỘ ĐÃ TẢI LÊN (PDF / WORD / ẢNH) LIÊN QUAN TRỰC TIẾP:`,
-          ...customChunks.map((h) => `[Từ tài liệu: "${h.doc.title}"]\n${h.chunk}`)
-        ].join("\n\n")
-      : "";
+    if (customDocs.length > 0) {
+      const totalChars = customDocs.reduce((acc, d) => acc + ((d.content || "").length), 0);
+      if (totalChars <= 36000) {
+        // Nạp trọn vẹn toàn bộ kiến thức tài liệu người dùng đã tải lên để Gemini nắm bức tranh đầy đủ và tự suy luận
+        customKnowledgeBlock = [
+          `KIẾN THỨC TÀI LIỆU ĐỘI SALE ĐÃ NẠP VÀO HỆ THỐNG (Đọc hiểu dữ kiện, giá gói, quy trình, chính sách từ đây để SUY LUẬN theo ngữ cảnh — TUYỆT ĐỐI KHÔNG chép nguyên văn):`,
+          ...customDocs.map((d) => `=== Tài liệu: ${d.title} ===\n${d.content}`)
+        ].join("\n\n");
+      } else {
+        // Với bộ tài liệu cực lớn (>36.000 ký tự), nạp tóm tắt tất cả tài liệu + 6 phân đoạn liên quan nhất
+        const topChunks = searchCustomDocChunks(userQuery, 6);
+        const docOverviews = customDocs.map((d) => `- "${d.title}": ${(d.summary || "").slice(0, 200)}`).join("\n");
+        const chunkText = topChunks.map((h) => `[Trích từ "${h.doc.title}"]\n${h.chunk}`).join("\n\n");
+        customKnowledgeBlock = [
+          `DANH MỤC TÀI LIỆU ĐÃ NẠP:\n${docOverviews}`,
+          chunkText ? `DỮ KIỆN CHI TIẾT LIÊN QUAN ĐẾN CÂU HỎI (Dùng làm chất liệu để suy luận, KHÔNG copy nguyên văn):\n${chunkText}` : ""
+        ].filter(Boolean).join("\n\n");
+      }
+    }
 
-    const detailBlocks = topMatches.filter((p) => !p.isCustom).map((pb) => [
-      `- Tình huống: ${pb.title}`,
-      `  Ý chính: ${pb.summary}`,
-      pb.nailScript ? `  Lời thoại mẫu tự nhiên:\n${pb.nailScript}` : ""
-    ].filter(Boolean).join("\n")).join("\n\n");
+    const topCore = searchRelevantPlaybooks(userQuery, 2).filter((p) => !p.isCustom);
+    const corePrinciplesBlock = topCore.map((pb) => [
+      `• Tình huống tham khảo (${pb.title}): ${pb.summary}`,
+      ...(pb.principles || []).slice(0, 3).map((pr) => `  - ${pr}`)
+    ].join("\n")).join("\n");
 
     return [
-      `KINH NGHIỆM CHỐT SALE THỰC CHIẾN TIỆM NAIL MỸ (Áp dụng ngầm vào câu trả lời, tuyệt đối KHÔNG nói giọng sách vở hay nhắc tên thuật ngữ):`,
-      `- Khi mở lời: Gọn gàng, tươi tỉnh, xin đúng 45–60 giây nói về cơ hội đẩy Google Maps khu vực của tiệm.`,
-      `- Khi hỏi nhu cầu: Hỏi nhẹ lượng khách ngày đầu tuần (Thứ 2–Thứ 4) và trải nghiệm làm marketing cũ trước khi đưa gói giá.`,
-      `- Khi khách chần chừ ("Để suy nghĩ / Hỏi chồng / Ngại giá"): Hỏi xem khách có thấy hướng kéo khách Mỹ từ Google Maps là hợp lý không -> trấn an không ép mua -> đưa về gói thử nghiệm nhỏ $149 (bằng 2 bộ móng bột, không hợp đồng ràng buộc, bảo hành review vĩnh viễn không tụt) với giọng nhẹ nhàng thoải mái.`,
-      customSection,
-      detailBlocks ? `GỢI Ý THỰC CHIẾN SÁT CÂU HỎI:\n${detailBlocks}` : ""
+      customKnowledgeBlock,
+      `TƯ DUY BÁN HÀNG & THUYẾT PHỤC NỀN TẢNG CHO TIỆM NAIL MỸ (Kết hợp linh hoạt vào lập luận của bạn):`,
+      `- Chủ tiệm Nail người Việt ở Mỹ thực tế, bận rộn và nhiều người từng mất tiền oan vì hợp đồng marketing tháng không hiệu quả. Luôn giải tỏa nỗi lo rủi ro trước (không cần đưa mật khẩu Gmail, rải đều tự nhiên an toàn cho Maps, có bảo hành bù trọn đời, Invoice công ty Mỹ rõ ràng, cho thử gói nhỏ vừa túi tiền trước).`,
+      `- Trước khi ép chốt, luôn chạm đúng cái lợi sát sườn của tiệm (đè review 1 sao đối thủ phá xuống dưới, kéo điểm sao trung bình lên 4.7–4.9 để khách Mỹ tìm 'nail salon near me' yên tâm ghé, lấp ghế trống đầu tuần Thứ 2–Thứ 4).`,
+      corePrinciplesBlock ? `GÓC NHÌN BỔ TRỢ THEO TÌNH HUỐNG:\n${corePrinciplesBlock}` : ""
     ].filter(Boolean).join("\n\n");
   }
 
