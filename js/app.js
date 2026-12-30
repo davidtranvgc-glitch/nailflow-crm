@@ -980,6 +980,11 @@
         const diff = (Number(b.dealValue) || 0) - (Number(a.dealValue) || 0);
         if (diff !== 0) return diff;
       }
+      if (sortMode === "ai_score_desc") {
+        const aSc = typeof a.aiClosingScore === "number" ? a.aiClosingScore : -1;
+        const bSc = typeof b.aiClosingScore === "number" ? b.aiClosingScore : -1;
+        if (aSc !== bSc) return bSc - aSc;
+      }
 
       if (isFollowMode) {
         const pDiff = (followStagePriority[b.status] || 0) - (followStagePriority[a.status] || 0);
@@ -1132,6 +1137,9 @@
       }
       if (fStatus.type !== "none") {
         metaBadges += `<span class="due-badge ${fStatus.type}">${escapeHtml(fStatus.label)}</span>`;
+      }
+      if (window.SimpleCRMRingCentralAIRecorder) {
+        metaBadges += window.SimpleCRMRingCentralAIRecorder.renderLeadScoreBadgeHtml(l);
       }
       metaBadges += `<span class="call-count-mini ${l.callCount > 0 ? "called" : ""}">📞 ${l.callCount} lần</span>`;
 
@@ -3003,6 +3011,9 @@
     }
     if (window.SimpleCRMSlaEngine) {
       window.SimpleCRMSlaEngine.renderDrawerSlaSection(lead);
+    }
+    if (window.SimpleCRMRingCentralAIRecorder) {
+      window.SimpleCRMRingCentralAIRecorder.renderDrawerAiRecorderSection(lead);
     }
   }
 
@@ -5970,6 +5981,36 @@
             openCallDrawer(target.id);
           },
           persistUpdatedLead: async (lead) => {
+            if (!lead) return;
+            enrichLeadRuntime(lead);
+            await window.NailCRMDB.putLead(lead);
+            refreshDashboardAndTabs([lead.status, "follow"]);
+            applyFiltersAndRender();
+            if (state.activeDrawerLeadId === lead.id) {
+              renderDrawerContent();
+            }
+          }
+        });
+      }
+
+      // Khởi tạo Bộ Ghi Âm RingCentral 2 Chiều & Gemini Audio AI Tự Note + Đánh Giá Tiềm Năng Chốt
+      if (window.SimpleCRMRingCentralAIRecorder) {
+        window.SimpleCRMRingCentralAIRecorder.init({
+          getLeadById: (id) => state.leadMap.get(id) || null,
+          getActiveDrawerLeadId: () => state.activeDrawerLeadId,
+          getRepName: () => window.NailCRMDB.getRepName(),
+          toast: (msg) => showSimpleToast(msg),
+          openCallDrawer: (id) => openCallDrawer(id),
+          requestStageChange: (leadId, targetStage) => requestStageChange(leadId, targetStage, { source: "ai_recorder" }),
+          autoRouteLeadFromAi: async (leadId, targetStage, aiNoteText) => {
+            const target = state.leadMap.get(leadId);
+            if (!target) return;
+            await executeAutoRoute(target, targetStage, {
+              explicitNote: aiNoteText,
+              incrementCall: true
+            });
+          },
+          persistLead: async (lead) => {
             if (!lead) return;
             enrichLeadRuntime(lead);
             await window.NailCRMDB.putLead(lead);

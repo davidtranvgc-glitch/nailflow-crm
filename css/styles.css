@@ -10080,3 +10080,463 @@ html, body {
 .sla-snoozed-mini-pill[hidden] {
   display: none !important;
 }
+
+/* ==========================================================================
+   RINGCENTRAL 2-WAY BROWSER AUDIO RECORDER & GEMINI AI CALL ANALYZER
+   ========================================================================== */
+
+/* Huy hiệu % Khả năng chốt trên dòng khách hàng */
+.ai-closing-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2.5px 9px;
+  border-radius: 999px;
+  font-size: 12.2px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.ai-closing-badge.is-high {
+  background: linear-gradient(135deg, #DCFCE7 0%, #D1FAE5 100%);
+  border: 1px solid #34D399;
+  color: #065F46;
+}
+.ai-closing-badge.is-mid {
+  background: #EFF6FF;
+  border: 1px solid #93C5FD;
+  color: #1D4ED8;
+}
+.ai-closing-badge.is-low {
+  background: #F1F5F9;
+  border: 1px solid #CBD5E1;
+  color: #475569;
+}
+
+/* Thanh Ghi Âm & Kết Quả AI Nổi (#rcAiRecorderDock) */
+.rcai-dock {
+  position: fixed;
+  left: 24px;
+  bottom: 58px;
+  z-index: 1250;
+  width: min(460px, calc(100vw - 32px));
+}
+.rcai-dock[hidden] {
+  display: none !important;
+}
+
+.rcai-dock-card {
+  background: rgba(255, 255, 255, 0.98);
+  backdrop-filter: blur(14px);
+  border: 2px solid #93C5FD;
+  border-radius: 20px;
+  padding: 13px 15px;
+  box-shadow: 0 20px 48px rgba(15, 23, 42, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  animation: slaPanelPopIn 0.22s ease-out;
+}
+.rcai-dock-card.is-recording {
+  border-color: #EF4444;
+  box-shadow: 0 20px 48px rgba(220, 38, 38, 0.22), 0 0 0 4px rgba(239, 68, 68, 0.1);
+}
+.rcai-dock-card.is-completed {
+  border-color: #10B981;
+  box-shadow: 0 20px 48px rgba(5, 150, 105, 0.2);
+}
+
+.rcai-dock-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.rcai-rec-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3.5px 11px;
+  border-radius: 999px;
+  background: #FEE2E2;
+  border: 1px solid #FCA5A5;
+  color: #B91C1C;
+  font-size: 12.8px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.rcai-rec-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #DC2626;
+  animation: voicePulseRing 1.2s infinite;
+}
+.rcai-lead-name {
+  font-size: 14px;
+  font-weight: 800;
+  color: #0F172A;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 210px;
+}
+.rcai-btn-cancel-mini {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid #CBD5E1;
+  background: #F8FAFC;
+  color: #475569;
+  font-weight: 800;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.rcai-btn-cancel-mini:hover {
+  background: #FEE2E2;
+  border-color: #FCA5A5;
+  color: #B91C1C;
+}
+
+.rcai-vu-track {
+  height: 7px;
+  width: 100%;
+  border-radius: 999px;
+  background: #F1F5F9;
+  overflow: hidden;
+}
+.rcai-vu-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #10B981 0%, #0EA5E9 60%, #F97316 100%);
+  transition: width 0.08s linear;
+}
+
+.rcai-source-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.rcai-src-pill {
+  font-size: 12.2px;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+.rcai-src-pill.is-2way {
+  background: #DCFCE7;
+  color: #166534;
+  border: 1px solid #86EFAC;
+}
+.rcai-src-pill.is-mic {
+  background: #FEF3C7;
+  color: #92400E;
+  border: 1px solid #FDE68A;
+}
+.rcai-btn-add-sys {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #EFF6FF;
+  border: 1px solid #93C5FD;
+  color: #1D4ED8;
+  font-size: 12.2px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.rcai-btn-add-sys:hover {
+  background: #DBEAFE;
+}
+
+.rcai-live-transcript,
+.rcai-idle-msg {
+  font-size: 12.8px;
+  color: #475569;
+  background: #F8FAFC;
+  border: 1px dashed #CBD5E1;
+  border-radius: 11px;
+  padding: 7px 10px;
+  line-height: 1.42;
+  max-height: 62px;
+  overflow-y: auto;
+}
+
+.rcai-dock-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.rcai-autoroute-chk {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #334155;
+  cursor: pointer;
+}
+.rcai-btn-stop-analyze {
+  padding: 8px 15px;
+  border-radius: 999px;
+  border: none;
+  background: linear-gradient(135deg, #DC2626 0%, #EA580C 100%);
+  color: #FFFFFF;
+  font-size: 13.4px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(220, 38, 38, 0.28);
+}
+.rcai-btn-stop-analyze:hover {
+  filter: brightness(1.06);
+}
+
+.rcai-analyzing-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 6px 2px;
+}
+.rcai-spinner {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 3px solid #DBEAFE;
+  border-top-color: #1D39CF;
+  border-right-color: #10B981;
+  animation: spin 0.75s linear infinite;
+  flex-shrink: 0;
+}
+.rcai-analyzing-sub {
+  font-size: 12.5px;
+  color: #64748B;
+  font-weight: 600;
+  margin-top: 2px;
+}
+
+.rcai-done-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.rcai-score-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3.5px 11px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 900;
+}
+.rcai-score-pill.is-high {
+  background: #DCFCE7;
+  border: 1.5px solid #34D399;
+  color: #065F46;
+}
+.rcai-score-pill.is-mid {
+  background: #EFF6FF;
+  border: 1.5px solid #60A5FA;
+  color: #1E40AF;
+}
+.rcai-score-pill.is-low {
+  background: #F1F5F9;
+  border: 1.5px solid #CBD5E1;
+  color: #334155;
+}
+
+.rcai-routed-banner {
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: #ECFDF5;
+  border: 1px solid #A7F3D0;
+  color: #065F46;
+  font-size: 12.8px;
+  font-weight: 700;
+}
+.rcai-suggest-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: #EFF6FF;
+  border: 1px solid #BFDBFE;
+  font-size: 12.8px;
+  color: #1E3A8A;
+}
+.rcai-btn-apply-stage {
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: none;
+  background: #1D39CF;
+  color: #FFFFFF;
+  font-size: 12.2px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.rcai-bullets-list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13.2px;
+  color: #0F172A;
+  font-weight: 600;
+  line-height: 1.48;
+}
+.rcai-reason-line,
+.rcai-next-line {
+  font-size: 12.8px;
+  color: #334155;
+  background: #F8FAFC;
+  border-radius: 9px;
+  padding: 6px 9px;
+  line-height: 1.42;
+}
+.rcai-key-hint-btn {
+  text-align: left;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: #FFFBEB;
+  border: 1px solid #FCD34D;
+  color: #92400E;
+  font-size: 12.2px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.rcai-engine-tag {
+  font-size: 11.8px;
+  font-weight: 700;
+  color: #64748B;
+}
+.rcai-btn-open-card {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #EFF6FF;
+  border: 1px solid #93C5FD;
+  color: #1D4ED8;
+  font-size: 12.6px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+/* Khối Ghi Âm RingCentral & AI trong #callDrawer */
+.drawer-rcai-section {
+  background: linear-gradient(135deg, #FFF7ED 0%, #F0F9FF 100%) !important;
+  border: 1.5px solid #FDBA74 !important;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.drawer-rcai-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.drawer-rcai-title {
+  font-size: 14.5px;
+  font-weight: 900;
+  color: #9A3412;
+}
+.rcai-sys-btn {
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  border: 1.5px solid #FDBA74;
+  color: #C2410C;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.rcai-sys-btn:hover {
+  background: #FFEDD5;
+}
+.rcai-sys-btn.is-connected {
+  background: #DCFCE7;
+  border-color: #4ADE80;
+  color: #166534;
+}
+
+.drawer-rcai-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.rcai-main-call-btn {
+  flex: 1 1 240px;
+  padding: 10px 16px;
+  border-radius: 14px;
+  border: none;
+  background: linear-gradient(135deg, #EA580C 0%, #F97316 55%, #0284C7 100%);
+  color: #FFFFFF;
+  font-size: 14.5px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(234, 88, 12, 0.26);
+  transition: all 0.16s ease;
+}
+.rcai-main-call-btn:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+.rcai-main-call-btn.is-recording {
+  background: linear-gradient(135deg, #DC2626 0%, #B91C1C 100%);
+  animation: voicePulseRing 1.3s infinite;
+}
+.rcai-upload-btn {
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: #FFFFFF;
+  border: 1.5px solid #93C5FD;
+  color: #1D4ED8;
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.rcai-upload-btn:hover:not(:disabled) {
+  background: #EFF6FF;
+}
+
+.drawer-rcai-toggles {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.rcai-toggle-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.8px;
+  font-weight: 700;
+  color: #334155;
+  cursor: pointer;
+}
+
+.rcai-eval-box {
+  background: #FFFFFF;
+  border: 1.5px solid #BAE6FD;
+  border-radius: 14px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.rcai-eval-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.rcai-inline-audio {
+  width: 100%;
+  height: 34px;
+  margin-top: 4px;
+}

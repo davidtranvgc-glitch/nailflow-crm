@@ -257,6 +257,10 @@
       try { await navigator.clipboard.writeText(e164); } catch (_) {}
     }
 
+    if (window.SimpleCRMRingCentralAIRecorder && typeof window.SimpleCRMRingCentralAIRecorder.notifyOutboundCallTriggered === "function") {
+      window.SimpleCRMRingCentralAIRecorder.notifyOutboundCallTriggered(lead);
+    }
+
     if (cfg.provider === "ringcentral_web") {
       if (eventObj) eventObj.preventDefault();
       window.open("https://app.ringcentral.com/", "SimpleCRMRingCentralWeb", "noopener");
