@@ -167,7 +167,8 @@
     const scalarKeys = [
       "status", "assignedTo", "salonName", "ownerName", "email",
       "followUpAt", "region", "stateCode", "dealValue", "dealPackage",
-      "wonAt", "paymentStatus", "callCount", "lastCalledAt", "lastCaredAt", "aiClosingScore", "updatedAt"
+      "wonAt", "paymentStatus", "callCount", "lastCalledAt", "lastCaredAt",
+      "aiClosingScore", "aiClassification", "dnc_or_invalid", "updatedAt"
     ];
     for (const k of scalarKeys) {
       if (String(a[k] ?? "") !== String(b[k] ?? "")) return true;

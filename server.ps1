@@ -1546,7 +1546,7 @@ try {
                     }
                     $anBody = [ordered]@{
                         contents = @( @{ role = "user"; parts = [object[]]$partsArr.ToArray() } )
-                        generationConfig = @{ temperature = 0.2; maxOutputTokens = 2048; responseMimeType = "application/json" }
+                        generationConfig = @{ temperature = 0.1; maxOutputTokens = 4096; responseMimeType = "application/json" }
                     }
                     $anBytes = [System.Text.Encoding]::UTF8.GetBytes((Convert-ToJsonSafe $anBody))
                     $rawText = ""

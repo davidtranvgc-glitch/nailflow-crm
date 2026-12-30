@@ -248,6 +248,13 @@
 
   async function triggerVoipCall(lead, eventObj) {
     if (!lead || !lead.phone) return;
+    if (lead.dnc_or_invalid) {
+      if (eventObj) eventObj.preventDefault();
+      if (bridge && bridge.toast) {
+        bridge.toast("🚫 Số này đã bị KHÓA (Cờ Đỏ DNC / Số hỏng) — Không thể gọi! Mở thẻ chi tiết nếu cần mở khóa.");
+      }
+      return;
+    }
     const clean10 = String(lead.phone).replace(/\D/g, "").slice(-10);
     const e164 = `+1${clean10}`;
     const cfg = getVoipSettings();
@@ -296,11 +303,18 @@
     }
     const drawerCallLink = document.getElementById("drawerCallLink");
     if (drawerCallLink) {
-      drawerCallLink.innerHTML = meta.btnLabel;
       const activeId = bridge ? bridge.getActiveDrawerLeadId() : null;
       const lead = activeId && bridge ? bridge.getLeadById(activeId) : null;
-      if (lead) {
-        drawerCallLink.href = buildVoipCallHref(lead.phone);
+      if (lead && lead.dnc_or_invalid) {
+        drawerCallLink.innerHTML = "🔒 Đã khóa DNC";
+        drawerCallLink.href = "#";
+        drawerCallLink.classList.add("is-dnc-btn");
+      } else {
+        drawerCallLink.innerHTML = meta.btnLabel;
+        drawerCallLink.classList.remove("is-dnc-btn");
+        if (lead) {
+          drawerCallLink.href = buildVoipCallHref(lead.phone);
+        }
       }
     }
     const drawerVoipMini = document.getElementById("btnDrawerVoipConfig");

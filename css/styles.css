@@ -10540,3 +10540,162 @@ html, body {
   height: 34px;
   margin-top: 4px;
 }
+
+/* ==========================================================================
+   4-STEP AI LEAD QUALIFICATION SCORECARD, CUSTOMER QUOTES & DNC PHONE LOCK
+   ========================================================================== */
+.ai-closing-badge.is-dnc,
+.rcai-score-pill.is-dnc {
+  background: #FEE2E2;
+  border: 1.5px solid #DC2626;
+  color: #991B1B;
+}
+
+.crm-table tbody tr.is-dnc-locked {
+  background: #FFF8F8;
+  opacity: 0.88;
+}
+.ot-btn.is-dnc-btn,
+.btn-big-call.is-dnc-btn,
+.rcai-main-call-btn.is-locked-dnc {
+  background: #FEE2E2 !important;
+  border: 1.5px solid #FCA5A5 !important;
+  color: #991B1B !important;
+  box-shadow: none !important;
+}
+
+.rcai-dnc-lock-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #FEF2F2;
+  border: 1.5px solid #F87171;
+  color: #991B1B;
+  font-size: 13px;
+}
+.rcai-btn-unlock-dnc {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid #FCA5A5;
+  background: #FFFFFF;
+  color: #991B1B;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.rcai-btn-unlock-dnc:hover {
+  background: #FEE2E2;
+}
+
+.rcai-trap-banner {
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: #FFFBEB;
+  border: 1px solid #F59E0B;
+  color: #92400E;
+  font-size: 12.6px;
+  font-weight: 700;
+  line-height: 1.42;
+}
+.rcai-cell-banner {
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: #ECFEFF;
+  border: 1px solid #67E8F9;
+  color: #0E7490;
+  font-size: 12.8px;
+  font-weight: 700;
+}
+
+.rcai-crit-details {
+  border: 1px solid #E2E8F0;
+  border-radius: 11px;
+  background: #F8FAFC;
+  padding: 6px 10px;
+}
+.rcai-crit-details summary {
+  cursor: pointer;
+  font-size: 12.8px;
+  font-weight: 800;
+  color: #1E3A8A;
+  user-select: none;
+}
+.rcai-criteria-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 8px;
+}
+.rcai-crit-item {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 9px;
+  padding: 7px 9px;
+}
+.rcai-crit-item.has-pts {
+  border-color: #BAE6FD;
+}
+.rcai-crit-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.4px;
+}
+.rcai-crit-name {
+  font-weight: 800;
+  color: #0F172A;
+}
+.rcai-crit-pts {
+  color: #0369A1;
+  font-variant-numeric: tabular-nums;
+}
+.rcai-crit-bar {
+  height: 5px;
+  background: #E2E8F0;
+  border-radius: 999px;
+  overflow: hidden;
+  margin: 4px 0 5px;
+}
+.rcai-crit-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #0EA5E9 0%, #10B981 100%);
+  border-radius: 999px;
+}
+.rcai-crit-quote {
+  font-size: 12.2px;
+  color: #1E293B;
+  background: #F0F9FF;
+  border-left: 3px solid #0284C7;
+  padding: 4px 8px;
+  border-radius: 5px;
+  font-style: italic;
+}
+.rcai-crit-noquote {
+  font-size: 11.8px;
+  color: #94A3B8;
+}
+
+.rcai-transcript-box {
+  background: #FFFFFF;
+  border: 1.5px solid #93C5FD;
+  border-radius: 12px;
+  padding: 9px;
+}
+.rcai-transcript-box textarea {
+  width: 100%;
+  border: 1px solid #CBD5E1;
+  border-radius: 9px;
+  padding: 8px 10px;
+  font-size: 13.5px;
+  font-family: inherit;
+  resize: vertical;
+}
+.rcai-transcript-box textarea:focus {
+  outline: none;
+  border-color: #1D39CF;
+}

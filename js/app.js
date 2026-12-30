@@ -1092,6 +1092,7 @@
       if (state.activeDrawerLeadId === l.id) trClasses.push("is-active-drawer");
       if (fStatus.type === "today") trClasses.push("is-due-today");
       if (fStatus.type === "overdue") trClasses.push("is-overdue");
+      if (l.dnc_or_invalid) trClasses.push("is-dnc-locked");
 
       let slaRowBannerHtml = "";
       if ((state.activeTab === "warm" || state.activeTab === "hot") && (l.status === "warm" || l.status === "hot") && window.SimpleCRMSlaEngine) {
@@ -1214,8 +1215,8 @@
                 <span class="phone-raw-sub">${escapeHtml(l.phone)}</span>
               </div>
               <div class="one-touch-btns">
-                <a href="${escapeHtml(window.SimpleCRMSalesPowerTools ? window.SimpleCRMSalesPowerTools.buildVoipCallHref(l.phone) : "tel:+1" + l.phone)}" class="ot-btn ot-call" data-action="call" data-id="${escapeHtml(l.id)}" title="Bấm gọi 1 chạm qua ứng dụng VoIP / RingCentral đã chọn & mở bảng ghi chú">
-                  📞 Gọi
+                <a href="${l.dnc_or_invalid ? "#" : escapeHtml(window.SimpleCRMSalesPowerTools ? window.SimpleCRMSalesPowerTools.buildVoipCallHref(l.phone) : "tel:+1" + l.phone)}" class="ot-btn ot-call ${l.dnc_or_invalid ? "is-dnc-btn" : ""}" data-action="call" data-id="${escapeHtml(l.id)}" title="${l.dnc_or_invalid ? "Số đã khóa (Cờ Đỏ DNC / Số hỏng)" : "Bấm gọi 1 chạm qua ứng dụng VoIP / RingCentral đã chọn & mở bảng ghi chú"}">
+                  ${l.dnc_or_invalid ? "🔒 Khóa DNC" : "📞 Gọi"}
                 </a>
                 <button type="button" class="ot-btn ot-copy" data-action="copy10" data-phone="${escapeHtml(l.phone)}" title="Copy nhanh 10 chữ số (${escapeHtml(l.phone)})">
                   📋 Copy
@@ -4400,6 +4401,12 @@
         copyTextWithFeedback(actionEl.dataset.phone, actionEl);
       } else if (action === "call") {
         const targetLead = state.leadMap.get(actionEl.dataset.id);
+        if (targetLead && targetLead.dnc_or_invalid) {
+          e.preventDefault();
+          showSimpleToast("🚫 Số này đã bị KHÓA (Cờ Đỏ DNC / Số hỏng)! Mở thẻ chi tiết nếu cần xem lý do hoặc mở khóa.");
+          openCallDrawer(actionEl.dataset.id);
+          return;
+        }
         if (targetLead && window.SimpleCRMSalesPowerTools) {
           window.SimpleCRMSalesPowerTools.triggerVoipCall(targetLead, e);
         }

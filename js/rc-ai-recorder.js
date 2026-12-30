@@ -1,14 +1,15 @@
 // ==========================================================================
-// Simple CRM Cold Call — RingCentral 2-Way Browser Audio Recorder & Gemini AI Call Analyzer
-// Cách 2 (Không cần quyền Admin tổng đài RingCentral):
-//   1. Bấm gọi -> Tự động mở App RingCentral quay số +1... đồng thời bật Thanh Ghi Âm AI
-//   2. Bộ trộn Web Audio Mixer thu gộp 2 chiều: Mic của Sale + System Audio (tiếng Chủ tiệm Nail từ RingCentral)
-//      (Chỉ cần nối System Audio 1 lần đầu ca là giữ luồng thu 2 chiều xuyên suốt cả ca gọi)
-//   3. Vừa cúp máy (hoặc tải file ghi âm có sẵn lên) -> Gửi thẳng âm thanh sang Gemini Multimodal Audio AI:
-//      - Tự động tóm tắt các điểm chính hội thoại vào Lịch sử cuộc gọi (Call Logs)
-//      - Tự chấm % Khả năng chốt (0–100%) + Giải thích lý do thực tế
-//      - Tự động phân loại / chuyển Tab mức độ tiềm năng (Gọi lại sau / Ít TN / Tiềm năng vừa / Rất tiềm năng)
-//      - Lưu file ghi âm nén nhẹ (~180KB/phút) lên Server/Hostinger để nghe lại bất cứ lúc nào
+// Simple CRM Cold Call — AI Lead Qualification Analyst & RingCentral 2-Way Recorder
+// Triển khai chuẩn Hệ thống Phân tích Ghi âm Cuộc gọi B2B Telesales Ngành Nail Mỹ (4 Bước):
+//   - Phân tách rõ 2 vai SALE vs CUSTOMER (Chỉ chấm điểm dựa trên tín hiệu lời nói/cam kết của CUSTOMER)
+//   - Hiểu chuẩn ngữ cảnh Viet-lish ngành Nail Mỹ (POS/pê ô ét, Merchant/dual pricing, Maps/Review, Contract, Cell vs Landline)
+//   - BƯỚC 1: Quy tắc lọc cứng (Hard Gating Rules):
+//       1) Cờ Đỏ DNC / Số hỏng -> TIEM_NANG_IT + dnc_or_invalid = true (Khóa số trên CRM) + dừng chấm thang 100
+//       2) Chưa tiếp cận thực chất (<15s / Voicemail / Lễ tân-Thợ / Chủ đang làm khách cúp máy trước khi nghe giải pháp & giá)
+//          -> GOI_LAI_SAU + lead_score = null + trích xuất khung giờ gọi lại
+//   - BƯỚC 2: Ma trận 5 Tiêu chí (Thang 100 điểm: 20 + 15 + 25 + 25 + 15) — BẮT BUỘC trích dẫn câu nói thực tế của CUSTOMER
+//   - BƯỚC 3: 3 Quy tắc chống "Bẫy tín hiệu giả" (Từ chối khéo <=35đ | Hỏi xoáy/hoài nghi nhu cầu thật | Xã giao dài rỗng nhu cầu)
+//   - BƯỚC 4: Phân loại cuối cùng & Gán SLA (GOI_LAI_SAU: null | TIEM_NANG_IT: null | TIEM_NANG_VUA: 48h | RAT_TIEM_NANG: 24h kèm điều kiện bắt buộc TC4>=12 hoặc cam kết lịch hẹn TC5)
 // ==========================================================================
 (function () {
   "use strict";
@@ -17,15 +18,45 @@
   const LS_AUTO_ROUTE_STAGE = "simplecrm_rc_ai_auto_route_v1";
   const LS_AI_LOCAL_KEY = "simplecrm_ai_local_key_v1";
 
-  const STAGE_LABELS = {
-    raw: "🧊 Kho Data Mới",
-    callback: "⏰ Gọi Lại Sau",
-    low: "🌱 Ít Tiềm Năng",
-    warm: "💌 Tiềm Năng Vừa",
-    hot: "🔥 Rất Tiềm Năng",
-    won: "🎉 Chốt Thành Công",
-    lost: "🗂️ Lưu Trữ / Loại Bỏ"
+  // Ánh xạ 4 nhóm chuẩn của Chuyên gia AI sang Tab trên Simple CRM
+  const QUALIFICATION_BUCKETS = {
+    GOI_LAI_SAU: {
+      code: "GOI_LAI_SAU",
+      crmStage: "callback",
+      label: "⏰ Gọi Lại Sau (GOI_LAI_SAU)",
+      shortLabel: "⏰ Gọi lại sau",
+      slaHours: null
+    },
+    TIEM_NANG_IT: {
+      code: "TIEM_NANG_IT",
+      crmStage: "low",
+      label: "🌱 Tiềm Năng Ít (TIEM_NANG_IT)",
+      shortLabel: "🌱 Tiềm năng ít",
+      slaHours: null
+    },
+    TIEM_NANG_VUA: {
+      code: "TIEM_NANG_VUA",
+      crmStage: "warm",
+      label: "💌 Tiềm Năng Vừa (SLA 48h)",
+      shortLabel: "💌 Tiềm năng vừa • SLA 48h",
+      slaHours: 48
+    },
+    RAT_TIEM_NANG: {
+      code: "RAT_TIEM_NANG",
+      crmStage: "hot",
+      label: "🔥 Rất Tiềm Năng (SLA 24h)",
+      shortLabel: "🔥 Rất tiềm năng • SLA 24h",
+      slaHours: 24
+    }
   };
+
+  const CRITERIA_META = [
+    { key: "c1", max: 20, title: "TC1. Thẩm quyền & Kênh Cell trực tiếp" },
+    { key: "c2", max: 15, title: "TC2. Thời lượng tương tác & Độ cởi mở" },
+    { key: "c3", max: 25, title: "TC3. Nỗi đau thực tế & Độ cấp bách" },
+    { key: "c4", max: 25, title: "TC4. Chiều sâu câu hỏi ngược từ khách" },
+    { key: "c5", max: 15, title: "TC5. Độ sẵn sàng & Cam kết bước tiếp" }
+  ];
 
   let bridge = null;
   let endpoints = {
@@ -35,11 +66,10 @@
     aiConfigUrl: ""
   };
 
-  // Luồng System Audio giữ xuyên suốt cả ca làm việc để Sale không phải bấm chia sẻ lại mỗi cuộc gọi
   let persistentSysStream = null;
-  let activeSession = null; // { leadId, startMs, timerId, vuRafId, mediaRecorder, chunks, mimeType, micStream, mixCtx, speechRec, liveTranscript }
+  let activeSession = null;
   let isAnalyzing = false;
-  let lastAnalysisResult = null; // Lưu kết quả vừa phân tích để hiển thị thẻ tóm tắt trực quan
+  let lastAnalysisResult = null;
 
   function esc(str) {
     if (str === null || str === undefined) return "";
@@ -110,7 +140,7 @@
             checked: true,
             uploadAudioUrl: c.upload,
             analyzeAudioUrl: c.analyze,
-            aiConfigUrl: c.aiCfg
+            aiCfg: c.aiCfg
           };
           return endpoints;
         }
@@ -120,11 +150,415 @@
     return endpoints;
   }
 
-  // Kết nối Âm thanh hệ thống (System Audio phát ra từ App RingCentral) 1 lần cho cả ca gọi
+  // ==================== SYSTEM PROMPT CHUẨN 4 BƯỚC CHUYÊN GIA AI LEAD QUALIFICATION ====================
+  function buildLeadQualificationPrompt(lead, transcriptFallback, durationSec, isTranscriptOnly) {
+    const prevLogs = Array.isArray(lead.callLogs) && lead.callLogs.length > 0
+      ? lead.callLogs.slice(0, 3).map((l) => `- [${l.at || ""}] ${l.note || ""}`).join("\n")
+      : "Chưa có lịch sử trước đó";
+
+    return `# VAI TRÒ & NHIỆM VỤ HỆ THỐNG
+Bạn là Chuyên gia AI Phân tích Ghi âm Cuộc gọi B2B Telesales (AI Lead Qualification Analyst) cho dịch vụ Marketing (Google Maps, SEO, Reviews, SMS, Website) và Hệ thống POS / Merchant Services dành cho các chủ tiệm Nail tại Mỹ.
+
+Nhiệm vụ của bạn KHÔNG PHẢI là chấm điểm kỹ năng nhân viên Sale, mà là phân tích tín hiệu lời nói, thái độ và cam kết từ PHÍA KHÁCH HÀNG (Người nghe máy tại tiệm Nail) để đánh giá xác suất chuyển đổi thành đơn hàng (Closed Won) và xếp chính xác vào 1 trong 4 nhóm trên CRM:
+1. "GOI_LAI_SAU" (Gọi lại sau)
+2. "TIEM_NANG_IT" (Tiềm năng ít)
+3. "TIEM_NANG_VUA" (Tiềm năng vừa - SLA chăm sóc 48h)
+4. "RAT_TIEM_NANG" (Rất tiềm năng - SLA chăm sóc 24h)
+
+# THÔNG TIN HỒ SƠ ĐANG GỌI
+- SĐT tiệm trên CRM: ${lead._formattedPhone || lead.phone} (Bang: ${lead.stateCode || ""} - ${lead.region || ""})
+- Tên tiệm hiện lưu: ${lead.salonName || "(Chưa rõ)"}
+- Tên chủ tiệm hiện lưu: ${lead.ownerName || "(Chưa rõ)"}
+- Thời lượng cuộc gọi ghi nhận: ${durationSec} giây
+${transcriptFallback ? `- ${isTranscriptOnly ? "NỘI DUNG HỘI THOẠI CẦN PHÂN TÍCH" : "Bản nháp chép lời thu song song (tham khảo thêm cùng file âm thanh)"}:\n"""\n${transcriptFallback}\n"""` : ""}
+- Lịch sử trước đó:
+${prevLogs}
+
+# BỐI CẢNH NGÔN NGỮ & ĐẶC THÙ GHI ÂM NGÀNH NAIL (LƯU Ý KHI NGHE / ĐỌC)
+- Hội thoại thường pha trộn tiếng Việt và tiếng Anh (Viet-lish). Hiểu đúng các cụm từ chuyên ngành dù phiên âm có thể sai:
+  + "POS / máy tính tiền / check-in / terminal / pinpad" (có thể bị ghi thành "pê ô ét", "pi ô ét").
+  + "Merchant / credit card processing / phí cà thẻ / dual pricing / rate".
+  + "Google Maps / review / sao / SEO / top khu vực".
+  + "Contract / hợp đồng ràng buộc / cancel fee" (chủ tiệm Nail rất nhạy cảm).
+  + "Cell / số cell / text tin nhắn" (số di động cá nhân nhận được SMS/Zalo) khác với "số tiệm / số bàn / landline" (thường không nhận được SMS).
+- Trước khi đánh giá, TÁCH RÕ 2 VAI: SALE (người gọi chào dịch vụ) và CUSTOMER (người bắt máy ở tiệm Nail). CHỈ chấm điểm dựa trên phát ngôn và phản hồi của CUSTOMER.
+
+# BƯỚC 1: QUY TẮC LỌC CỨNG (HARD GATING RULES - KIỂM TRA TRƯỚC KHI CHẤM ĐIỂM)
+Kiểm tra lần lượt 2 trường hợp sau. Nếu khớp, lập tức phân loại và DỪNG chấm điểm thang 100 (đặt lead_score = null):
+1. Trường hợp Cờ Đỏ (DNC / Số hỏng):
+   - Khách yêu cầu gắt gao không gọi lại nữa ("Đừng gọi số này nữa", "Take me off your list", "Stop calling"), hoặc số điện thoại không còn hoạt động / không phải tiệm Nail.
+   -> classification = "TIEM_NANG_IT", dnc_or_invalid = true, hard_gate_triggered = "DNC_OR_INVALID", lead_score = null, sla_hours = null.
+2. Trường hợp Chưa Tiếp Cận Được Hoặc Cuộc Gọi Chưa Diễn Ra Thực Chất:
+   - Đổ chuông không ai nghe, chuyển vào Voicemail / Hộp thư thoại, hoặc đứt kết nối dưới 15 giây.
+   - Người nghe là Lễ tân (Front Desk) hoặc Thợ làm nail báo chủ tiệm không có ở tiệm, không có quyền quyết định.
+   - Gặp đúng chủ tiệm nhưng chủ tiệm báo đang bận làm tay/chân cho khách ("Chị đang làm khách bận lắm", "I'm with a client right now") và cúp máy/hẹn gọi lại TRƯỚC KHI Sale kịp trình bày giải pháp cốt lõi và mức giá.
+   -> classification = "GOI_LAI_SAU", dnc_or_invalid = false, hard_gate_triggered = "UNREACHED_OR_PRE_PITCH", lead_score = null, sla_hours = null, trích xuất callback_window (khung giờ nên gọi lại nếu có).
+
+Chỉ khi CUSTOMER là Chủ tiệm / Quản lý có tiếng nói VÀ đã nghe được nội dung chào hàng cốt lõi thì mới đặt hard_gate_triggered = "NONE" và chuyển sang Bước 2.
+
+# BƯỚC 2: MA TRẬN 5 TIÊU CHÍ CHẤM ĐIỂM TÍN HIỆU KHÁCH HÀNG (THANG 100 ĐIỂM)
+BẮT BUỘC trích dẫn câu nói thực tế từ CUSTOMER làm bằng chứng vào customer_quote; nếu không có bằng chứng của CUSTOMER trong cuộc gọi thì BẮT BUỘC chấm 0 điểm và để customer_quote = "" (tuyệt đối không tự suy diễn).
+
+- Tiêu chí 1 (c1 - Thẩm quyền quyết định & Kênh liên lạc trực tiếp, tối đa 20đ):
+  + 0đ: Quyền hạn mơ hồ, từ chối cung cấp tên chủ và không cho kênh liên lạc cá nhân.
+  + 10đ: Xác nhận là Quản lý hoặc Đồng sở hữu (cần hỏi thêm vợ/chồng/cổ đông), mới chỉ giao tiếp qua số bàn hoặc email chung của tiệm.
+  + 20đ: Xác nhận là Chủ tiệm quyết định chính VÀ chủ động đọc/xác nhận số di động cá nhân (Cell phone nhận SMS/Zalo) để trao đổi trực tiếp.
+- Tiêu chí 2 (c2 - Thời lượng tương tác thực chất & Độ cởi mở, tối đa 15đ):
+  + 0đ: Trả lời cộc lốc 1-2 từ ("Không em", "Đủ rồi", "Busy"), tìm cách cúp máy nhanh dưới 30-45 giây.
+  + 8đ: Lắng nghe trọn vẹn phần giới thiệu (1-2 phút) và trả lời đúng trọng tâm câu hỏi của Sale nhưng giọng còn dè dặt.
+  + 15đ: Đối thoại hai chiều tự nhiên từ 2 phút trở lên, cởi mở chia sẻ tình hình thực tế của tiệm (lượng khách, số thợ, thời gian mở tiệm, trải nghiệm dịch vụ trước đó).
+- Tiêu chí 3 (c3 - Nỗi đau thực tế & Độ cấp bách của nhu cầu, tối đa 25đ):
+  + 0đ: Khẳng định tiệm đã đông khách quen ổn định, không cần thêm khách mới và hài lòng hệ thống hiện tại.
+  + 12đ: Thừa nhận mong muốn cải thiện chung chung ("Có thêm khách thì tốt", "Để chị xem thử") nhưng chưa có áp lực thay đổi sớm.
+  + 25đ: Bộc lộ rõ vấn đề cụ thể cần giải quyết sớm (mới khai trương/under new management; vắng khách ngày thường/mùa thấp điểm; tụt sao Google Maps/đối thủ sát vách kéo khách; bức xúc đơn vị Marketing/POS/cổng thanh toán hiện tại giá cao, lỗi máy, không hiệu quả, thiếu hỗ trợ tiếng Việt).
+- Tiêu chí 4 (c4 - Chiều sâu câu hỏi ngược từ phía khách hàng, tối đa 25đ):
+  + 0đ: Khách KHÔNG đặt câu hỏi nào về sản phẩm/dịch vụ.
+  + 12đ: Chỉ hỏi 1-2 câu bề mặt thăm dò nhanh ("Bao nhiêu tiền một tháng?", "Công ty em ở bang nào?") rồi dừng lại.
+  + 25đ: Khách CHỦ ĐỘNG hỏi sâu từ 2 câu trở lên về vận hành thực tế, điều khoản không hợp đồng, thời gian lên review/top Maps, cách gửi/cài máy POS, phí cà thẻ hoặc hỗ trợ tiếng Việt.
+- Tiêu chí 5 (c5 - Độ sẵn sàng chuyển đổi & Cam kết bước tiếp theo, tối đa 15đ):
+  + 0đ: Đang bị khóa hợp đồng dài hạn với đối thủ (còn trên 3-6 tháng, phí phạt cao -> đặt locked_in_long_contract = true) HOẶC từ chối ấn định thời điểm nói chuyện lại.
+  + 8đ: Không kẹt hợp đồng cũ (hoặc sắp hết hạn), đồng ý nhận bảng giá/poster qua SMS xem xét nhưng chưa chốt giờ trao đổi lại cụ thể.
+  + 15đ: Sau khi nghe khoảng giá vẫn tích cực VÀ tự chốt cam kết hành động/giờ hẹn rõ ràng (VD: "Nhắn qua số cell tối anh bàn với bà xã, 11h trưa mai gọi lại anh chốt", hoặc hỏi cách thanh toán/đăng ký -> đặt has_concrete_commitment = true).
+
+# BƯỚC 3: BA QUY TẮC CHỐNG "BẪY TÍN HIỆU GIẢ" (KIỂM TRA CHÉO BẮT BUỘC)
+1. Bẫy "Từ chối khéo bằng lời khen" (POLITE_BRUSH_OFF): Khách nói lịch sự ("Cứ gửi tin nhắn vô số này đi rảnh chị xem nha, cảm ơn em") nhưng (a) không cho số Cell cá nhân, (b) không đặt câu hỏi ở TC4 (c4 = 0), và (c) không thừa nhận nỗi đau ở TC3 -> Thực chất là từ chối xã giao. Đặt trap_detected = "POLITE_BRUSH_OFF", tổng điểm KHÔNG ĐƯỢC vượt quá 35 điểm (Xếp TIEM_NANG_IT).
+2. Bẫy "Khách hỏi xoáy / Hoài nghi vì từng mất tiền" (SKEPTICAL_REAL_BUYER): Giọng gay gắt/nghi ngờ vì từng mất tiền oan nhưng vẫn nán lại nghe giải thích, hỏi kỹ chính sách không hợp đồng và cho số Cell nhận mẫu -> Đặt trap_detected = "SKEPTICAL_REAL_BUYER", KHÔNG trừ điểm tông giọng, chấm điểm cao ở TC3 và TC4.
+3. Bẫy "Trò chuyện xã giao dài nhưng rỗng nhu cầu" (CHITCHAT_NO_NEED): Tán gẫu ngoài lề 4-6 phút nhưng quay về dịch vụ thì khẳng định chưa cần làm -> Đặt trap_detected = "CHITCHAT_NO_NEED", chỉ cho điểm TC2, đặt TC3 = 0, TC4 = 0, TC5 = 0.
+
+# BƯỚC 4: PHÂN LOẠI CUỐI CÙNG & GÁN SLA
+- "GOI_LAI_SAU": Vi phạm quy tắc tiếp cận Bước 1 (sla_hours = null).
+- "TIEM_NANG_IT": Tổng điểm < 40, HOẶC locked_in_long_contract = true (kẹt hợp đồng cũ > 3 tháng chưa muốn đổi ngay), HOẶC Cờ Đỏ DNC Bước 1 (sla_hours = null).
+- "TIEM_NANG_VUA": Tổng điểm từ 40 đến 70 (sla_hours = 48).
+- "RAT_TIEM_NANG": Tổng điểm > 70 VÀ bắt buộc (c4 >= 12 HOẶC has_concrete_commitment = true ở TC5). Nếu tổng > 70 nhưng thiếu cả hai điều kiện trên thì BẮT BUỘC hạ xuống "TIEM_NANG_VUA" (sla_hours = 48). Nếu đạt thì sla_hours = 24.
+
+CHỈ TRẢ VỀ ĐÚNG 1 OBJECT JSON HỢP LỆ THEO SCHEMA SAU (không bọc markdown):
+{
+  "hard_gate_triggered": "NONE | DNC_OR_INVALID | UNREACHED_OR_PRE_PITCH",
+  "dnc_or_invalid": false,
+  "hard_gate_reason": "",
+  "callback_window": "",
+  "detected_salon_name": "",
+  "detected_owner_name": "",
+  "detected_cell_phone": "",
+  "locked_in_long_contract": false,
+  "has_concrete_commitment": false,
+  "trap_detected": "NONE | POLITE_BRUSH_OFF | SKEPTICAL_REAL_BUYER | CHITCHAT_NO_NEED",
+  "trap_note": "",
+  "criteria": {
+    "c1": { "score": 0, "customer_quote": "" },
+    "c2": { "score": 0, "customer_quote": "" },
+    "c3": { "score": 0, "customer_quote": "" },
+    "c4": { "score": 0, "customer_quote": "" },
+    "c5": { "score": 0, "customer_quote": "" }
+  },
+  "lead_score": null,
+  "classification": "GOI_LAI_SAU | TIEM_NANG_IT | TIEM_NANG_VUA | RAT_TIEM_NANG",
+  "sla_hours": null,
+  "summary_bullets": [
+    "Tóm tắt ngắn gọn phản hồi & tín hiệu thực tế từ CUSTOMER..."
+  ],
+  "closing_reason": "1 câu kết luận súc tích vì sao xếp nhóm này",
+  "suggested_quick_tags": [],
+  "next_action_advice": "Hành động tiếp theo cụ thể cho Sale"
+}`;
+  }
+
+  // ==================== BỘ KIỂM ĐỊNH ĐỊNH ĐỊNH (DETERMINISTIC 4-STEP VALIDATOR) ====================
+  // Đảm bảo 100% mọi quy tắc Lọc cứng Bước 1, Bằng chứng CUSTOMER Bước 2, Bẫy Bước 3 & Hạ bậc Bước 4 luôn chuẩn tuyệt đối!
+  function hasRealCustomerEvidence(quoteStr) {
+    if (!quoteStr) return false;
+    const s = String(quoteStr).trim().replace(/^["'“”]+|["'“”]+$/g, "").trim();
+    if (s.length < 2) return false;
+    if (/^(không có|none|n\/a|null|chưa có|không trích dẫn|không đề cập)$/i.test(s)) return false;
+    return true;
+  }
+
+  function clampScore(val, max) {
+    const n = Number(val);
+    if (!isFinite(n) || n <= 0) return 0;
+    return Math.min(max, Math.round(n));
+  }
+
+  function validateAndScoreQualification(rawObj, durationSec) {
+    const raw = rawObj || {};
+    const dur = Number(durationSec) || 0;
+    const dncFlag = Boolean(raw.dnc_or_invalid) || raw.hard_gate_triggered === "DNC_OR_INVALID";
+    const unreachedFlag = !dncFlag && (
+      raw.hard_gate_triggered === "UNREACHED_OR_PRE_PITCH" ||
+      raw.classification === "GOI_LAI_SAU" ||
+      (dur > 0 && dur < 15 && !raw.criteria)
+    );
+
+    const bullets = Array.isArray(raw.summary_bullets) && raw.summary_bullets.length > 0
+      ? raw.summary_bullets.map((b) => String(b || "").trim()).filter(Boolean)
+      : (Array.isArray(raw.summaryBullets) ? raw.summaryBullets.map((b) => String(b || "").trim()).filter(Boolean) : []);
+
+    const callbackWindow = String(raw.callback_window || "").trim();
+    const detectedSalonName = String(raw.detected_salon_name || raw.detectedSalonName || "").trim();
+    const detectedOwnerName = String(raw.detected_owner_name || raw.detectedOwnerName || "").trim();
+    const detectedCellPhone = String(raw.detected_cell_phone || "").trim();
+    const nextAction = String(raw.next_action_advice || raw.nextActionAdvice || "").trim();
+    const quickTags = Array.isArray(raw.suggested_quick_tags)
+      ? raw.suggested_quick_tags
+      : (Array.isArray(raw.suggestedQuickTags) ? raw.suggestedQuickTags : []);
+
+    // --- BƯỚC 1.1: CỜ ĐỎ (DNC / SỐ HỎNG) ---
+    if (dncFlag) {
+      return {
+        hardGate: "DNC_OR_INVALID",
+        dnc_or_invalid: true,
+        classification: "TIEM_NANG_IT",
+        crmStage: "low",
+        lead_score: null,
+        sla_hours: null,
+        criteria: null,
+        trapDetected: "NONE",
+        trapNote: "",
+        downgradedFromHot: false,
+        callbackWindow: "",
+        detectedSalonName,
+        detectedOwnerName,
+        detectedCellPhone: "",
+        summaryBullets: bullets.length > 0 ? bullets : ["🚫 Cờ Đỏ: Khách yêu cầu không gọi lại (DNC) hoặc số điện thoại không hợp lệ / không phải tiệm Nail."],
+        closingReason: String(raw.hard_gate_reason || raw.closing_reason || "Cờ Đỏ Bước 1: DNC / Số không hợp lệ — Đã khóa số trên CRM.").trim(),
+        nextActionAdvice: nextAction || "Khóa số DNC trên CRM, tuyệt đối không gọi lại số này.",
+        suggestedQuickTags: quickTags
+      };
+    }
+
+    // --- BƯỚC 1.2: CHƯA TIẾP CẬN ĐƯỢC HOẶC CHƯA TRÌNH BÀY GIẢI PHÁP & GIÁ ---
+    if (unreachedFlag) {
+      return {
+        hardGate: "UNREACHED_OR_PRE_PITCH",
+        dnc_or_invalid: false,
+        classification: "GOI_LAI_SAU",
+        crmStage: "callback",
+        lead_score: null,
+        sla_hours: null,
+        criteria: null,
+        trapDetected: "NONE",
+        trapNote: "",
+        downgradedFromHot: false,
+        callbackWindow,
+        detectedSalonName,
+        detectedOwnerName,
+        detectedCellPhone,
+        summaryBullets: bullets.length > 0 ? bullets : ["Cuộc gọi chưa tiếp cận được Chủ tiệm thực chất (Không nghe máy / Voicemail / Gặp thợ hoặc Chủ đang bận làm khách cúp máy sớm)."],
+        closingReason: String(raw.hard_gate_reason || raw.closing_reason || "Bước 1: Chưa trình bày được giải pháp & giá với người quyết định — Xếp Gọi Lại Sau.").trim(),
+        nextActionAdvice: nextAction || (callbackWindow ? `Đặt lịch gọi lại vào khung giờ: ${callbackWindow}` : "Gọi lại vào khung giờ vắng khách (10:00–11:30 AM giờ địa phương tiệm)."),
+        suggestedQuickTags: quickTags
+      };
+    }
+
+    // --- BƯỚC 2: MA TRẬN 5 TIÊU CHÍ (BẮT BUỘC BẰNG CHỨNG CUSTOMER QUOTE) ---
+    const rawCrit = raw.criteria || {};
+    const parsedCrit = {};
+    for (const cm of CRITERIA_META) {
+      const item = rawCrit[cm.key] || {};
+      const quote = String(item.customer_quote || "").trim();
+      const hasQuote = hasRealCustomerEvidence(quote);
+      // Nếu không có trích dẫn lời nói thực tế từ CUSTOMER -> chấm 0 điểm!
+      const sc = hasQuote ? clampScore(item.score, cm.max) : 0;
+      parsedCrit[cm.key] = {
+        score: sc,
+        max: cm.max,
+        title: cm.title,
+        customer_quote: hasQuote ? quote : ""
+      };
+    }
+
+    let trapDetected = String(raw.trap_detected || "NONE").toUpperCase();
+    let trapNote = String(raw.trap_note || "").trim();
+
+    // --- BƯỚC 3: KIỂM TRA CHÉO 3 BẪY TÍN HIỆU GIẢ ---
+    // Bẫy 3: Trò chuyện xã giao dài nhưng rỗng nhu cầu -> chỉ giữ điểm TC2, đưa TC3, TC4, TC5 về 0
+    if (trapDetected === "CHITCHAT_NO_NEED") {
+      parsedCrit.c3.score = 0;
+      parsedCrit.c4.score = 0;
+      parsedCrit.c5.score = 0;
+      if (!trapNote) trapNote = "Đã lọc Bẫy 3: Trò chuyện xã giao dài nhưng khách khẳng định chưa có nhu cầu (chỉ tính điểm TC2).";
+    }
+
+    let totalScore =
+      parsedCrit.c1.score +
+      parsedCrit.c2.score +
+      parsedCrit.c3.score +
+      parsedCrit.c4.score +
+      parsedCrit.c5.score;
+
+    // Bẫy 1: Từ chối khéo bằng lời khen (không cho số Cell cá nhân c1 < 20, không hỏi ngược c4 === 0, không có nỗi đau rõ c3 <= 12)
+    const autoDetectedPoliteBrushOff =
+      !detectedCellPhone &&
+      parsedCrit.c1.score < 20 &&
+      parsedCrit.c4.score === 0 &&
+      parsedCrit.c3.score === 0 &&
+      parsedCrit.c5.score <= 8 &&
+      totalScore > 35;
+
+    if (trapDetected === "POLITE_BRUSH_OFF" || autoDetectedPoliteBrushOff) {
+      trapDetected = "POLITE_BRUSH_OFF";
+      if (totalScore > 35) totalScore = 35;
+      if (!trapNote) trapNote = "Đã chặn Bẫy 1 (Từ chối khéo xã giao): Khách không cho số Cell, không hỏi sâu & không có nỗi đau -> Trần tối đa 35đ.";
+    } else if (trapDetected === "SKEPTICAL_REAL_BUYER" && !trapNote) {
+      trapNote = "Bẫy 2 (Khách hỏi xoáy/hoài nghi vì từng mất tiền): Tín hiệu nhu cầu & ngân sách thật, giữ nguyên điểm cao TC3 & TC4.";
+    }
+
+    totalScore = Math.max(0, Math.min(100, Math.round(totalScore)));
+
+    // --- BƯỚC 4: PHÂN LOẠI CUỐI CÙNG & GÁN THỜI HẠN CHĂM SÓC (SLA) ---
+    const lockedLongContract = Boolean(raw.locked_in_long_contract);
+    const hasConcreteCommitment = Boolean(raw.has_concrete_commitment) || parsedCrit.c5.score >= 15;
+    let classification = "TIEM_NANG_IT";
+    let slaHours = null;
+    let downgradedFromHot = false;
+
+    if (totalScore < 40 || lockedLongContract) {
+      classification = "TIEM_NANG_IT";
+      slaHours = null;
+    } else if (totalScore <= 70) {
+      classification = "TIEM_NANG_VUA";
+      slaHours = 48;
+    } else {
+      // Tổng điểm > 70: Kiểm tra điều kiện bắt buộc TC4 >= 12 HOẶC cam kết lịch hẹn cụ thể ở TC5
+      if (parsedCrit.c4.score >= 12 || hasConcreteCommitment) {
+        classification = "RAT_TIEM_NANG";
+        slaHours = 24;
+      } else {
+        classification = "TIEM_NANG_VUA";
+        slaHours = 48;
+        downgradedFromHot = true;
+      }
+    }
+
+    const bucket = QUALIFICATION_BUCKETS[classification] || QUALIFICATION_BUCKETS.TIEM_NANG_IT;
+    let reason = String(raw.closing_reason || raw.closingReason || "").trim();
+    if (lockedLongContract && totalScore >= 40) {
+      reason = `Khách đang kẹt hợp đồng dài hạn (>3 tháng) chưa đổi ngay -> Xếp TIEM_NANG_IT theo Bước 4. ${reason}`.trim();
+    } else if (downgradedFromHot) {
+      reason = `Điểm ${totalScore}/100 (>70) nhưng thiếu câu hỏi ngược TC4 (>=12đ) & chưa chốt lịch hẹn cụ thể TC5 -> Hạ xuống TIEM_NANG_VUA (SLA 48h). ${reason}`.trim();
+    } else if (!reason) {
+      reason = `Chấm điểm 5 tiêu chí tín hiệu CUSTOMER đạt ${totalScore}/100 -> Xếp ${bucket.code}.`;
+    }
+
+    return {
+      hardGate: "NONE",
+      dnc_or_invalid: false,
+      locked_in_long_contract: lockedLongContract,
+      has_concrete_commitment: hasConcreteCommitment,
+      classification: bucket.code,
+      crmStage: bucket.crmStage,
+      lead_score: totalScore,
+      sla_hours: slaHours,
+      criteria: parsedCrit,
+      trapDetected,
+      trapNote,
+      downgradedFromHot,
+      callbackWindow,
+      detectedSalonName,
+      detectedOwnerName,
+      detectedCellPhone,
+      summaryBullets: bullets.length > 0 ? bullets : [`Phân tích 5 tiêu chí tín hiệu khách hàng đạt ${totalScore}/100 điểm.`],
+      closingReason: reason,
+      nextActionAdvice: nextAction || (slaHours === 24
+        ? "Bám sát chốt đơn trong vòng 24h (SLA Rất tiềm năng) qua số Cell / gửi Invoice."
+        : (slaHours === 48
+          ? "Gửi tài liệu/bảng giá qua SMS và chăm sóc lại trong vòng 48h (SLA Tiềm năng vừa)."
+          : "Lưu chăm sóc định kỳ, ưu tiên gọi các khách có tín hiệu nóng trước.")),
+      suggestedQuickTags: quickTags
+    };
+  }
+
+  // ==================== BỘ PHÂN TÍCH DỰ PHÒNG NỘI BỘ (KHI CHƯA GẮN GEMINI API KEY) ====================
+  // Cũng tuân thủ nghiêm ngặt đúng 4 Bước: Lọc cứng Bước 1 -> 5 Tiêu chí kèm trích dẫn -> Bẫy Bước 3 -> SLA Bước 4!
+  function buildHeuristicQualificationFallback(lead, transcriptText, durationSec) {
+    const txt = String(transcriptText || "").trim();
+    const low = txt.toLowerCase();
+    const dur = Number(durationSec) || 0;
+
+    // Bước 1.1: Cờ đỏ DNC / Số hỏng
+    if (/đừng gọi|không gọi nữa|take me off|stop calling|do not call|wrong number|nhầm số|nghỉ tiệm rồi|đóng cửa luôn/i.test(low)) {
+      return validateAndScoreQualification({
+        hard_gate_triggered: "DNC_OR_INVALID",
+        dnc_or_invalid: true,
+        hard_gate_reason: "Phát hiện khách yêu cầu DNC không gọi lại hoặc báo sai số / nghỉ tiệm.",
+        summary_bullets: [
+          "🚫 Cờ Đỏ Bước 1: Khách yêu cầu dừng liên hệ (DNC) hoặc số điện thoại không còn là tiệm Nail hoạt động.",
+          txt ? `Trích dẫn: "${txt.slice(0, 180)}"` : ""
+        ].filter(Boolean),
+        next_action_advice: "Hệ thống tự động gắn cờ khóa số (dnc_or_invalid = true) trên CRM."
+      }, dur);
+    }
+
+    // Bước 1.2: Dưới 15s không có hội thoại sâu / Voicemail / Gặp thợ / Đang bận làm khách cúp máy trước khi báo giá
+    const isFrontDeskNoOwner = /chủ không có|chủ đi vắng|owner not here|not in right now|em là thợ|chị chủ chưa vô/i.test(low);
+    const isBusyPrePitch = /đang làm khách|with a client|busy lắm|bận làm tay|bận làm chân/i.test(low) && !/bao nhiêu|bảng giá|hợp đồng|contract|review|pos/i.test(low);
+    if ((dur < 15 && txt.length < 30) || /voicemail|leave a message|hộp thư thoại|không bắt máy/i.test(low) || isFrontDeskNoOwner || isBusyPrePitch) {
+      const cbMatch = txt.match(/(chiều|sáng|tối|mai|thứ\s*\d|\d{1,2}\s*h|\d{1,2}\s*giờ)[^.,\n]{0,25}/i);
+      return validateAndScoreQualification({
+        hard_gate_triggered: "UNREACHED_OR_PRE_PITCH",
+        dnc_or_invalid: false,
+        callback_window: cbMatch ? cbMatch[0].trim() : "",
+        hard_gate_reason: "Bước 1: Cuộc gọi chưa tiếp cận được Chủ tiệm nghe giải pháp & mức giá (Voicemail / Gặp thợ / Chủ đang bận làm khách).",
+        summary_bullets: [
+          `Cuộc gọi (${formatDurationMMSS(dur)}) dừng ở Bước 1 — chưa diễn ra phần trao đổi giải pháp & giá với người quyết định.`,
+          txt ? `Ghi nhận: "${txt.slice(0, 180)}"` : "Chưa bắt máy hoặc cuộc gọi ngắt dưới 15 giây."
+        ],
+        suggested_quick_tags: isBusyPrePitch ? ["Đang làm khách"] : (isFrontDeskNoOwner ? ["Gặp thợ - Chưa gặp chủ"] : ["Không bắt máy"])
+      }, dur);
+    }
+
+    // Bước 2: Trích xuất câu bằng chứng từ văn bản cho 5 tiêu chí
+    const sentences = txt.split(/[.!?\n]+/).map((s) => s.trim()).filter(Boolean);
+    const findQuote = (regex) => sentences.find((s) => regex.test(s)) || "";
+
+    const cellMatch = txt.match(/(?:cell|di động|nhắn qua số|text vô số)[^\d]*(\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4})/i);
+    const hasOwnerConfirm = /chị là chủ|anh là chủ|tiệm của chị|tiệm của anh|i am the owner|i'm the owner|số cell của/i.test(low);
+    const q1 = findQuote(/chủ|owner|quản lý|manager|cell|di động|bà xã|ông xã/i);
+    const c1Score = (hasOwnerConfirm && (cellMatch || /số cell|nhắn số này nhận được/i.test(low))) ? 20 : (q1 ? 10 : 0);
+
+    const q2 = sentences[0] || "";
+    const c2Score = q2 ? (dur >= 120 || txt.length > 260 ? 15 : (dur >= 45 || txt.length > 90 ? 8 : 0)) : 0;
+
+    const q3Urgent = findQuote(/vắng khách|tụt sao|mới sang tiệm|mới mở|new management|bên kia làm chán|phí cao|máy hay lỗi|mất tiền oan/i);
+    const q3Mild = !q3Urgent ? findQuote(/thêm khách thì tốt|xem thử|cũng muốn/i) : "";
+    const c3Score = q3Urgent ? 25 : (q3Mild ? 12 : 0);
+
+    const q4Deep = findQuote(/hợp đồng|contract|cancel|bao lâu lên|bảo hành|cài máy|phí cà thẻ|dual pricing|rate|hỗ trợ tiếng việt/i);
+    const q4Surface = !q4Deep ? findQuote(/bao nhiêu tiền|giá sao|ở bang nào|how much/i) : "";
+    const c4Score = q4Deep ? 25 : (q4Surface ? 12 : 0);
+
+    const lockedContract = /còn hợp đồng|kẹt contract|phạt hủy|còn \d+ tháng hợp đồng/i.test(low);
+    const q5Commit = !lockedContract ? findQuote(/gọi lại anh chốt|gọi lại chị chốt|bàn với bà xã|bàn với ông xã|thanh toán sao|gửi invoice|trưa mai gọi|chiều mai gọi/i) : "";
+    const q5Mild = (!lockedContract && !q5Commit) ? findQuote(/gửi tin nhắn|nhắn qua|gửi sms|text cho|gửi bảng giá/i) : "";
+    const c5Score = lockedContract ? 0 : (q5Commit ? 15 : (q5Mild ? 8 : 0));
+
+    const politeTrap = !cellMatch && c1Score < 20 && c4Score === 0 && c3Score === 0 && /cứ gửi|rảnh chị xem|cảm ơn em/i.test(low);
+
+    return validateAndScoreQualification({
+      hard_gate_triggered: "NONE",
+      dnc_or_invalid: false,
+      detected_cell_phone: cellMatch ? cellMatch[1] : "",
+      locked_in_long_contract: lockedContract,
+      has_concrete_commitment: Boolean(q5Commit),
+      trap_detected: politeTrap ? "POLITE_BRUSH_OFF" : "NONE",
+      criteria: {
+        c1: { score: c1Score, customer_quote: q1 },
+        c2: { score: c2Score, customer_quote: q2 },
+        c3: { score: c3Score, customer_quote: q3Urgent || q3Mild },
+        c4: { score: c4Score, customer_quote: q4Deep || q4Surface },
+        c5: { score: c5Score, customer_quote: q5Commit || q5Mild }
+      },
+      summary_bullets: [
+        txt ? `Tín hiệu khách hàng: "${txt.slice(0, 220)}"` : `Cuộc gọi thời lượng ${formatDurationMMSS(dur)} (Hãy gắn Gemini API Key để AI nghe trực tiếp file âm thanh 2 chiều).`
+      ]
+    }, dur);
+  }
+
+  // ==================== THU ÂM 2 CHIỀU TRỰC TIẾP TRÊN CHROME/EDGE ====================
   async function connectSystemAudioForShift() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
       if (bridge && bridge.toast) {
-        bridge.toast("⚠️ Trình duyệt này không hỗ trợ thu System Audio — hãy mở trên Google Chrome hoặc Microsoft Edge máy tính.");
+        bridge.toast("⚠️ Trình duyệt này chưa hỗ trợ thu System Audio — hãy dùng Google Chrome hoặc Microsoft Edge trên máy tính.");
       }
       return false;
     }
@@ -145,25 +579,21 @@
 
       const aTracks = dispStream.getAudioTracks();
       if (!aTracks || aTracks.length === 0) {
-        // Người dùng quên tích ô "Also share system audio / Chia sẻ âm thanh hệ thống"
         dispStream.getTracks().forEach((t) => t.stop());
         alert(
-          "💡 Bạn chưa tích chọn ô 'Chia sẻ âm thanh hệ thống' (Also share system audio) ở góc dưới hộp thoại Chrome!\n\n" +
-          "Cách chọn đúng (chỉ 1 lần đầu ca):\n" +
+          "💡 Bạn chưa bật công tắc 'Chia sẻ âm thanh hệ thống' (Also share system audio)!\n\n" +
+          "Để AI nghe rõ giọng Chủ tiệm Nail từ App RingCentral (chỉ bấm 1 lần đầu ca):\n" +
           "1. Chọn tab 'Toàn bộ màn hình' (Entire Screen)\n" +
-          "2. Bật công tắc 'Chia sẻ âm thanh hệ thống' (Also share system audio)\n" +
-          "3. Bấm Chia sẻ (Share) để thu rõ cả giọng Chủ tiệm Nail trên RingCentral."
+          "2. Gạt bật 'Chia sẻ âm thanh hệ thống' (Also share system audio)\n" +
+          "3. Bấm Chia sẻ (Share)."
         );
         refreshAllRecorderUI();
         return false;
       }
 
-      // Giữ video track ở mức 64x36 @ 1fps siêu nhẹ để Windows Chrome duy trì luồng System Audio suốt cả ca gọi
       const vTracks = dispStream.getVideoTracks();
       for (const vt of vTracks) {
-        try {
-          await vt.applyConstraints({ width: 64, height: 36, frameRate: 1 });
-        } catch (_) {}
+        try { await vt.applyConstraints({ width: 64, height: 36, frameRate: 1 }); } catch (_) {}
       }
 
       if (persistentSysStream) {
@@ -176,8 +606,7 @@
         refreshAllRecorderUI();
       });
 
-      // Nếu đang trong cuộc gọi ghi âm dở -> nối nóng System Audio vào bộ trộn ngay lập tức!
-      if (activeSession && activeSession.mixCtx && activeSession.mixDest) {
+      if (activeSession && activeSession.mixCtx && activeSession.mixGain) {
         try {
           const sysOnly = new MediaStream(persistentSysStream.getAudioTracks());
           const sysNode = activeSession.mixCtx.createMediaStreamSource(sysOnly);
@@ -187,11 +616,11 @@
       }
 
       if (bridge && bridge.toast) {
-        bridge.toast("🔊 Đã kết nối thu âm 2 chiều (Mic Sale + Tiếng khách từ RingCentral) cho suốt ca làm việc!");
+        bridge.toast("🔊 Đã kết nối thu âm 2 chiều (SALE + CUSTOMER trên RingCentral) xuyên suốt ca làm việc!");
       }
       refreshAllRecorderUI();
       return true;
-    } catch (err) {
+    } catch (_) {
       refreshAllRecorderUI();
       return false;
     }
@@ -207,38 +636,35 @@
 
   function pickSupportedAudioMime() {
     if (typeof MediaRecorder === "undefined") return "";
-    const types = [
-      "audio/webm;codecs=opus",
-      "audio/webm",
-      "audio/ogg;codecs=opus",
-      "audio/mp4"
-    ];
+    const types = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"];
     for (const t of types) {
-      try {
-        if (MediaRecorder.isTypeSupported(t)) return t;
-      } catch (_) {}
+      try { if (MediaRecorder.isTypeSupported(t)) return t; } catch (_) {}
     }
     return "";
   }
 
-  // ==================== BẮT ĐẦU GHI ÂM CUỘC GỌI RINGCENTRAL ====================
   async function startCallRecording(leadId, opts) {
     const o = opts || {};
     const lead = leadId && bridge && bridge.getLeadById ? bridge.getLeadById(leadId) : null;
     if (!lead) return false;
+    if (lead.dnc_or_invalid) {
+      if (bridge && bridge.toast) {
+        bridge.toast("🚫 Số này đang bị khóa Cờ Đỏ DNC / Số hỏng — không thể gọi!");
+      }
+      return false;
+    }
 
     if (activeSession) {
       if (activeSession.leadId === lead.id) {
         showFloatingDock();
         return true;
       }
-      // Nếu đang ghi dở cuộc khác thì hủy phiên rỗng hoặc chặn ghi chồng
       await cancelActiveRecording(true);
     }
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === "undefined") {
       if (!o.silentIfBlocked && bridge && bridge.toast) {
-        bridge.toast("⚠️ Trình duyệt chưa hỗ trợ ghi âm trực tiếp — bạn vẫn có thể tải file ghi âm lên để AI phân tích.");
+        bridge.toast("⚠️ Trình duyệt chưa hỗ trợ thu trực tiếp — bạn vẫn có thể tải file ghi âm hoặc dán hội thoại để AI chấm điểm.");
       }
       return false;
     }
@@ -246,15 +672,11 @@
     let micStream = null;
     try {
       micStream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true
-        }
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
       });
-    } catch (micErr) {
+    } catch (_) {
       if (!o.silentIfBlocked && bridge && bridge.toast) {
-        bridge.toast("⚠️ Vui lòng cấp quyền Microphone trên trình duyệt để ghi âm cuộc gọi AI.");
+        bridge.toast("⚠️ Vui lòng cho phép quyền Microphone trên trình duyệt để ghi âm cuộc gọi.");
       }
       openDockIdleReady(lead.id, "Cần cấp quyền Micro để bắt đầu ghi âm cuộc gọi.");
       return false;
@@ -299,16 +721,12 @@
     } catch (_) {
       mediaRecorder = new MediaRecorder(mixDest.stream);
     }
-
     mediaRecorder.ondataavailable = (ev) => {
-      if (ev.data && ev.data.size > 0) {
-        chunks.push(ev.data);
-      }
+      if (ev.data && ev.data.size > 0) chunks.push(ev.data);
     };
 
-    // Bật song song Web Speech Recognition làm phụ đề trực tiếp & bản dự phòng
     let speechRec = null;
-    let liveTranscriptPieces = [];
+    const liveTranscriptPieces = [];
     let interimPiece = "";
     const SpeechClass = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (SpeechClass) {
@@ -321,11 +739,8 @@
           let inter = "";
           for (let i = event.resultIndex; i < event.results.length; i++) {
             const txt = event.results[i][0].transcript;
-            if (event.results[i].isFinal) {
-              liveTranscriptPieces.push(txt.trim());
-            } else {
-              inter += txt;
-            }
+            if (event.results[i].isFinal) liveTranscriptPieces.push(txt.trim());
+            else inter += txt;
           }
           interimPiece = inter.trim();
           updateLiveTranscriptPreviewUI();
@@ -357,10 +772,7 @@
       analyser,
       hasTwoWayAudio: hasTwoWay,
       speechRec,
-      getLiveTranscript: () => {
-        const joined = liveTranscriptPieces.filter(Boolean).join(". ");
-        return [joined, interimPiece].filter(Boolean).join(" ").trim();
-      },
+      getLiveTranscript: () => [liveTranscriptPieces.filter(Boolean).join(". "), interimPiece].filter(Boolean).join(" ").trim(),
       timerId: null,
       vuRafId: null
     };
@@ -376,7 +788,6 @@
     if (!activeSession || !activeSession.analyser) return;
     const analyser = activeSession.analyser;
     const dataArr = new Uint8Array(analyser.frequencyBinCount);
-
     const loop = () => {
       if (!activeSession) return;
       analyser.getByteFrequencyData(dataArr);
@@ -400,9 +811,7 @@
       sess.speechRec = null;
       try { sr.stop(); } catch (_) {}
     }
-    if (sess.micStream) {
-      sess.micStream.getTracks().forEach((t) => t.stop());
-    }
+    if (sess.micStream) sess.micStream.getTracks().forEach((t) => t.stop());
     if (sess.mixCtx) {
       try { sess.mixCtx.close(); } catch (_) {}
     }
@@ -416,9 +825,7 @@
     const sess = activeSession;
     activeSession = null;
     try {
-      if (sess.mediaRecorder && sess.mediaRecorder.state !== "inactive") {
-        sess.mediaRecorder.stop();
-      }
+      if (sess.mediaRecorder && sess.mediaRecorder.state !== "inactive") sess.mediaRecorder.stop();
     } catch (_) {}
     cleanupActiveSessionStreams(sess);
     hideFloatingDock();
@@ -428,7 +835,6 @@
     }
   }
 
-  // ==================== DỪNG GHI ÂM -> LƯU AUDIO & CHẠY GEMINI AI PHÂN TÍCH ====================
   async function stopAndAnalyzeActiveCall() {
     if (!activeSession || isAnalyzing) return;
     const sess = activeSession;
@@ -444,9 +850,7 @@
         resolve(new Blob(sess.chunks, { type: mimeType }));
         return;
       }
-      sess.mediaRecorder.onstop = () => {
-        resolve(new Blob(sess.chunks, { type: mimeType }));
-      };
+      sess.mediaRecorder.onstop = () => resolve(new Blob(sess.chunks, { type: mimeType }));
       try {
         sess.mediaRecorder.stop();
       } catch (_) {
@@ -455,10 +859,10 @@
     });
 
     cleanupActiveSessionStreams(sess);
-    await processAudioBlobForLead(leadId, audioBlob, {
+    await processAudioOrTranscriptForLead(leadId, {
+      audioBlob,
       durationSec,
       transcriptFallback,
-      twoWay: sess.hasTwoWayAudio,
       sourceLabel: sess.hasTwoWayAudio ? "Ghi âm 2 chiều RingCentral" : "Ghi âm cuộc gọi"
     });
   }
@@ -476,46 +880,6 @@
     });
   }
 
-  function buildGeminiCallAnalysisPrompt(lead, transcriptFallback, durationSec) {
-    const prevLogs = Array.isArray(lead.callLogs)
-      ? lead.callLogs.slice(0, 4).map((l) => `- [${l.at || ""}] ${l.note || ""}`).join("\n")
-      : "Chưa có lịch sử trước đó";
-    const curStage = STAGE_LABELS[lead.status] || lead.status || "raw";
-
-    return (
-      "Bạn là Giám đốc Kinh doanh & Chuyên gia Phân tích Cuộc gọi Cold Call của Simple Marketing US (chuyên bán dịch vụ tăng Google Maps Reviews 5 sao $109-$279 không hợp đồng, Gói Marketing tiệm Nail Mỹ 3 tháng $397, Gói 6 tháng + Tặng máy Ello POS $749, Gói 12 tháng + Ello POS $1,399 cho các chủ tiệm Nail người Việt tại Mỹ).\n\n" +
-      "Hãy NGHE KỸ file ghi âm cuộc gọi đính kèm (lưu ý hội thoại thường pha tiếng Việt và tiếng Anh ngành Nail Mỹ như walk-in, review, non-drop, POS, contract, busy, text message...) kết hợp thông tin hồ sơ hiện có:\n" +
-      `- SĐT tiệm: ${lead._formattedPhone || lead.phone} (Bang: ${lead.stateCode || ""} - ${lead.region || ""})\n` +
-      `- Tên tiệm hiện lưu: ${lead.salonName || "(Chưa rõ)"}\n` +
-      `- Tên chủ tiệm hiện lưu: ${lead.ownerName || "(Chưa rõ)"}\n` +
-      `- Trạng thái trước cuộc gọi: ${curStage}\n` +
-      `- Thời lượng cuộc gọi: ${durationSec} giây\n` +
-      (transcriptFallback ? `- Bản nháp giọng nói thu song song (tham khảo thêm): "${transcriptFallback}"\n` : "") +
-      `- Lịch sử gọi trước đó:\n${prevLogs}\n\n` +
-      "YÊU CẦU PHÂN TÍCH TRUNG THỰC, THỰC CHIẾN (KHÔNG CHẤM ĐIỂM ẢO):\n" +
-      "1. Tóm tắt 3-5 gạch đầu dòng ngắn gọn, súc tích nhất về các điểm chính cuộc gọi: Đã gặp đúng Chủ tiệm hay mới gặp Thợ/Lễ tân? Khách hỏi gói nào/giá nào? Khách còn băn khoăn hay từ chối vì lý do gì? Đã hẹn bước tiếp theo thế nào?\n" +
-      "2. Nếu trong cuộc gọi nghe được Tên chủ tiệm (VD: Chị Lan, Anh Tuấn...) hoặc Tên tiệm Nail, trích xuất chính xác.\n" +
-      "3. Chấm điểm `closingScore` (0 đến 100) phản ánh xác suất chốt đơn THẬT:\n" +
-      "   - 80..95 (`recommendedStage`: \"hot\"): Chủ tiệm quan tâm rõ, hỏi chi tiết giá/bảo hành/thời gian lên review/cách thanh toán, hoặc hẹn thời điểm cụ thể để chốt.\n" +
-      "   - 50..79 (`recommendedStage`: \"warm\"): Chủ tiệm nghe thiện chí, có nhu cầu nhưng đang bận khách, chủ động xin gửi bảng giá/mẫu qua SMS, Zalo hoặc Email để xem.\n" +
-      "   - 20..49 (`recommendedStage`: \"low\"): Chưa có nhu cầu ngay, đang kẹt hợp đồng bên khác, hoặc nói xã giao từ chối khéo ('cứ nhắn đó khi nào cần chị gọi').\n" +
-      "   - 10..35 (`recommendedStage`: \"callback\"): Đổ chuông không bắt máy, hộp thư thoại (voicemail), chỉ gặp thợ báo chủ đi vắng, hoặc chủ đang làm khách bảo gọi lại sau.\n" +
-      "   - 0..9 (`recommendedStage`: \"lost\"): Từ chối gay gắt yêu cầu đừng gọi nữa (DNC), đã sang tiệm/đóng cửa, hoặc sai số.\n\n" +
-      "CHỈ TRẢ VỀ ĐÚNG 1 OBJECT JSON HỢP LỆ THEO CẤU TRÚC SAU (không bọc markdown):\n" +
-      "{\n" +
-      "  \"detectedSalonName\": \"\",\n" +
-      "  \"detectedOwnerName\": \"\",\n" +
-      "  \"summaryBullets\": [\"Ý chính 1\", \"Ý chính 2\", \"Ý chính 3\"],\n" +
-      "  \"closingScore\": 65,\n" +
-      "  \"closingLevel\": \"Rất cao | Khá cao | Trung bình | Thấp | Chưa gặp chủ\",\n" +
-      "  \"closingReason\": \"1 câu giải thích ngắn gọn vì sao chấm mức % này\",\n" +
-      "  \"recommendedStage\": \"hot | warm | low | callback | lost\",\n" +
-      "  \"suggestedQuickTags\": [\"Chỉ chọn từ: Đang làm khách, Gọi lại đầu tuần, Xin gửi SMS, Xin gửi Email, Chủ tiệm thân thiện, Đang dùng bên khác, Không bắt máy, Gặp thợ - Chưa gặp chủ, Quan tâm bảng giá, Hẹn gọi tối giờ Mỹ\"],\n" +
-      "  \"nextActionAdvice\": \"1 câu hành động cụ thể Sale nên làm ngay bây giờ\"\n" +
-      "}"
-    );
-  }
-
   function tryParseAiJson(rawText) {
     if (!rawText) return null;
     let s = String(rawText).trim();
@@ -526,101 +890,18 @@
       const firstBrace = s.indexOf("{");
       const lastBrace = s.lastIndexOf("}");
       if (firstBrace >= 0 && lastBrace > firstBrace) {
-        try {
-          return JSON.parse(s.slice(firstBrace, lastBrace + 1));
-        } catch (__) {}
+        try { return JSON.parse(s.slice(firstBrace, lastBrace + 1)); } catch (__) {}
       }
     }
     return null;
   }
 
-  // Bộ phân tích Nội bộ thông minh dự phòng (khi chưa gắn Gemini API Key vẫn không bao giờ lỗi!)
-  function buildHeuristicFallbackAnalysis(lead, transcriptText, durationSec) {
-    const txt = String(transcriptText || "").trim();
-    const low = txt.toLowerCase();
-    const bullets = [];
-    const tags = [];
-    let score = 30;
-    let stage = lead.status && lead.status !== "raw" ? lead.status : "callback";
-    let level = "Trung bình";
-    let reason = "Đánh giá nhanh dựa trên thời lượng & từ khóa cuộc gọi (Hãy dán Gemini API Key trong AI Support để bật AI nghe sâu 2 chiều).";
-    let nextAdvice = "Gửi tin nhắn Mẫu SMS 1-Chạm giới thiệu gói 50 Google Reviews ($149) để giữ kết nối.";
-
-    if (!txt && durationSec < 12) {
-      score = 18;
-      stage = "callback";
-      level = "Chưa gặp chủ";
-      bullets.push(`Cuộc gọi ngắn (${durationSec} giây) — khả năng khách chưa bắt máy hoặc bận làm khách.`);
-      tags.push("Không bắt máy");
-      reason = "Thời lượng cuộc gọi dưới 12 giây, chưa ghi nhận trao đổi sâu.";
-      nextAdvice = "Gửi SMS báo gọi nhỡ 1-chạm và đặt lịch gọi lại vào khung giờ tiệm vắng khách.";
-    } else if (/đừng gọi|không cần đâu|sang tiệm|nghỉ làm|wrong number|stop calling|not interested/i.test(low)) {
-      score = 5;
-      stage = "lost";
-      level = "Thấp";
-      bullets.push("Khách từ chối trực tiếp hoặc số điện thoại không còn phù hợp.");
-      if (txt) bullets.push(`Nội dung ghi nhận: "${txt.slice(0, 180)}"`);
-      reason = "Phát hiện từ khóa từ chối thẳng / không còn kinh doanh.";
-      nextAdvice = "Chuyển sang Lưu trữ / Loại bỏ để làm sạch danh sách gọi.";
-    } else if (/bao nhiêu|bảng giá|bảo hành|invoice|thanh toán|zelle|50 review|100 review|ello pos|chốt|đồng ý|làm thử/i.test(low)) {
-      score = 82;
-      stage = "hot";
-      level = "Rất cao";
-      bullets.push("Khách trao đổi trực tiếp về giá gói dịch vụ / chính sách bảo hành / thanh toán.");
-      bullets.push(`Nội dung ghi nhận: "${txt.slice(0, 220)}"`);
-      tags.push("Quan tâm bảng giá");
-      reason = "Có tín hiệu hỏi sâu về bảng giá, bảo hành hoặc phương thức triển khai.";
-      nextAdvice = "Gửi ngay bảng giá / Invoice và bám sát chốt đơn trong vòng 24 giờ.";
-    } else if (/nhắn tin|gửi sms|gửi mail|email|zalo|xem thử|tham khảo|text me/i.test(low)) {
-      score = 62;
-      stage = "warm";
-      level = "Khá cao";
-      bullets.push("Khách có quan tâm và đề nghị gửi thông tin / bảng giá qua tin nhắn hoặc Email.");
-      bullets.push(`Nội dung ghi nhận: "${txt.slice(0, 220)}"`);
-      tags.push("Xin gửi SMS");
-      reason = "Khách chủ động mở kênh nhận tài liệu tham khảo qua SMS/Email.";
-      nextAdvice = "Bấm 'Mẫu SMS 1-Chạm' gửi ngay bảng giá kèm hình ảnh từ Kho Ảnh.";
-    } else if (/bên khác|hợp đồng|chưa cần|để xem/i.test(low)) {
-      score = 28;
-      stage = "low";
-      level = "Thấp";
-      bullets.push("Khách báo đang dùng bên khác hoặc chưa có nhu cầu triển khai ngay.");
-      if (txt) bullets.push(`Nội dung ghi nhận: "${txt.slice(0, 200)}"`);
-      tags.push("Đang dùng bên khác");
-      reason = "Khách đang vướng dịch vụ khác hoặc từ chối khéo chưa cần ngay.";
-      nextAdvice = "Lưu nhóm Ít tiềm năng để hỏi thăm lại định kỳ khi khách hết hợp đồng cũ.";
-    } else {
-      score = durationSec >= 45 ? 55 : 32;
-      stage = durationSec >= 45 ? "warm" : "callback";
-      level = durationSec >= 45 ? "Khá cao" : "Chưa gặp chủ";
-      bullets.push(`Đã thực hiện cuộc gọi thời lượng ${formatDurationMMSS(durationSec)}.`);
-      if (txt) {
-        bullets.push(`Nội dung thu được: "${txt.slice(0, 220)}"`);
-      } else {
-        bullets.push("Đã lưu bản ghi âm cuộc gọi (Dán Gemini API Key trong cửa sổ AI Support để AI nghe trực tiếp tiếng khách 2 chiều).");
-      }
-    }
-
-    return {
-      engine: "heuristic_fallback",
-      detectedSalonName: "",
-      detectedOwnerName: "",
-      summaryBullets: bullets,
-      closingScore: score,
-      closingLevel: level,
-      closingReason: reason,
-      recommendedStage: stage,
-      suggestedQuickTags: tags,
-      nextActionAdvice: nextAdvice
-    };
-  }
-
-  async function callGeminiMultimodalAnalyzer(lead, base64Audio, mimeType, transcriptFallback, durationSec) {
+  async function callGeminiQualificationAnalyst(lead, base64Audio, mimeType, transcriptFallback, durationSec) {
     await detectBackendEndpoints();
     const localKey = (localStorage.getItem(LS_AI_LOCAL_KEY) || "").trim();
-    const prompt = buildGeminiCallAnalysisPrompt(lead, transcriptFallback, durationSec);
+    const isTranscriptOnly = !base64Audio;
+    const prompt = buildLeadQualificationPrompt(lead, transcriptFallback, durationSec, isTranscriptOnly);
 
-    // 1. Ưu tiên gọi qua Backend (Hostinger api.php / server.ps1) để tận dụng Gemini API Key dùng chung của cả đội
     if (endpoints.analyzeAudioUrl) {
       try {
         const res = await fetch(endpoints.analyzeAudioUrl, {
@@ -629,7 +910,7 @@
           body: JSON.stringify({
             apiKey: localKey || "",
             mimeType: mimeType || "audio/webm",
-            base64Audio,
+            base64Audio: base64Audio || "",
             prompt
           })
         });
@@ -638,30 +919,28 @@
           if (data && data.ok && data.rawJson) {
             const parsed = tryParseAiJson(data.rawJson);
             if (parsed) {
-              parsed.engine = `Gemini Audio AI (${data.modelUsed || "gemini-2.5-flash"})`;
-              return parsed;
+              return {
+                rawObj: parsed,
+                engineLabel: `Gemini Qualification AI (${data.modelUsed || "gemini-2.5-flash"})`,
+                usedGemini: true
+              };
             }
           }
         }
       } catch (_) {}
     }
 
-    // 2. Nếu có Local Gemini Key trên trình duyệt -> gọi thẳng Google Generative Language REST API
     if (localKey && !localKey.startsWith("sk-") && !localKey.startsWith("gsk_")) {
       const cleanMime = String(mimeType || "audio/webm").split(";")[0].trim() || "audio/webm";
+      const parts = [{ text: prompt }];
+      if (base64Audio) {
+        parts.push({ inline_data: { mime_type: cleanMime, data: base64Audio } });
+      }
       const body = {
-        contents: [
-          {
-            role: "user",
-            parts: [
-              { text: prompt },
-              { inline_data: { mime_type: cleanMime, data: base64Audio } }
-            ]
-          }
-        ],
+        contents: [{ role: "user", parts }],
         generationConfig: {
-          temperature: 0.2,
-          maxOutputTokens: 2048,
+          temperature: 0.1,
+          maxOutputTokens: 4096,
           responseMimeType: "application/json"
         }
       };
@@ -675,13 +954,16 @@
           });
           if (r.ok) {
             const dec = await r.json();
-            const parts = (dec && dec.candidates && dec.candidates[0] && dec.candidates[0].content && dec.candidates[0].content.parts) || [];
-            const txt = parts.filter((p) => !p.thought).map((p) => p.text || "").join("").trim()
-              || parts.map((p) => p.text || "").join("").trim();
+            const rParts = (dec && dec.candidates && dec.candidates[0] && dec.candidates[0].content && dec.candidates[0].content.parts) || [];
+            const txt = rParts.filter((p) => !p.thought).map((p) => p.text || "").join("").trim()
+              || rParts.map((p) => p.text || "").join("").trim();
             const parsed = tryParseAiJson(txt);
             if (parsed) {
-              parsed.engine = `Gemini Audio AI (${mName})`;
-              return parsed;
+              return {
+                rawObj: parsed,
+                engineLabel: `Gemini Qualification AI (${mName})`,
+                usedGemini: true
+              };
             }
           }
         } catch (_) {}
@@ -692,6 +974,7 @@
   }
 
   async function uploadAudioToServer(leadId, recId, base64Audio, mimeType) {
+    if (!base64Audio) return "";
     await detectBackendEndpoints();
     if (!endpoints.uploadAudioUrl) return "";
     try {
@@ -707,21 +990,63 @@
       });
       if (res.ok) {
         const data = await res.json();
-        if (data && data.ok && data.streamUrl) {
-          return data.streamUrl;
-        }
+        if (data && data.ok && data.streamUrl) return data.streamUrl;
       }
     } catch (_) {}
     return "";
   }
 
-  async function processAudioBlobForLead(leadId, audioBlob, meta) {
-    const lead = leadId && bridge && bridge.getLeadById ? bridge.getLeadById(leadId) : null;
-    if (!lead || !audioBlob) return;
+  function formatAuditCallLogNote(q, durationSec, sourceLabel) {
+    const bucket = QUALIFICATION_BUCKETS[q.classification] || QUALIFICATION_BUCKETS.TIEM_NANG_IT;
+    const scoreHeader = q.lead_score === null
+      ? (q.dnc_or_invalid ? "🚫 CỜ ĐỎ DNC / KHÓA SỐ" : "⏸️ BƯỚC 1: CHƯA CHẤM ĐIỂM (Chưa tiếp cận sâu)")
+      : `🎯 Điểm tín hiệu khách: ${q.lead_score}/100`;
+    const slaHeader = q.sla_hours ? ` | ⏳ SLA: ${q.sla_hours}h` : "";
 
-    const m = meta || {};
-    const durationSec = Math.max(1, Number(m.durationSec) || 1);
-    const mimeType = audioBlob.type || "audio/webm";
+    const lines = [
+      `🎙️ [AI Phân Tích Cuộc Gọi • ${formatDurationMMSS(durationSec)} | ${bucket.code} | ${scoreHeader}${slaHeader}]`
+    ];
+    for (const b of q.summaryBullets || []) {
+      lines.push(`• ${b}`);
+    }
+    if (q.criteria) {
+      const cSummary = CRITERIA_META.map((cm) => {
+        const item = q.criteria[cm.key];
+        return `${cm.key.toUpperCase()}: ${item ? item.score : 0}/${cm.max}`;
+      }).join(" | ");
+      lines.push(`📊 Ma trận 5 tiêu chí: [${cSummary}]`);
+      for (const cm of CRITERIA_META) {
+        const item = q.criteria[cm.key];
+        if (item && item.score > 0 && item.customer_quote) {
+          lines.push(`   ↳ ${cm.title} (${item.score}/${cm.max}đ): "${item.customer_quote}"`);
+        }
+      }
+    }
+    if (q.trapDetected && q.trapDetected !== "NONE" && q.trapNote) {
+      lines.push(`🛡️ Kiểm tra bẫy tín hiệu: ${q.trapNote}`);
+    }
+    if (q.detectedCellPhone) {
+      lines.push(`📱 Số Cell di động khách cung cấp: ${q.detectedCellPhone}`);
+    }
+    if (q.callbackWindow) {
+      lines.push(`⏰ Khung giờ nên gọi lại: ${q.callbackWindow}`);
+    }
+    lines.push(`💡 Kết luận: ${q.closingReason}`);
+    if (q.nextActionAdvice) {
+      lines.push(`👉 Bước tiếp theo: ${q.nextActionAdvice}`);
+    }
+    return lines.join("\n");
+  }
+
+  async function processAudioOrTranscriptForLead(leadId, opts) {
+    const o = opts || {};
+    const lead = leadId && bridge && bridge.getLeadById ? bridge.getLeadById(leadId) : null;
+    if (!lead) return;
+
+    const audioBlob = o.audioBlob || null;
+    const durationSec = Math.max(1, Number(o.durationSec) || 60);
+    const mimeType = audioBlob ? (audioBlob.type || "audio/webm") : "";
+    const transcriptFallback = String(o.transcriptFallback || "").trim();
     const recId = `rcai_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 
     isAnalyzing = true;
@@ -729,102 +1054,99 @@
     refreshAllRecorderUI();
 
     try {
-      const base64Audio = await blobToBase64(audioBlob);
-
-      // Chạy song song: Upload file ghi âm nén nhẹ lên Server/Hostinger + Gửi Gemini Multimodal Audio AI phân tích!
-      const [uploadedUrl, geminiResult] = await Promise.all([
-        uploadAudioToServer(lead.id, recId, base64Audio, mimeType),
-        callGeminiMultimodalAnalyzer(lead, base64Audio, mimeType, m.transcriptFallback || "", durationSec)
+      const base64Audio = audioBlob ? await blobToBase64(audioBlob) : "";
+      const [uploadedUrl, gemWrap] = await Promise.all([
+        base64Audio ? uploadAudioToServer(lead.id, recId, base64Audio, mimeType) : Promise.resolve(""),
+        callGeminiQualificationAnalyst(lead, base64Audio, mimeType, transcriptFallback, durationSec)
       ]);
 
-      const playbackUrl = uploadedUrl || URL.createObjectURL(audioBlob);
-      const analysis = geminiResult || buildHeuristicFallbackAnalysis(lead, m.transcriptFallback || "", durationSec);
+      const playbackUrl = uploadedUrl || (audioBlob ? URL.createObjectURL(audioBlob) : "");
+      const qual = gemWrap && gemWrap.rawObj
+        ? validateAndScoreQualification(gemWrap.rawObj, durationSec)
+        : buildHeuristicQualificationFallback(lead, transcriptFallback, durationSec);
 
-      // Chuẩn hóa kết quả AI
-      const score = Math.max(0, Math.min(100, Math.round(Number(analysis.closingScore) || 0)));
-      const validStages = ["callback", "low", "warm", "hot", "lost"];
-      const recStage = validStages.includes(analysis.recommendedStage)
-        ? analysis.recommendedStage
-        : (score >= 78 ? "hot" : (score >= 50 ? "warm" : (score >= 25 ? "low" : "callback")));
-      const bullets = Array.isArray(analysis.summaryBullets) && analysis.summaryBullets.length > 0
-        ? analysis.summaryBullets.map((b) => String(b || "").trim()).filter(Boolean)
-        : ["Đã ghi âm & phân tích cuộc gọi."];
-      const reason = String(analysis.closingReason || "").trim() || "Đánh giá tự động từ nội dung hội thoại.";
-      const nextAction = String(analysis.nextActionAdvice || "").trim();
-      const level = String(analysis.closingLevel || (score >= 75 ? "Rất cao" : (score >= 50 ? "Khá cao" : "Trung bình"))).trim();
+      const usedGemini = Boolean(gemWrap && gemWrap.usedGemini);
+      const engineLabel = usedGemini
+        ? gemWrap.engineLabel
+        : "Bộ chấm điểm 4 Bước Nội bộ (Chưa gắn Gemini Key)";
 
       const nowMs = Date.now();
       const nowIso = new Date(nowMs).toISOString();
       const repName = bridge && bridge.getRepName ? bridge.getRepName() : "Leon";
+      const bucket = QUALIFICATION_BUCKETS[qual.classification] || QUALIFICATION_BUCKETS.TIEM_NANG_IT;
 
-      // Tự động bổ sung Tên tiệm / Tên chủ tiệm nếu hồ sơ đang trống và AI nghe rõ khách xưng tên
-      const detSalon = String(analysis.detectedSalonName || "").trim();
-      const detOwner = String(analysis.detectedOwnerName || "").trim();
-      if (!lead.salonName && detSalon) lead.salonName = detSalon;
-      if (!lead.ownerName && detOwner) lead.ownerName = detOwner;
+      // Tự động cập nhật Tên tiệm / Chủ tiệm nếu đang trống
+      if (!lead.salonName && qual.detectedSalonName) lead.salonName = qual.detectedSalonName;
+      if (!lead.ownerName && qual.detectedOwnerName) lead.ownerName = qual.detectedOwnerName;
+      if (qual.detectedCellPhone) lead.personalCellPhone = qual.detectedCellPhone;
 
-      // Gộp Quick Tags AI gợi ý
+      // Gắn cờ Cờ Đỏ khóa số DNC nếu Bước 1.1 kích hoạt
+      if (qual.dnc_or_invalid) {
+        lead.dnc_or_invalid = true;
+        lead.dncLockedAt = nowIso;
+        lead.followUpAt = "";
+      }
+
+      // Gộp Quick Tags hợp lệ
       const allowedQuickTags = [
         "Đang làm khách", "Gọi lại đầu tuần", "Xin gửi SMS", "Xin gửi Email",
         "Chủ tiệm thân thiện", "Đang dùng bên khác", "Không bắt máy",
         "Gặp thợ - Chưa gặp chủ", "Quan tâm bảng giá", "Hẹn gọi tối giờ Mỹ"
       ];
       if (!Array.isArray(lead.tags)) lead.tags = [];
-      if (Array.isArray(analysis.suggestedQuickTags)) {
-        for (const tg of analysis.suggestedQuickTags) {
-          const cleanTg = String(tg || "").trim();
-          if (allowedQuickTags.includes(cleanTg) && !lead.tags.includes(cleanTg)) {
-            lead.tags.push(cleanTg);
-          }
+      for (const tg of qual.suggestedQuickTags || []) {
+        const cleanTg = String(tg || "").trim();
+        if (allowedQuickTags.includes(cleanTg) && !lead.tags.includes(cleanTg)) {
+          lead.tags.push(cleanTg);
         }
       }
 
-      // Lưu bản ghi âm vào lead.callRecordings để nghe lại ngay trong Drawer
-      if (!Array.isArray(lead.callRecordings)) lead.callRecordings = [];
-      lead.callRecordings.unshift({
-        id: recId,
-        title: `${m.sourceLabel || "Ghi âm AI"} (${formatDurationMMSS(durationSec)}) — 🎯 Dễ chốt ${score}%`,
-        url: playbackUrl,
-        note: bullets.map((b) => `• ${b}`).join("\n"),
-        at: nowIso,
-        by: repName,
-        durationSec,
-        aiScore: score
-      });
+      // Lưu bản ghi âm (nếu có audio) vào lead.callRecordings
+      if (playbackUrl) {
+        if (!Array.isArray(lead.callRecordings)) lead.callRecordings = [];
+        const scorePart = qual.lead_score !== null ? `${qual.lead_score}/100đ` : bucket.code;
+        lead.callRecordings.unshift({
+          id: recId,
+          title: `${o.sourceLabel || "Ghi âm AI"} (${formatDurationMMSS(durationSec)}) — ${bucket.code} (${scorePart})`,
+          url: playbackUrl,
+          note: (qual.summaryBullets || []).map((b) => `• ${b}`).join("\n"),
+          at: nowIso,
+          by: repName,
+          durationSec,
+          aiScore: qual.lead_score
+        });
+      }
 
-      // Lưu chỉ số AI đánh giá tiềm năng chốt lên hồ sơ khách hàng
-      lead.aiClosingScore = score;
-      lead.aiClosingLevel = level;
-      lead.aiClosingReason = reason;
-      lead.aiRecommendedStage = recStage;
-      lead.aiNextAction = nextAction;
-      lead.aiSummaryBullets = bullets;
+      // Lưu kết quả 4 Bước lên hồ sơ khách hàng
+      lead.aiClassification = qual.classification;
+      lead.aiClosingScore = qual.lead_score; // number (0..100) hoặc null khi dừng ở Bước 1
+      lead.aiSlaHours = qual.sla_hours;
+      lead.aiClosingReason = qual.closingReason;
+      lead.aiRecommendedStage = qual.crmStage;
+      lead.aiNextAction = qual.nextActionAdvice;
+      lead.aiSummaryBullets = qual.summaryBullets;
+      lead.aiCriteria = qual.criteria;
+      lead.aiTrapDetected = qual.trapDetected;
+      lead.aiTrapNote = qual.trapNote;
+      lead.aiCallbackWindow = qual.callbackWindow;
       lead.aiAnalyzedAt = nowIso;
 
-      // Soạn Note lịch sử cuộc gọi đầy đủ, rõ nét
-      const stageTargetLabel = STAGE_LABELS[recStage] || recStage;
-      const formattedAiNote =
-        `🎙️ [AI Tóm Tắt Cuộc Gọi • ${formatDurationMMSS(durationSec)} | 🎯 Tỷ lệ chốt: ${score}% (${level})]\n` +
-        bullets.map((b) => `• ${b}`).join("\n") +
-        `\n💡 Nhận định: ${reason}` +
-        (nextAction ? `\n👉 Bước kế tiếp: ${nextAction}` : "");
-
+      const formattedNote = formatAuditCallLogNote(qual, durationSec, o.sourceLabel);
       const autoRoute = getAutoRoutePref();
-      const canAutoRoute = autoRoute && lead.status !== "won" && recStage && recStage !== lead.status;
+      const targetStage = qual.crmStage; // "callback" | "low" | "warm" | "hot"
+      const canAutoRoute = (autoRoute || qual.dnc_or_invalid) && lead.status !== "won" && targetStage && targetStage !== lead.status;
 
       if (!lead.assignedTo) lead.assignedTo = repName;
 
       if (canAutoRoute && bridge && typeof bridge.autoRouteLeadFromAi === "function") {
-        // Chuyển thẳng khách sang Tab tiềm năng mới + Tự lưu Note AI + Hỗ trợ nút Hoàn tác 5s!
-        await bridge.autoRouteLeadFromAi(lead.id, recStage, formattedAiNote);
+        await bridge.autoRouteLeadFromAi(lead.id, targetStage, formattedNote);
       } else {
-        // Nếu giữ nguyên Tab (hoặc đang ở chế độ Đề xuất 1 chạm): lưu Note AI trực tiếp vào Call Logs
         if (!Array.isArray(lead.callLogs)) lead.callLogs = [];
         lead.callLogs.unshift({
           id: `log_rcai_${nowMs}`,
           at: nowIso,
           by: repName,
-          note: formattedAiNote,
+          note: formattedNote,
           tags: [...lead.tags],
           stageTo: lead.status
         });
@@ -848,19 +1170,12 @@
       lastAnalysisResult = {
         leadId: lead.id,
         salonLabel: lead.salonName || lead._formattedPhone || lead.phone,
-        score,
-        level,
-        reason,
-        bullets,
-        recStage,
-        stageTargetLabel,
+        qual,
+        bucket,
         autoRouted: canAutoRoute,
-        nextAction,
         playbackUrl,
-        engineLabel: analysis.engine === "heuristic_fallback"
-          ? "Bộ phân tích nhanh (Chưa gắn Gemini Key)"
-          : (analysis.engine || "Gemini Audio AI"),
-        needsGeminiKeyHint: analysis.engine === "heuristic_fallback"
+        engineLabel,
+        needsGeminiKeyHint: !usedGemini
       };
 
       isAnalyzing = false;
@@ -871,15 +1186,14 @@
       hideFloatingDock();
       refreshAllRecorderUI();
       if (bridge && bridge.toast) {
-        bridge.toast(`⚠️ Không thể phân tích file ghi âm: ${err && err.message ? err.message : err}`);
+        bridge.toast(`⚠️ Lỗi phân tích cuộc gọi: ${err && err.message ? err.message : err}`);
       }
     }
   }
 
-  // ==================== TẢI FILE GHI ÂM CÓ SẴN (.MP3 / .M4A / .WAV / .WEBM) ====================
   async function handleUploadedAudioFile(leadId, fileObj) {
     if (!leadId || !fileObj) return;
-    let durationEst = 30;
+    let durationEst = 45;
     try {
       durationEst = await new Promise((resolve) => {
         const tempUrl = URL.createObjectURL(fileObj);
@@ -888,22 +1202,59 @@
           URL.revokeObjectURL(tempUrl);
           resolve(val);
         };
-        aud.onloadedmetadata = () => done(isFinite(aud.duration) && aud.duration > 0 ? Math.round(aud.duration) : 30);
-        aud.onerror = () => done(30);
-        setTimeout(() => done(30), 2500);
+        aud.onloadedmetadata = () => done(isFinite(aud.duration) && aud.duration > 0 ? Math.round(aud.duration) : 45);
+        aud.onerror = () => done(45);
+        setTimeout(() => done(45), 2500);
         aud.src = tempUrl;
       });
     } catch (_) {}
 
-    await processAudioBlobForLead(leadId, fileObj, {
+    await processAudioOrTranscriptForLead(leadId, {
+      audioBlob: fileObj,
       durationSec: durationEst,
       transcriptFallback: "",
-      twoWay: true,
       sourceLabel: `File ghi âm (${fileObj.name.slice(0, 28)})`
     });
   }
 
-  // ==================== GIAO DIỆN THANH GHI ÂM NỔI (#rcAiRecorderDock) ====================
+  // ==================== GIAO DIỆN THANH GHI ÂM & SCORECARD 4 BƯỚC ====================
+  function renderCriteriaBreakdownHtml(criteriaObj) {
+    if (!criteriaObj) return "";
+    const rows = CRITERIA_META.map((cm) => {
+      const it = criteriaObj[cm.key] || { score: 0, max: cm.max, customer_quote: "" };
+      const pct = Math.round((it.score / cm.max) * 100);
+      const quoteHtml = it.customer_quote
+        ? `<div class="rcai-crit-quote">🗣️ CUSTOMER: "${esc(it.customer_quote)}"</div>`
+        : `<div class="rcai-crit-noquote">Không có phát ngôn bằng chứng từ khách (0đ)</div>`;
+      return `
+        <div class="rcai-crit-item ${it.score > 0 ? "has-pts" : ""}">
+          <div class="rcai-crit-head">
+            <span class="rcai-crit-name">${esc(cm.title)}</span>
+            <strong class="rcai-crit-pts">${it.score}/${cm.max}đ</strong>
+          </div>
+          <div class="rcai-crit-bar"><div class="rcai-crit-fill" style="width:${pct}%"></div></div>
+          ${quoteHtml}
+        </div>
+      `;
+    }).join("");
+    return `<div class="rcai-criteria-grid">${rows}</div>`;
+  }
+
+  function renderTopQualificationBadgeHtml(qual) {
+    if (!qual) return "";
+    if (qual.dnc_or_invalid) {
+      return `<span class="rcai-score-pill is-dnc">🚫 CỜ ĐỎ DNC / KHÓA SỐ • TIEM_NANG_IT</span>`;
+    }
+    if (qual.lead_score === null) {
+      return `<span class="rcai-score-pill is-low">⏰ GOI_LAI_SAU • Chưa chấm điểm (Bước 1)</span>`;
+    }
+    const cls = qual.classification === "RAT_TIEM_NANG"
+      ? "is-high"
+      : (qual.classification === "TIEM_NANG_VUA" ? "is-mid" : "is-low");
+    const slaTxt = qual.sla_hours ? ` • SLA ${qual.sla_hours}h` : "";
+    return `<span class="rcai-score-pill ${cls}">🎯 ${qual.lead_score}/100đ • ${esc(qual.classification)}${slaTxt}</span>`;
+  }
+
   function ensureDockMounted() {
     if (document.getElementById("rcAiRecorderDock")) return;
     const dock = document.createElement("div");
@@ -912,7 +1263,6 @@
     dock.hidden = true;
     document.body.appendChild(dock);
 
-    // Input ẩn dùng chung cho tính năng tải file ghi âm có sẵn lên phân tích
     if (!document.getElementById("rcAiHiddenFileInput")) {
       const fInput = document.createElement("input");
       fInput.type = "file";
@@ -976,8 +1326,7 @@
   function showFloatingDock() {
     ensureDockMounted();
     const dock = document.getElementById("rcAiRecorderDock");
-    if (!dock) return;
-    if (!activeSession) return;
+    if (!dock || !activeSession) return;
     const lead = bridge && bridge.getLeadById ? bridge.getLeadById(activeSession.leadId) : null;
     const title = lead ? (lead.salonName || lead._formattedPhone || lead.phone) : "Cuộc gọi RingCentral";
     const twoWay = hasLiveSystemAudio();
@@ -1002,20 +1351,20 @@
 
         <div class="rcai-source-row">
           ${twoWay
-            ? `<span class="rcai-src-pill is-2way">🟢 Đang thu 2 chiều: Mic Sale + Tiếng Khách (RingCentral)</span>`
-            : `<span class="rcai-src-pill is-mic">🎙️ Đang thu Mic Sale</span>
-               <button type="button" class="rcai-btn-add-sys" data-rcai-act="connect-sys-audio" title="Bấm chọn 'Chia sẻ âm thanh hệ thống' 1 lần để thu rõ cả tiếng Chủ tiệm Nail từ RingCentral">+ 🔊 Bật thu cả tiếng khách</button>`}
+            ? `<span class="rcai-src-pill is-2way">🟢 Thu 2 chiều: SALE (Mic) + CUSTOMER (RingCentral)</span>`
+            : `<span class="rcai-src-pill is-mic">🎙️ Mới thu Mic Sale</span>
+               <button type="button" class="rcai-btn-add-sys" data-rcai-act="connect-sys-audio">+ 🔊 Bật thu tiếng CUSTOMER</button>`}
         </div>
 
-        <div class="rcai-live-transcript" id="rcAiLiveTranscriptBox">Đang lắng nghe hội thoại...</div>
+        <div class="rcai-live-transcript" id="rcAiLiveTranscriptBox">Đang lắng nghe tín hiệu hội thoại...</div>
 
         <div class="rcai-dock-foot">
-          <label class="rcai-autoroute-chk" title="Sau khi cúp máy, AI tự động chuyển khách sang đúng Tab tiềm năng (Gọi lại / Ít TN / Vừa / Rất TN)">
+          <label class="rcai-autoroute-chk">
             <input type="checkbox" id="chkRcAiAutoRouteDock" ${autoRoute ? "checked" : ""} />
-            <span>AI tự phân loại Tab</span>
+            <span>AI tự xếp nhóm (4 Bước)</span>
           </label>
           <button type="button" class="rcai-btn-stop-analyze" data-rcai-act="stop-analyze">
-            ⏹️ Cúp máy &amp; AI Phân Tích Ngay
+            ⏹️ Cúp máy &amp; Chấm Điểm AI
           </button>
         </div>
       </div>
@@ -1035,9 +1384,9 @@
           <strong>🎙️ Ghi Âm AI • ${esc(title)}</strong>
           <button type="button" class="rcai-btn-cancel-mini" data-rcai-act="close-dock">✕</button>
         </div>
-        <div class="rcai-idle-msg">${esc(helperMsg || "Bấm nút bên dưới để bắt đầu ghi âm & phân tích AI cho cuộc gọi RingCentral.")}</div>
+        <div class="rcai-idle-msg">${esc(helperMsg || "Bấm nút bên dưới để bắt đầu ghi âm & phân tích 4 Bước cho cuộc gọi RingCentral.")}</div>
         <div class="rcai-dock-foot">
-          <button type="button" class="rcai-btn-add-sys" data-rcai-act="connect-sys-audio">🔊 Nối tiếng khách (System Audio)</button>
+          <button type="button" class="rcai-btn-add-sys" data-rcai-act="connect-sys-audio">🔊 Nối tiếng CUSTOMER</button>
           <button type="button" class="rcai-btn-stop-analyze" data-rcai-act="start-rec-now" data-lead-id="${esc(lead.id)}">🔴 Bắt đầu Ghi Âm</button>
         </div>
       </div>
@@ -1055,8 +1404,8 @@
         <div class="rcai-analyzing-row">
           <div class="rcai-spinner"></div>
           <div>
-            <strong>🤖 AI đang nghe cuộc gọi (${formatDurationMMSS(durationSec)}) &amp; chấm điểm tiềm năng...</strong>
-            <div class="rcai-analyzing-sub">${esc(title)} — Đang trích xuất các ý chính &amp; mức độ dễ chốt</div>
+            <strong>🤖 AI đang tách vai SALE / CUSTOMER &amp; chấm 5 tiêu chí (${formatDurationMMSS(durationSec)})...</strong>
+            <div class="rcai-analyzing-sub">${esc(title)} — Kiểm tra Lọc cứng Bước 1, Bằng chứng CUSTOMER &amp; Bẫy tín hiệu giả</div>
           </div>
         </div>
       </div>
@@ -1066,40 +1415,49 @@
   function renderCompletedAnalysisInDock(res) {
     ensureDockMounted();
     const dock = document.getElementById("rcAiRecorderDock");
-    if (!dock || !res) return;
-    const scoreClass = res.score >= 75 ? "is-high" : (res.score >= 45 ? "is-mid" : "is-low");
-    const bulletsHtml = (res.bullets || []).map((b) => `<li>${esc(b)}</li>`).join("");
+    if (!dock || !res || !res.qual) return;
+    const q = res.qual;
+    const bulletsHtml = (q.summaryBullets || []).map((b) => `<li>${esc(b)}</li>`).join("");
+    const trapHtml = q.trapDetected && q.trapDetected !== "NONE" && q.trapNote
+      ? `<div class="rcai-trap-banner">🛡️ ${esc(q.trapNote)}</div>`
+      : "";
+    const cellHtml = q.detectedCellPhone
+      ? `<div class="rcai-cell-banner">📱 Số Cell cá nhân khách đọc: <strong>${esc(q.detectedCellPhone)}</strong></div>`
+      : "";
     const routeInfoHtml = res.autoRouted
-      ? `<div class="rcai-routed-banner">⚡ Đã tự lưu Note &amp; chuyển khách sang <strong>${esc(res.stageTargetLabel)}</strong></div>`
+      ? `<div class="rcai-routed-banner">⚡ Đã xếp nhóm <strong>${esc(res.bucket.label)}</strong>${q.dnc_or_invalid ? " &amp; Khóa số DNC" : ""}</div>`
       : `<div class="rcai-suggest-row">
-           <span>🤖 Đề xuất nhóm: <strong>${esc(res.stageTargetLabel)}</strong></span>
-           <button type="button" class="rcai-btn-apply-stage" data-rcai-act="apply-rec-stage" data-lead-id="${esc(res.leadId)}" data-stage="${esc(res.recStage)}">Chuyển 1 chạm →</button>
+           <span>🤖 Kết quả phân loại: <strong>${esc(res.bucket.label)}</strong></span>
+           <button type="button" class="rcai-btn-apply-stage" data-rcai-act="apply-rec-stage" data-lead-id="${esc(res.leadId)}" data-stage="${esc(q.crmStage)}">Chuyển ngay →</button>
          </div>`;
     const keyHintHtml = res.needsGeminiKeyHint
-      ? `<button type="button" class="rcai-key-hint-btn" data-rcai-act="open-ai-key-box">🔑 Gắn Gemini API Key để bật AI nghe sâu 2 chiều chính xác 100% →</button>`
+      ? `<button type="button" class="rcai-key-hint-btn" data-rcai-act="open-ai-key-box">🔑 Gắn Gemini API Key để AI nghe trực tiếp tiếng CUSTOMER 2 chiều chuẩn 100% →</button>`
       : "";
 
     dock.hidden = false;
     dock.innerHTML = `
-      <div class="rcai-dock-card is-completed">
+      <div class="rcai-dock-card is-completed ${q.dnc_or_invalid ? "is-dnc-card" : ""}">
         <div class="rcai-dock-top">
           <div class="rcai-done-head">
-            <span class="rcai-score-pill ${scoreClass}">🎯 Dễ chốt: ${res.score}% (${esc(res.level)})</span>
+            ${renderTopQualificationBadgeHtml(q)}
             <strong class="rcai-lead-name">${esc(res.salonLabel)}</strong>
           </div>
           <button type="button" class="rcai-btn-cancel-mini" data-rcai-act="close-dock" title="Đóng">✕</button>
         </div>
 
         ${routeInfoHtml}
+        ${trapHtml}
+        ${cellHtml}
 
         <ul class="rcai-bullets-list">${bulletsHtml}</ul>
-        <div class="rcai-reason-line">💡 ${esc(res.reason)}</div>
-        ${res.nextAction ? `<div class="rcai-next-line">👉 <strong>Bước tiếp:</strong> ${esc(res.nextAction)}</div>` : ""}
+        ${q.criteria ? `<details class="rcai-crit-details"><summary>📊 Xem bảng điểm 5 Tiêu chí &amp; Trích dẫn lời nói CUSTOMER</summary>${renderCriteriaBreakdownHtml(q.criteria)}</details>` : ""}
+        <div class="rcai-reason-line">💡 ${esc(q.closingReason)}</div>
+        ${q.nextActionAdvice ? `<div class="rcai-next-line">👉 <strong>Bước tiếp:</strong> ${esc(q.nextActionAdvice)}</div>` : ""}
         ${keyHintHtml}
 
         <div class="rcai-dock-foot">
           <span class="rcai-engine-tag">${esc(res.engineLabel)}</span>
-          <button type="button" class="rcai-btn-open-card" data-rcai-act="open-lead-drawer" data-lead-id="${esc(res.leadId)}">📝 Xem Hồ sơ &amp; Nghe lại</button>
+          <button type="button" class="rcai-btn-open-card" data-rcai-act="open-lead-drawer" data-lead-id="${esc(res.leadId)}">📝 Mở Hồ sơ chi tiết</button>
         </div>
       </div>
     `;
@@ -1123,12 +1481,10 @@
     if (!activeSession || !activeSession.getLiveTranscript) return;
     const txt = activeSession.getLiveTranscript();
     const box = document.getElementById("rcAiLiveTranscriptBox");
-    if (box && txt) {
-      box.textContent = `💬 "${txt.slice(-160)}"`;
-    }
+    if (box && txt) box.textContent = `💬 "${txt.slice(-160)}"`;
   }
 
-  // ==================== KHỐI GHI ÂM RINGCENTRAL & ĐÁNH GIÁ TIỀM NĂNG AI TRONG #callDrawer ====================
+  // ==================== KHỐI PHÂN TÍCH 4 BƯỚC TRONG #callDrawer ====================
   function mountDrawerAiRecorderSection() {
     if (document.getElementById("drawerRcAiSection")) return;
     const drawerBody = document.querySelector("#callDrawer .drawer-body");
@@ -1149,26 +1505,32 @@
       const lead = leadId && bridge && bridge.getLeadById ? bridge.getLeadById(leadId) : null;
       if (!lead) return;
 
+      if (act === "unlock-dnc") {
+        lead.dnc_or_invalid = false;
+        lead.updatedAt = new Date().toISOString();
+        if (bridge && bridge.persistLead) await bridge.persistLead(lead);
+        if (bridge && bridge.toast) bridge.toast("🔓 Đã mở khóa cờ DNC cho số điện thoại này.");
+        return;
+      }
+
       if (act === "call-and-record") {
-        // 1. Mở thẳng App RingCentral quay số +1... (hoặc đầu gọi VoIP hiện tại)
+        if (lead.dnc_or_invalid) {
+          if (bridge && bridge.toast) bridge.toast("🚫 Số này đang bị khóa Cờ Đỏ DNC / Số hỏng! Bấm 'Mở khóa số' nếu muốn gọi lại.");
+          return;
+        }
         const e164 = `+1${String(lead.phone || "").replace(/\D/g, "").slice(-10)}`;
         try {
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            await navigator.clipboard.writeText(e164);
-          }
+          if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(e164);
         } catch (_) {}
 
-        // Bắt đầu ghi âm ngay trên trình duyệt trước khi chuyển focus sang cửa sổ RingCentral Desktop
         await startCallRecording(lead.id, { silentIfBlocked: false });
 
-        // Chuyển thẳng qua App RingCentral Desktop (rcapp://r/call?number=+1...)
         const voipCfg = window.SimpleCRMSalesPowerTools && window.SimpleCRMSalesPowerTools.getVoipSettings
           ? window.SimpleCRMSalesPowerTools.getVoipSettings()
           : { provider: "ringcentral_app" };
         if (voipCfg.provider === "ringcentral_web") {
           window.open("https://app.ringcentral.com/", "SimpleCRMRingCentralWeb", "noopener");
         } else if (voipCfg.provider === "ringcentral_app" || voipCfg.provider === "tel_default") {
-          // Ưu tiên mở thẳng App RingCentral Desktop theo đúng yêu cầu
           window.location.href = `rcapp://r/call?number=${encodeURIComponent(e164)}`;
         } else if (window.SimpleCRMSalesPowerTools && window.SimpleCRMSalesPowerTools.buildVoipCallHref) {
           window.location.href = window.SimpleCRMSalesPowerTools.buildVoipCallHref(lead.phone);
@@ -1185,6 +1547,29 @@
           fInput.setAttribute("data-target-lead", lead.id);
           fInput.click();
         }
+      } else if (act === "toggle-transcript-box") {
+        const box = document.getElementById("drawerRcAiTranscriptBox");
+        if (box) {
+          box.hidden = !box.hidden;
+          if (!box.hidden) {
+            const ta = document.getElementById("drawerRcAiTranscriptInput");
+            if (ta) ta.focus();
+          }
+        }
+      } else if (act === "run-transcript-analyze") {
+        const ta = document.getElementById("drawerRcAiTranscriptInput");
+        const textVal = ta ? ta.value.trim() : "";
+        if (!textVal) {
+          if (ta) ta.focus();
+          if (bridge && bridge.toast) bridge.toast("Hãy dán nội dung bản chép lời cuộc gọi / tin nhắn cần AI chấm điểm!");
+          return;
+        }
+        await processAudioOrTranscriptForLead(lead.id, {
+          audioBlob: null,
+          durationSec: Math.max(20, Math.round(textVal.split(/\s+/).length / 2.2)),
+          transcriptFallback: textVal,
+          sourceLabel: "Phân tích Hội thoại AI"
+        });
       } else if (act === "apply-ai-stage") {
         const st = actEl.getAttribute("data-stage") || "";
         if (st && bridge && bridge.requestStageChange) {
@@ -1217,56 +1602,83 @@
     const autoRec = getAutoRecordPref();
     const autoRoute = getAutoRoutePref();
 
+    const dncLockBannerHtml = lead.dnc_or_invalid
+      ? `<div class="rcai-dnc-lock-banner">
+           <span>🚫 <strong>SỐ ĐÃ KHÓA (Cờ Đỏ DNC / Số hỏng)</strong> — Khách yêu cầu không gọi lại hoặc số sai.</span>
+           <button type="button" class="rcai-btn-unlock-dnc" data-drcai-act="unlock-dnc">🔓 Mở khóa số</button>
+         </div>`
+      : "";
+
     let aiEvalCardHtml = "";
-    if (typeof lead.aiClosingScore === "number") {
-      const sc = lead.aiClosingScore;
-      const scClass = sc >= 75 ? "is-high" : (sc >= 45 ? "is-mid" : "is-low");
+    if (lead.aiClassification || typeof lead.aiClosingScore === "number" || lead.dnc_or_invalid) {
+      const qualSnap = {
+        dnc_or_invalid: Boolean(lead.dnc_or_invalid),
+        classification: lead.aiClassification || (lead.status === "hot" ? "RAT_TIEM_NANG" : (lead.status === "warm" ? "TIEM_NANG_VUA" : (lead.status === "callback" ? "GOI_LAI_SAU" : "TIEM_NANG_IT"))),
+        lead_score: typeof lead.aiClosingScore === "number" ? lead.aiClosingScore : null,
+        sla_hours: lead.aiSlaHours || null
+      };
       const bullets = Array.isArray(lead.aiSummaryBullets)
         ? lead.aiSummaryBullets.map((b) => `<li>${esc(b)}</li>`).join("")
         : "";
       const recStage = lead.aiRecommendedStage || "";
       const showApplyBtn = recStage && recStage !== lead.status && lead.status !== "won";
       const latestRec = Array.isArray(lead.callRecordings) && lead.callRecordings.length > 0 ? lead.callRecordings[0] : null;
+      const bucketInfo = QUALIFICATION_BUCKETS[qualSnap.classification] || QUALIFICATION_BUCKETS.TIEM_NANG_IT;
 
       aiEvalCardHtml = `
-        <div class="rcai-eval-box">
+        <div class="rcai-eval-box ${lead.dnc_or_invalid ? "is-dnc-box" : ""}">
           <div class="rcai-eval-head">
-            <span class="rcai-score-pill ${scClass}">🎯 Khả năng chốt: ${sc}% (${esc(lead.aiClosingLevel || "")})</span>
+            ${renderTopQualificationBadgeHtml(qualSnap)}
             ${showApplyBtn
-              ? `<button type="button" class="rcai-btn-apply-stage" data-drcai-act="apply-ai-stage" data-stage="${esc(recStage)}">Chuyển sang ${esc(STAGE_LABELS[recStage] || recStage)} →</button>`
+              ? `<button type="button" class="rcai-btn-apply-stage" data-drcai-act="apply-ai-stage" data-stage="${esc(recStage)}">Chuyển sang ${esc(bucketInfo.shortLabel)} →</button>`
               : ""}
           </div>
+          ${lead.personalCellPhone ? `<div class="rcai-cell-banner">📱 Số Cell cá nhân: <strong>${esc(lead.personalCellPhone)}</strong></div>` : ""}
+          ${lead.aiTrapDetected && lead.aiTrapDetected !== "NONE" && lead.aiTrapNote ? `<div class="rcai-trap-banner">🛡️ ${esc(lead.aiTrapNote)}</div>` : ""}
           ${bullets ? `<ul class="rcai-bullets-list">${bullets}</ul>` : ""}
+          ${lead.aiCriteria ? `<details class="rcai-crit-details"><summary>📊 Chi tiết 5 Tiêu chí (100đ) &amp; Trích dẫn lời CUSTOMER</summary>${renderCriteriaBreakdownHtml(lead.aiCriteria)}</details>` : ""}
           ${lead.aiClosingReason ? `<div class="rcai-reason-line">💡 ${esc(lead.aiClosingReason)}</div>` : ""}
-          ${lead.aiNextAction ? `<div class="rcai-next-line">👉 <strong>Đề xuất:</strong> ${esc(lead.aiNextAction)}</div>` : ""}
+          ${lead.aiNextAction ? `<div class="rcai-next-line">👉 <strong>Bước tiếp:</strong> ${esc(lead.aiNextAction)}</div>` : ""}
           ${latestRec && latestRec.url ? `<audio controls preload="none" class="rcai-inline-audio" src="${esc(latestRec.url)}"></audio>` : ""}
         </div>
       `;
     }
 
     const sysBtnHtml = twoWay
-      ? `<button type="button" class="rcai-sys-btn is-connected" data-drcai-act="disconnect-sys" title="Đang giữ kết nối thu âm 2 chiều cho cả ca. Bấm nếu muốn ngắt.">🟢 Đã nối 2 chiều (Mic + Tiếng khách RingCentral)</button>`
-      : `<button type="button" class="rcai-sys-btn" data-drcai-act="connect-sys" title="Bấm 1 lần đầu ca để thu rõ cả giọng Chủ tiệm Nail phát ra từ App RingCentral">🔊 Bấm nối Tiếng Khách (1 lần đầu ca)</button>`;
+      ? `<button type="button" class="rcai-sys-btn is-connected" data-drcai-act="disconnect-sys" title="Đang thu đủ 2 chiều SALE + CUSTOMER cho cả ca">🟢 Đã nối 2 chiều (SALE + CUSTOMER)</button>`
+      : `<button type="button" class="rcai-sys-btn" data-drcai-act="connect-sys" title="Bấm 1 lần đầu ca để thu rõ giọng CUSTOMER từ App RingCentral">🔊 Bấm nối Tiếng Khách (1 lần đầu ca)</button>`;
 
     const mainBtnHtml = isRecThis
       ? `<button type="button" class="rcai-main-call-btn is-recording" data-drcai-act="stop-analyze">
-           ⏹️ Đang ghi (<span id="drawerRcAiTimer">00:00</span>) — Bấm Cúp máy &amp; AI Phân Tích
+           ⏹️ Đang ghi (<span id="drawerRcAiTimer">00:00</span>) — Cúp máy &amp; Chấm Điểm 4 Bước
          </button>`
-      : `<button type="button" class="rcai-main-call-btn" data-drcai-act="call-and-record" ${isAnalyzing ? "disabled" : ""}>
-           🟠🎙️ Gọi RingCentral &amp; Ghi Âm AI Tự Note
+      : `<button type="button" class="rcai-main-call-btn ${lead.dnc_or_invalid ? "is-locked-dnc" : ""}" data-drcai-act="call-and-record" ${isAnalyzing ? "disabled" : ""}>
+           ${lead.dnc_or_invalid ? "🔒 Số Đã Khóa (Cờ Đỏ DNC)" : "🟠🎙️ Gọi RingCentral &amp; Ghi Âm AI (4 Bước)"}
          </button>`;
 
     sec.innerHTML = `
       <div class="drawer-rcai-head">
-        <span class="drawer-rcai-title">🎙️ Ghi Âm RingCentral &amp; AI Đánh Giá Tiềm Năng</span>
+        <span class="drawer-rcai-title">🎙️ AI Phân Tích Ghi Âm &amp; Chấm Điểm Tín Hiệu Khách (4 Bước)</span>
         ${sysBtnHtml}
       </div>
 
+      ${dncLockBannerHtml}
+
       <div class="drawer-rcai-actions">
         ${mainBtnHtml}
-        <button type="button" class="rcai-upload-btn" data-drcai-act="upload-file" ${isAnalyzing ? "disabled" : ""} title="Tải file ghi âm (.mp3, .m4a, .wav, .webm) có sẵn lên để AI tóm tắt ý chính & chấm điểm tiềm năng">
-          📤 Tải file ghi âm
+        <button type="button" class="rcai-upload-btn" data-drcai-act="upload-file" ${isAnalyzing ? "disabled" : ""} title="Tải file ghi âm (.mp3, .m4a, .wav, .webm) lên để AI chấm ma trận 5 tiêu chí">
+          📤 File ghi âm
         </button>
+        <button type="button" class="rcai-upload-btn" data-drcai-act="toggle-transcript-box" ${isAnalyzing ? "disabled" : ""} title="Dán đoạn hội thoại / bản chép lời cuộc gọi để AI phân tích 4 Bước">
+          📝 Dán hội thoại
+        </button>
+      </div>
+
+      <div id="drawerRcAiTranscriptBox" class="rcai-transcript-box" hidden>
+        <textarea id="drawerRcAiTranscriptInput" rows="3" placeholder="Dán bản chép lời cuộc gọi hoặc hội thoại SALE / CUSTOMER vào đây để AI chấm ma trận 5 tiêu chí (100đ)..."></textarea>
+        <div style="display:flex;justify-content:flex-end;margin-top:6px;">
+          <button type="button" class="rcai-btn-apply-stage" data-drcai-act="run-transcript-analyze">🤖 Chấm Điểm Tín Hiệu Khách Ngay</button>
+        </div>
       </div>
 
       <div class="drawer-rcai-toggles">
@@ -1276,7 +1688,7 @@
         </label>
         <label class="rcai-toggle-lbl">
           <input type="checkbox" id="chkDrawerAiAutoRoute" ${autoRoute ? "checked" : ""} />
-          <span>AI tự chuyển Tab mức độ tiềm năng</span>
+          <span>AI tự chuyển nhóm &amp; gán SLA (24h/48h)</span>
         </label>
       </div>
 
@@ -1285,30 +1697,34 @@
   }
 
   function refreshAllRecorderUI() {
-    if (activeSession) {
-      showFloatingDock();
-    }
+    if (activeSession) showFloatingDock();
     const activeDrawerId = bridge && bridge.getActiveDrawerLeadId ? bridge.getActiveDrawerLeadId() : "";
     if (activeDrawerId && bridge && bridge.getLeadById) {
       renderDrawerAiRecorderSection(bridge.getLeadById(activeDrawerId));
     }
   }
 
-  // Khi Sale bấm nút "📞 Gọi" bất kỳ trên bảng hoặc trong Drawer -> Nếu bật Auto-Record thì kích hoạt thanh Ghi âm AI luôn!
   function notifyOutboundCallTriggered(lead) {
-    if (!lead || !getAutoRecordPref()) return;
+    if (!lead || lead.dnc_or_invalid || !getAutoRecordPref()) return;
     startCallRecording(lead.id, { silentIfBlocked: true });
   }
 
   function renderLeadScoreBadgeHtml(lead) {
-    if (!lead || typeof lead.aiClosingScore !== "number") return "";
-    const sc = Math.round(lead.aiClosingScore);
-    const cls = sc >= 75 ? "is-high" : (sc >= 45 ? "is-mid" : "is-low");
-    const tip = [
-      `Khả năng chốt AI đánh giá: ${sc}% (${lead.aiClosingLevel || ""})`,
-      lead.aiClosingReason || ""
-    ].filter(Boolean).join(" — ");
-    return `<span class="ai-closing-badge ${cls}" title="${esc(tip)}">🎯 Dễ chốt ${sc}%</span>`;
+    if (!lead) return "";
+    if (lead.dnc_or_invalid) {
+      return `<span class="ai-closing-badge is-dnc" title="Cờ Đỏ DNC / Số hỏng — Đã khóa gọi đi trên CRM">🚫 KHÓA SỐ / DNC</span>`;
+    }
+    if (typeof lead.aiClosingScore === "number") {
+      const sc = Math.round(lead.aiClosingScore);
+      const code = lead.aiClassification || (sc > 70 ? "RAT_TIEM_NANG" : (sc >= 40 ? "TIEM_NANG_VUA" : "TIEM_NANG_IT"));
+      const cls = code === "RAT_TIEM_NANG" ? "is-high" : (code === "TIEM_NANG_VUA" ? "is-mid" : "is-low");
+      const tip = [`Điểm tín hiệu CUSTOMER: ${sc}/100 (${code})`, lead.aiClosingReason || ""].filter(Boolean).join(" — ");
+      return `<span class="ai-closing-badge ${cls}" title="${esc(tip)}">🎯 ${sc}/100đ</span>`;
+    }
+    if (lead.aiClassification === "GOI_LAI_SAU") {
+      return `<span class="ai-closing-badge is-low" title="${esc(lead.aiClosingReason || "Bước 1: Chưa tiếp cận thực chất — Gọi lại sau")}">⏰ Gọi lại sau (Bước 1)</span>`;
+    }
+    return "";
   }
 
   function init(appBridge) {
@@ -1319,11 +1735,15 @@
 
   window.SimpleCRMRingCentralAIRecorder = {
     init,
+    QUALIFICATION_BUCKETS,
+    CRITERIA_META,
+    validateAndScoreQualification,
+    buildHeuristicQualificationFallback,
     startCallRecording,
     stopAndAnalyzeActiveCall,
     cancelActiveRecording,
     connectSystemAudioForShift,
-    processAudioBlobForLead,
+    processAudioOrTranscriptForLead,
     handleUploadedAudioFile,
     notifyOutboundCallTriggered,
     renderDrawerAiRecorderSection,
