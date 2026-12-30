@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=20261231restore1" />
+  <link rel="stylesheet" href="css/styles.css?v=20261231leftbar1" />
 </head>
 <body>
   <!-- Màn hình khởi tạo IndexedDB lần đầu -->
@@ -51,20 +51,20 @@
               </span>
               <button
                 type="button"
-                class="top-sync-reload-btn"
+                class="top-sync-reload-btn header-pill-hidden"
                 id="btnTopQuickSyncReload"
                 title="Đồng bộ dữ liệu mới nhất giữa tất cả các máy & CRM Nội Bộ ngay lập tức rồi tải lại trang"
               >
                 <span class="sync-spin-icon" id="topSyncSpinIcon">🔄</span>
                 <span id="topSyncBtnLabel">Đồng bộ</span>
               </button>
-              <span class="autosave-10s-pill" id="autoSaveStatusPill" title="Tự động lưu & đồng bộ dữ liệu mỗi 10 giây/lần">
+              <span class="autosave-10s-pill header-pill-hidden" id="autoSaveStatusPill" title="Tự động lưu & đồng bộ dữ liệu mỗi 10 giây/lần">
                 💾 Auto-save 10s
               </span>
-              <button type="button" class="rep-pill" id="btnRepName" title="Bấm để đặt tên hiển thị của bạn khi làm việc nhóm qua Link Online">
+              <button type="button" class="rep-pill header-pill-hidden" id="btnRepName" title="Bấm để đặt tên hiển thị của bạn khi làm việc nhóm qua Link Online">
                 👤 <span id="repNameText">Leon</span>
               </button>
-              <button type="button" class="voip-pill-btn" id="btnOpenVoipSettings" title="Tùy chọn ứng dụng gọi VoIP mặc định cho bạn (RingCentral Desktop, RingCentral Web, Zoom Phone hoặc tel:)">
+              <button type="button" class="voip-pill-btn header-pill-hidden" id="btnOpenVoipSettings" title="Tùy chọn ứng dụng gọi VoIP mặc định cho bạn (RingCentral Desktop, RingCentral Web, Zoom Phone hoặc tel:)">
                 ☎️ Đầu gọi: <strong id="voipHeaderLabel">📞 Gọi mặc định (tel:)</strong> ▾
               </button>
             </div>
@@ -96,8 +96,12 @@
           </div>
         </div>
       </div>
+    </div>
+  </header>
 
-      <!-- Cụm nút Thao tác: Báo Cáo Sale, CRM Vận Hành, Tạo Invoice, Mail Hostinger, Kho Ảnh, Đội Sale, Thông báo đẩy, Chia sẻ Link Online & Quản lý Data -->
+  <div class="crm-workspace-shell">
+    <!-- THANH CÔNG CỤ TÁC VỤ BÊN TRÁI TRẢI DỌC XUỐNG -->
+    <aside class="left-task-sidebar" aria-label="Thanh công cụ tác vụ">
       <div class="header-actions">
         <button type="button" class="btn btn-sales-report-header" id="btnOpenSalesReportHeader" title="Mở Báo Cáo Sale Chi Tiết & Biểu Đồ Phân Tích Theo Thời Gian">
           📊 <span>Báo Cáo Sale</span>
@@ -143,6 +147,8 @@
           🌐 <span>Chia Sẻ Link Online</span>
         </button>
 
+        <div class="left-task-divider" aria-hidden="true"></div>
+
         <button type="button" class="btn btn-ghost" id="btnOpenAddLead" title="Thêm mới 1 số điện thoại khách hàng">
           <span>+ Thêm SĐT</span>
         </button>
@@ -152,14 +158,13 @@
         <button type="button" class="btn btn-soft-emerald" id="btnOpenExport" title="Xuất sao lưu toàn bộ dữ liệu ra Excel (.xlsx) hoặc CSV">
           <span>📤 Export</span>
         </button>
-        <button type="button" class="btn btn-icon" id="btnOpenDataTools" title="Quản lý dữ liệu mẫu Demo & Khôi phục dữ liệu">
-          ⚙️
+        <button type="button" class="btn btn-icon" id="btnOpenDataTools" title="Quản lý dữ liệu & Cài đặt hệ thống">
+          ⚙️ <span>Cài đặt</span>
         </button>
       </div>
-    </div>
-  </header>
+    </aside>
 
-  <main class="app-container">
+    <main class="app-container">
     <!-- THANH MINI DASHBOARD TRÊN CÙNG -->
     <section class="mini-dashboard" aria-label="Thống kê hiệu suất Cold Call">
       <!-- KPI 1: Tổng cuộc gọi hôm nay -->
@@ -532,7 +537,8 @@
         </div>
       </footer>
     </section>
-  </main>
+    </main>
+  </div>
 
   <!-- SLIDE-OVER DRAWER: BẢNG TÁC NGHIỆP COLD CALL & GHI CHÚ THÔNG TIN KHÁCH HÀNG -->
   <div id="drawerBackdrop" class="drawer-backdrop" hidden></div>
@@ -1283,6 +1289,18 @@
         <button type="button" class="drawer-close" id="btnCloseDataTools">✕</button>
       </div>
       <div class="modal-body data-tools-list">
+        <div class="tool-item" style="flex-wrap:wrap;gap:10px;">
+          <div>
+            <strong>⚡ Tiện ích chạy ngầm (Đồng bộ Realtime • Auto-save 10s • Sale • Đầu gọi VoIP)</strong>
+            <p>Các tính năng này luôn hoạt động tự động 24/7 (đã ẩn khỏi thanh tiêu đề cho gọn mắt). Bạn vẫn có thể tùy chỉnh nhanh tại đây khi cần:</p>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            <button type="button" class="btn btn-soft-emerald btn-xs" id="btnProxyManualSync">🔄 Đồng bộ ngay</button>
+            <button type="button" class="btn btn-soft-blue btn-xs" id="btnProxyRepName">👤 Đổi tên Sale</button>
+            <button type="button" class="btn btn-ghost btn-xs" id="btnProxyVoipSettings">☎️ Chọn Đầu gọi VoIP</button>
+          </div>
+        </div>
+
         <div class="daily-backup-panel">
           <div class="daily-backup-head">
             <div>
@@ -2299,18 +2317,18 @@
   <!-- Scripts -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=20261231restore1"></script>
-  <script src="js/mail-config.js?v=20261231restore1"></script>
+  <script src="js/firebase-config.js?v=20261231leftbar1"></script>
+  <script src="js/mail-config.js?v=20261231leftbar1"></script>
   <script src="js/xlsx.full.min.js"></script>
-  <script src="js/us-area-codes.js?v=20261231restore1"></script>
+  <script src="js/us-area-codes.js?v=20261231leftbar1"></script>
   <script src="js/seed-phones.js"></script>
-  <script src="js/db.js?v=20261231restore1"></script>
-  <script src="js/push-reminder.js?v=20261231restore1"></script>
-  <script src="js/sales-knowledge.js?v=20261231restore1"></script>
-  <script src="js/ai-support.js?v=20261231restore1"></script>
-  <script src="js/fulfillment-bridge.js?v=20261231restore1"></script>
-  <script src="js/sales-report.js?v=20261231restore1"></script>
-  <script src="js/sales-power-tools.js?v=20261231restore1"></script>
-  <script src="js/app.js?v=20261231restore1"></script>
+  <script src="js/db.js?v=20261231leftbar1"></script>
+  <script src="js/push-reminder.js?v=20261231leftbar1"></script>
+  <script src="js/sales-knowledge.js?v=20261231leftbar1"></script>
+  <script src="js/ai-support.js?v=20261231leftbar1"></script>
+  <script src="js/fulfillment-bridge.js?v=20261231leftbar1"></script>
+  <script src="js/sales-report.js?v=20261231leftbar1"></script>
+  <script src="js/sales-power-tools.js?v=20261231leftbar1"></script>
+  <script src="js/app.js?v=20261231leftbar1"></script>
 </body>
 </html>

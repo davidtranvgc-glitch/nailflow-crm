@@ -2035,6 +2035,30 @@
     window.addEventListener("beforeunload", () => {
       flushPendingSmsAutoSaveNow();
     });
+
+    // Nút truy cập nhanh trong ⚙️ Cài đặt cho các tính năng chạy ngầm (đã ẩn khỏi thanh Header)
+    const proxySync = document.getElementById("btnProxyManualSync");
+    if (proxySync) {
+      proxySync.addEventListener("click", () => {
+        const target = document.getElementById("btnTopQuickSyncReload");
+        if (target) target.click();
+      });
+    }
+    const proxyRep = document.getElementById("btnProxyRepName");
+    if (proxyRep) {
+      proxyRep.addEventListener("click", () => {
+        const target = document.getElementById("btnRepName");
+        if (target) target.click();
+      });
+    }
+    const proxyVoip = document.getElementById("btnProxyVoipSettings");
+    if (proxyVoip) {
+      proxyVoip.addEventListener("click", () => {
+        const closeDataBtn = document.getElementById("btnCloseDataTools");
+        if (closeDataBtn) closeDataBtn.click();
+        openVoipModal();
+      });
+    }
   }
 
   window.SimpleCRMSalesPowerTools = {
