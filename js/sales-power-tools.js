@@ -288,7 +288,7 @@
 
     const hdrLabel = document.getElementById("voipHeaderLabel");
     if (hdrLabel) {
-      hdrLabel.textContent = `Đầu gọi: ${meta.shortLabel}`;
+      hdrLabel.textContent = `${meta.badgeIcon} ${meta.shortLabel}`;
     }
     const drawerCallLink = document.getElementById("drawerCallLink");
     if (drawerCallLink) {
