@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=20261231sms2" />
+  <link rel="stylesheet" href="css/styles.css?v=20261231min2" />
 </head>
 <body>
   <!-- Màn hình khởi tạo IndexedDB lần đầu -->
@@ -35,467 +35,382 @@
   <!-- NGĂN HIỂN THỊ THÔNG BÁO ĐẨY NỔI (IN-APP PUSH NOTIFICATION ALERTS) -->
   <div id="pushAlertStack" class="push-alert-stack" aria-live="assertive"></div>
 
-  <!-- HEADER CHÍNH -->
-  <header class="topbar">
-    <div class="topbar-inner">
-      <div class="topbar-top-row">
-        <div class="brand-group">
+  <!-- HEADER TỐI GIẢN 1 HÀNG DUY NHẤT: Menu + Logo + Tìm kiếm nhanh + Giờ Mỹ 1 dòng + (+ Thêm SĐT) + Đồng bộ + Avatar -->
+  <header class="topbar topbar-minimal">
+    <div class="topbar-min-inner">
+      <div class="topbar-min-left">
+        <button type="button" class="btn-sidebar-toggle" id="btnToggleSidebar" title="Thu gọn / Mở rộng thanh công cụ bên trái">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
+            <line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>
+          </svg>
+        </button>
+        <div class="brand-min-wrap">
           <div class="brand-logo" aria-hidden="true">
-            <img src="assets/logo.webp" alt="Simple CRM Logo" class="brand-logo-img" />
+            <img src="assets/logo.webp" alt="Simple CRM" class="brand-logo-img" />
           </div>
-          <div>
-            <div class="brand-title-row">
-              <h1 class="brand-title">Simple CRM</h1>
-              <span class="db-pill" id="dbStatusBadge" title="Trạng thái lưu trữ & đồng bộ trực tuyến">
-                <span class="dot-live"></span> IndexedDB Bền Vững
-              </span>
-              <button
-                type="button"
-                class="top-sync-reload-btn"
-                id="btnTopQuickSyncReload"
-                title="Đồng bộ dữ liệu mới nhất giữa tất cả các máy & CRM Nội Bộ ngay lập tức rồi tải lại trang"
-              >
-                <span class="sync-spin-icon" id="topSyncSpinIcon">🔄</span>
-                <span id="topSyncBtnLabel">Đồng bộ</span>
-              </button>
-              <span class="autosave-10s-pill" id="autoSaveStatusPill" title="Tự động lưu & đồng bộ dữ liệu mỗi 10 giây/lần">
-                💾 Auto-save 10s
-              </span>
-              <button type="button" class="rep-pill" id="btnRepName" title="Bấm để đặt tên hiển thị của bạn khi làm việc nhóm qua Link Online">
-                👤 <span id="repNameText">Leon</span>
-              </button>
-              <button type="button" class="voip-pill-btn" id="btnOpenVoipSettings" title="Tùy chọn ứng dụng gọi VoIP mặc định cho bạn (RingCentral Desktop, RingCentral Web, Zoom Phone hoặc tel:)">
-                ☎️ Đầu gọi: <strong id="voipHeaderLabel">📞 Gọi mặc định (tel:)</strong> ▾
-              </button>
-            </div>
-            <p class="brand-subtitle">Hệ thống Cold Call &amp; Auto-Routing Pipeline chuyên dụng cho Chủ Tiệm Nail</p>
-          </div>
-        </div>
-
-        <!-- Đồng hồ 4 Múi Giờ Mỹ trực tiếp (9:30 AM – 7:00 PM) -->
-        <div class="us-clocks-bar" id="usClocksBar" title="Giờ địa phương hiện tại tại 4 múi giờ Mỹ (Giờ mở cửa tiệm Nail: 9:30 AM – 7:00 PM)">
-          <div class="clock-chip" id="clockET">
-            <span class="clock-dot"></span>
-            <span class="clock-zone">Bờ Đông (NY/FL)</span>
-            <strong class="clock-time">--:--</strong>
-          </div>
-          <div class="clock-chip" id="clockCT">
-            <span class="clock-dot"></span>
-            <span class="clock-zone">Miền Trung (TX)</span>
-            <strong class="clock-time">--:--</strong>
-          </div>
-          <div class="clock-chip" id="clockMT">
-            <span class="clock-dot"></span>
-            <span class="clock-zone">Miền Núi (AZ/CO)</span>
-            <strong class="clock-time">--:--</strong>
-          </div>
-          <div class="clock-chip" id="clockPT">
-            <span class="clock-dot"></span>
-            <span class="clock-zone">Cali (CA/WA)</span>
-            <strong class="clock-time">--:--</strong>
-          </div>
-        </div>
-      </div>
-
-      <!-- Cụm nút Thao tác: Báo Cáo Sale, CRM Vận Hành, Tạo Invoice, Mail Hostinger, Kho Ảnh, Đội Sale, Thông báo đẩy, Chia sẻ Link Online & Quản lý Data -->
-      <div class="header-actions">
-        <button type="button" class="btn btn-sales-report-header" id="btnOpenSalesReportHeader" title="Mở Báo Cáo Sale Chi Tiết & Biểu Đồ Phân Tích Theo Thời Gian">
-          📊 <span>Báo Cáo Sale</span>
-        </button>
-
-        <button type="button" class="btn btn-soft-emerald" id="btnOpenFulfillmentHeader" title="Mở sang ứng dụng Simple CRM Vận Hành & CSKH (Đồng bộ 2 chiều tự động khách đã chốt)">
-          🚀 <span>CRM Vận Hành</span>
-        </button>
-
-        <button type="button" class="btn btn-invoice-header" id="btnOpenInvoiceHeader" title="Mở công cụ Simple Marketing US - Tạo Invoice Chuẩn Mỹ (PDF & Ảnh)">
-          🧾 <span>Tạo Invoice</span>
-        </button>
-
-        <button type="button" class="btn btn-hostinger-header" id="btnOpenMailHeader" title="Mở trình soạn & gửi Email công ty info@simplemarketingus.com (Hostinger)">
-          ✉️ <span>Mail Hostinger</span>
-        </button>
-
-        <button type="button" class="btn btn-gallery-header" id="btnOpenGalleryHeader" title="Mở Kho Ảnh — Lưu trữ Poster, Ảnh sản phẩm & phân loại theo Thư mục">
-          🖼️ <span>Kho Ảnh</span>
-          <span class="gallery-count-pill" id="galleryHeaderCount">0</span>
-        </button>
-
-        <button type="button" class="btn btn-soft-blue" id="btnOpenSmsTemplatesHeader" title="Mở Bộ Mẫu Tin Nhắn SMS / Zalo 1-Chạm tự điền Tên tiệm & Chủ tiệm kèm Kho Ảnh">
-          💬 <span>Mẫu SMS 1-Chạm</span>
-        </button>
-
-        <button type="button" class="btn btn-soft-aqua" id="btnOpenRecordingsHubHeader" title="Kho Ghi Âm Cuộc Gọi Chốt Mẫu (RingCentral / VoIP) — Đào tạo Sale mới & Huấn luyện AI">
-          🎧 <span>Ghi Âm Mẫu</span>
-          <span class="gallery-count-pill" style="background:rgba(13,148,136,0.18);color:#0F766E;" id="recordingsHeaderCount">0</span>
-        </button>
-
-        <button type="button" class="btn btn-team-manage" id="btnOpenTeamModal" title="Thêm nhân viên Sale mới, xem hiệu suất & chia data hàng loạt">
-          👥 <span>Đội Sale</span>
-        </button>
-
-        <button type="button" class="btn btn-push-toggle" id="btnOpenPushModal" title="Cài đặt & Bật Thông báo đẩy nhắc giờ gọi lại khách hàng">
-          <span class="bell-icon" id="pushBellIcon">🔔</span>
-          <span id="pushBtnLabel">Thông báo đẩy</span>
-          <span class="push-status-dot" id="pushStatusDot"></span>
-        </button>
-
-        <button type="button" class="btn btn-share-online" id="btnOpenShareModal" title="Chia sẻ đường link Online cho người khác cùng truy cập & làm việc đồng bộ">
-          🌐 <span>Chia Sẻ Link Online</span>
-        </button>
-
-        <button type="button" class="btn btn-ghost" id="btnOpenAddLead" title="Thêm mới 1 số điện thoại khách hàng">
-          <span>+ Thêm SĐT</span>
-        </button>
-        <button type="button" class="btn btn-soft-blue" id="btnOpenImport" title="Nhập thêm file CSV hoặc Excel (.xlsx, .xls, .csv)">
-          <span>📥 Import</span>
-        </button>
-        <button type="button" class="btn btn-soft-emerald" id="btnOpenExport" title="Xuất sao lưu toàn bộ dữ liệu ra Excel (.xlsx) hoặc CSV">
-          <span>📤 Export</span>
-        </button>
-        <button type="button" class="btn btn-icon" id="btnOpenDataTools" title="Quản lý dữ liệu mẫu Demo & Khôi phục dữ liệu">
-          ⚙️
-        </button>
-      </div>
-    </div>
-  </header>
-
-  <main class="app-container">
-    <!-- THANH MINI DASHBOARD TRÊN CÙNG -->
-    <section class="mini-dashboard" aria-label="Thống kê hiệu suất Cold Call">
-      <!-- KPI 1: Tổng cuộc gọi hôm nay -->
-      <div class="kpi-card kpi-blue">
-        <div class="kpi-top">
-          <div>
-            <span class="kpi-label">Tổng cuộc gọi hôm nay</span>
-            <div class="kpi-value-row">
-              <strong class="kpi-value" id="kpiCallsToday">0</strong>
-              <button type="button" class="kpi-target-btn" id="btnEditDailyGoal" title="Bấm để đặt mục tiêu cuộc gọi mỗi ngày">
-                / <span id="kpiDailyGoal">100</span> mục tiêu
-              </button>
-            </div>
-          </div>
-          <div class="kpi-icon kpi-icon-blue">📞</div>
-        </div>
-        <div class="kpi-progress-track">
-          <div class="kpi-progress-fill" id="kpiCallsProgress" style="width: 0%"></div>
-        </div>
-        <div class="kpi-foot">
-          <span id="kpiTotalContacted">Đã gọi tổng: 0 / 7.445 khách</span>
-          <span id="kpiDueTodayMini" class="kpi-due-link" role="button" tabindex="0">⏰ 0 hẹn hôm nay</span>
-        </div>
-      </div>
-
-      <!-- KPI 2: Số lượng Hot Leads -->
-      <div class="kpi-card kpi-peach" data-jump-tab="hot" title="Bấm để chuyển đến trang Rất Tiềm Năng (Hot Leads)">
-        <div class="kpi-top">
-          <div>
-            <span class="kpi-label">Rất Tiềm Năng (Hot Leads)</span>
-            <div class="kpi-value-row">
-              <strong class="kpi-value" id="kpiHotLeads">0</strong>
-              <span class="kpi-unit">chờ chốt</span>
-            </div>
-          </div>
-          <div class="kpi-icon kpi-icon-peach">🔥</div>
-        </div>
-        <div class="kpi-foot">
-          <span>Tiềm năng vừa (Warm): <strong id="kpiWarmLeads">0</strong></span>
-          <span>Gọi lại sau: <strong id="kpiCallbackLeads">0</strong></span>
-        </div>
-      </div>
-
-      <!-- KPI 3: Số đơn Closed Won -->
-      <div class="kpi-card kpi-mint" data-jump-tab="won" title="Bấm để chuyển đến trang Chốt Thành Công (Closed Won)">
-        <div class="kpi-top">
-          <div>
-            <span class="kpi-label">Số đơn Closed Won</span>
-            <div class="kpi-value-row">
-              <strong class="kpi-value" id="kpiWonCount">0</strong>
-              <span class="kpi-revenue-pill" id="kpiWonRevenue">$0</span>
-            </div>
-          </div>
-          <div class="kpi-icon kpi-icon-mint">🎉</div>
-        </div>
-        <div class="kpi-foot">
-          <span>Tổng doanh thu hợp đồng đã chốt</span>
-          <span id="kpiAvgDeal">TB: $0/đơn</span>
-        </div>
-      </div>
-
-      <!-- KPI 4: Tỷ lệ chuyển đổi (Bấm mở Báo Cáo Sale & Biểu Đồ) -->
-      <div class="kpi-card kpi-coral" id="kpiConversionCard" role="button" tabindex="0" title="Bấm để mở Báo Cáo Sale Chi Tiết & Biểu Đồ Phân Tích Theo Thời Gian">
-        <div class="kpi-top">
-          <div>
-            <span class="kpi-label">Tỷ lệ chuyển đổi</span>
-            <div class="kpi-value-row">
-              <strong class="kpi-value" id="kpiConversionRate">0.0%</strong>
-              <span class="kpi-unit">chốt / đã gọi</span>
-            </div>
-          </div>
-          <div class="kpi-icon kpi-icon-coral">📈</div>
-        </div>
-        <div class="kpi-foot">
-          <span>Quan tâm (Warm+Hot+Won): <strong id="kpiInterestRate">0.0%</strong></span>
-          <span class="kpi-report-jump">📊 Xem biểu đồ →</span>
-        </div>
-      </div>
-    </section>
-
-    <!-- Banner nhắc nhở Dữ liệu mẫu Demo -->
-    <div id="demoBanner" class="demo-banner" hidden>
-      <div class="demo-banner-left">
-        <span class="demo-tag">CHẾ ĐỘ KÈM DATA MẪU</span>
-        <span>
-          Kho <strong>Trang 1</strong> đang chứa nguyên vẹn <strong>7.445 SĐT thật</strong> từ file Excel của bạn, kèm <strong><span id="demoCountText">12</span> khách hàng [MẪU]</strong> ở các Trang 2 → 6 để bạn trải nghiệm thử ngay Thông báo đẩy, Email &amp; Auto-Routing.
-        </span>
-      </div>
-      <div class="demo-banner-actions">
-        <button type="button" class="btn-demo-clear" id="btnRemoveDemoQuick">🧹 Xóa khách Mẫu (Chỉ giữ 7.445 SĐT thật)</button>
-        <button type="button" class="btn-demo-hide" id="btnHideDemoBanner" title="Ẩn thông báo này">✕</button>
-      </div>
-    </div>
-
-    <!-- THANH ĐIỀU HƯỚNG PIPELINE 7 TRANG ĐỘC LẬP (AUTO-ROUTING TABS) -->
-    <nav class="pipeline-tabs" id="pipelineTabs" aria-label="Các trang trạng thái khách hàng">
-      <button type="button" class="pipe-tab theme-raw active" data-tab="raw">
-        <span class="pipe-step">Trang 1</span>
-        <div class="pipe-main">
-          <span class="pipe-icon">🧊</span>
-          <span class="pipe-name">Kho Data Mới</span>
-          <span class="pipe-count" id="count-raw">0</span>
-        </div>
-        <span class="pipe-desc">Raw Leads • Chưa gọi lần nào</span>
-      </button>
-
-      <button type="button" class="pipe-tab theme-callback" data-tab="callback">
-        <span class="pipe-step">Trang 2</span>
-        <div class="pipe-main">
-          <span class="pipe-icon">⏰</span>
-          <span class="pipe-name">Gọi Lại Sau</span>
-          <span class="pipe-count" id="count-callback">0</span>
-        </div>
-        <span class="pipe-desc">Không bắt máy / Đang làm khách</span>
-        <span class="pipe-due-dot" id="dueDot-callback" hidden title="Có khách đến hẹn gọi trong hôm nay!"></span>
-      </button>
-
-      <button type="button" class="pipe-tab theme-low" data-tab="low">
-        <span class="pipe-step">Trang 3</span>
-        <div class="pipe-main">
-          <span class="pipe-icon">🌱</span>
-          <span class="pipe-name">Ít Tiềm Năng</span>
-          <span class="pipe-count" id="count-low">0</span>
-        </div>
-        <span class="pipe-desc">Chưa cần ngay • Chăm sóc sau</span>
-      </button>
-
-      <button type="button" class="pipe-tab theme-warm" data-tab="warm">
-        <span class="pipe-step">Trang 4</span>
-        <div class="pipe-main">
-          <span class="pipe-icon">💌</span>
-          <span class="pipe-name">Tiềm Năng Vừa</span>
-          <span class="pipe-count" id="count-warm">0</span>
-        </div>
-        <span class="pipe-desc">Quan tâm • Đã/cần gửi SMS, Email</span>
-      </button>
-
-      <button type="button" class="pipe-tab theme-hot" data-tab="hot">
-        <span class="pipe-step">Trang 5</span>
-        <div class="pipe-main">
-          <span class="pipe-icon">🔥</span>
-          <span class="pipe-name">Rất Tiềm Năng</span>
-          <span class="pipe-count" id="count-hot">0</span>
-        </div>
-        <span class="pipe-desc">Rất thích • Đàm phán chờ chốt</span>
-      </button>
-
-      <button type="button" class="pipe-tab theme-won" data-tab="won">
-        <span class="pipe-step">Trang 6</span>
-        <div class="pipe-main">
-          <span class="pipe-icon">🎉</span>
-          <span class="pipe-name">Chốt Thành Công</span>
-          <span class="pipe-count" id="count-won">0</span>
-        </div>
-        <span class="pipe-desc">Closed Won • Đã ký hợp đồng</span>
-      </button>
-
-      <button type="button" class="pipe-tab theme-lost pipe-tab-archive" data-tab="lost">
-        <span class="pipe-step">Trang phụ</span>
-        <div class="pipe-main">
-          <span class="pipe-icon">🗂️</span>
-          <span class="pipe-name">Lưu Trữ / Loại Bỏ</span>
-          <span class="pipe-count" id="count-lost">0</span>
-        </div>
-        <span class="pipe-desc">Từ chối thẳng / Sai số</span>
-      </button>
-
-      <!-- MỤC CHUYÊN BIỆT ĐỂ NHÂN VIÊN SALE VÀO XEM LẠI & FOLLOW KHÁCH CỦA MÌNH -->
-      <button type="button" class="pipe-tab theme-follow" data-tab="follow">
-        <span class="pipe-step">Góc Nhân Viên Sale</span>
-        <div class="pipe-main">
-          <span class="pipe-icon">🎯</span>
-          <span class="pipe-name">Sale Xem Lại &amp; Follow</span>
-          <span class="pipe-count" id="count-follow">0</span>
-        </div>
-        <span class="pipe-desc"> Theo dõi &amp; CSKH theo từng Sale</span>
-        <span class="pipe-due-dot" id="dueDot-follow" hidden title="Có khách của Sale đến hẹn gọi lại hôm nay!"></span>
-      </button>
-    </nav>
-
-    <!-- KHỐI BẢNG DỮ LIỆU CHÍNH + BỘ LỌC TỨC THÌ -->
-    <section class="workspace-card" id="workspaceCard">
-      <div class="stage-context-bar" id="stageContextBar">
-        <div class="stage-context-left">
-          <span class="stage-pill-badge" id="activeStageBadge">Trang 1 • Kho Data Mới</span>
-          <span class="stage-context-hint" id="activeStageHint">
-            Danh sách khách hàng chưa gọi lần nào. Khi cập nhật "Mức độ tiềm năng", khách sẽ tự động chuyển sang trang tương ứng.
+          <h1 class="brand-title">Simple CRM</h1>
+          <span class="min-sync-dot-wrap" id="dbStatusBadge" title="Trạng thái đồng bộ trực tuyến">
+            <span class="dot-live"></span>
           </span>
-        </div>
-        <div class="stage-context-right">
-          <button type="button" class="btn btn-soft-aqua" id="btnOpenAiContextBar" title="Mở Cổng Chat AI Support Trực Tiếp — Tư vấn kịch bản Cold Call, SMS, Email & hỗ trợ sử dụng CRM">
-            🤖 AI Support
-          </button>
-          <button type="button" class="btn btn-ghost" id="btnQuickOpenFollowMy" title="Mở nhanh danh sách khách hàng do bạn đang Take Care & Follow">
-            🎯 Khách Của Tôi (<span id="myFollowQuickCount">0</span>)
-          </button>
-          <button type="button" class="btn btn-power-call" id="btnStartPowerCall" title="Mở Bảng Tác Nghiệp Gọi Liên Tiếp từ khách đầu tiên của danh sách hiện tại">
-            <span>🎧 Bắt đầu Gọi Liên Tiếp</span>
-          </button>
+          <span id="autoSaveStatusPill" class="min-autosave-text" title="Tự động lưu 10 giây/lần">Auto 10s</span>
         </div>
       </div>
 
-      <!-- KHU VỰC CHUYÊN BIỆT: SALE XEM LẠI & FOLLOW KHÁCH HÀNG (Chỉ hiển thị khi ở mục Sale Xem Lại & Follow) -->
-      <div id="saleFollowHub" class="sale-follow-hub" hidden>
-        <div class="sf-top-row">
-          <div class="sf-title-block">
-            <strong>👩‍💼 Chọn Nhân Viên Sale để xem lại &amp; Follow danh sách khách đang Take Care:</strong>
-            <span>Mỗi Sale bấm vào tên mình để theo dõi lịch hẹn hôm nay, khách Hot/Warm chờ chốt và lịch sử chăm sóc.</span>
-          </div>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button type="button" class="btn btn-soft-aqua btn-xs" id="btnFollowOpenSalesReport">📊 Xem Báo Cáo &amp; Chart</button>
-            <button type="button" class="btn btn-soft-blue btn-xs" id="btnFollowManageTeam">➕ Thêm Sale / Chia Data</button>
-          </div>
-        </div>
-
-        <!-- Danh sách thẻ chọn nhanh Nhân viên Sale -->
-        <div class="sf-rep-cards" id="followRepCards"></div>
-
-        <!-- 4 Chỉ số Follow-up cá nhân của Sale đang chọn -->
-        <div class="sf-kpi-grid">
-          <div class="sf-kpi-box sf-kpi-indigo" data-fsub="active">
-            <span class="sf-kpi-lbl">📦 Khách đang Take Care</span>
-            <strong class="sf-kpi-val" id="sfTotalActive">0</strong>
-            <small id="sfTotalSub">0 chưa gọi • 0 đang chăm</small>
-          </div>
-          <div class="sf-kpi-box sf-kpi-amber" data-fsub="due_today">
-            <span class="sf-kpi-lbl">⏰ Cần gọi lại Hôm nay / Quá hẹn</span>
-            <strong class="sf-kpi-val" id="sfDueToday">0</strong>
-            <small>Được ưu tiên đẩy lên đầu bảng</small>
-          </div>
-          <div class="sf-kpi-box sf-kpi-peach" data-fsub="hot_warm">
-            <span class="sf-kpi-lbl">🔥 Khách Nóng &amp; Vừa (Hot + Warm)</span>
-            <strong class="sf-kpi-val" id="sfHotWarm">0</strong>
-            <small>Cần bám sát gửi báo giá &amp; chốt</small>
-          </div>
-          <div class="sf-kpi-box sf-kpi-mint" data-fsub="won">
-            <span class="sf-kpi-lbl">🎉 Đã Chốt Thành Công</span>
-            <strong class="sf-kpi-val" id="sfWonDeals">0</strong>
-            <small id="sfWonRevenueSub">Doanh số: $0</small>
-          </div>
-        </div>
-
-        <!-- Các nút lọc con trong chế độ Sale Follow -->
-        <div class="sf-subtabs" id="followSubTabs">
-          <button type="button" class="sf-sub-btn active" data-fsub="active">📋 Đang Follow (Tất cả đang chăm)</button>
-          <button type="button" class="sf-sub-btn" data-fsub="due_today">⏰ Hẹn gọi hôm nay</button>
-          <button type="button" class="sf-sub-btn" data-fsub="hot_warm">🔥 Nóng &amp; Vừa (Hot + Warm)</button>
-          <button type="button" class="sf-sub-btn" data-fsub="callback_low">📞 Gọi lại &amp; Chăm sau</button>
-          <button type="button" class="sf-sub-btn" data-fsub="raw_assigned">🧊 Mới giao (Chưa gọi)</button>
-          <button type="button" class="sf-sub-btn" data-fsub="won">🎉 Đã chốt đơn</button>
-          <button type="button" class="sf-sub-btn" data-fsub="lost">🗂️ Lưu trữ / Đã loại</button>
-        </div>
-      </div>
-
-      <!-- Thanh Tìm kiếm tức thì & Bộ lọc thông minh -->
-      <div class="filter-toolbar">
-        <div class="search-box">
-          <svg class="search-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+      <!-- Ô Tìm kiếm nhanh ngay giữa thanh Topbar -->
+      <div class="topbar-min-search">
+        <div class="search-box search-box-minimal">
+          <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
             <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
           </svg>
           <input
             type="text"
             id="searchInput"
-            placeholder="Tìm tức thì SĐT, Tên tiệm, Chủ tiệm, Email, Khu vực, Ghi chú... (Phím /)"
+            placeholder="Tìm nhanh SĐT, Tên tiệm, Chủ tiệm, Bang, Ghi chú... (Phím /)"
             autocomplete="off"
           />
           <button type="button" id="btnClearSearch" class="search-clear" hidden title="Xóa từ khóa">✕</button>
         </div>
+      </div>
 
-        <div class="filter-controls">
-          <select id="filterAssignee" class="filter-select filter-select-rep" title="Lọc theo Nhân viên Sale Take Care">
-            <option value="">👩‍💼 Tất cả Sale Take Care</option>
-          </select>
+      <!-- Bên phải: Giờ Mỹ thu gọn 1 dòng nhỏ + (+ Thêm SĐT) + Đồng bộ + Avatar Sale -->
+      <div class="topbar-min-right">
+        <div class="us-clocks-inline" id="usClocksBar" title="Giờ địa phương 4 múi giờ Mỹ (Giờ mở cửa tiệm Nail: 9:30 AM – 7:00 PM)">
+          <span class="clock-inline-item" id="clockET"><span class="clock-dot"></span><span class="clock-zone">ET</span> <strong class="clock-time">--:--</strong></span>
+          <span class="clock-inline-sep">·</span>
+          <span class="clock-inline-item" id="clockCT"><span class="clock-dot"></span><span class="clock-zone">CT</span> <strong class="clock-time">--:--</strong></span>
+          <span class="clock-inline-sep">·</span>
+          <span class="clock-inline-item" id="clockMT"><span class="clock-dot"></span><span class="clock-zone">MT</span> <strong class="clock-time">--:--</strong></span>
+          <span class="clock-inline-sep">·</span>
+          <span class="clock-inline-item" id="clockPT"><span class="clock-dot"></span><span class="clock-zone">PT</span> <strong class="clock-time">--:--</strong></span>
+        </div>
 
-          <select id="filterState" class="filter-select" title="Lọc theo Tiểu bang / Khu vực Mỹ">
-            <option value="">🌎 Tất cả Khu vực / Bang</option>
-          </select>
+        <button type="button" class="btn-top-primary" id="btnOpenAddLead" title="Thêm mới 1 số điện thoại khách hàng">
+          + Thêm SĐT
+        </button>
 
-          <button
-            type="button"
-            id="btnFilterOpenNow"
-            class="filter-chip-btn filter-open-now-btn"
-            title="Chỉ hiển thị các tiệm Nail Mỹ đang trong giờ mở cửa (9:30 AM – 7:00 PM giờ địa phương của từng bang)"
-          >
-            🟢 Chỉ hiện tiệm đang mở cửa (9:30 AM – 7:00 PM) <span class="chip-counter" id="filterOpenNowCount">0</span>
+        <button
+          type="button"
+          class="btn-top-neutral"
+          id="btnTopQuickSyncReload"
+          title="Đồng bộ dữ liệu mới nhất giữa tất cả các máy & CRM Nội Bộ"
+        >
+          <span class="sync-spin-icon" id="topSyncSpinIcon">🔄</span>
+          <span id="topSyncBtnLabel">Đồng bộ</span>
+        </button>
+
+        <button type="button" class="rep-avatar-btn" id="btnRepName" title="Đổi tài khoản nhân viên Sale đang làm việc">
+          <span class="rep-avatar-circle" id="repAvatarInitial">L</span>
+          <span id="repNameText">Leon</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- BỐ CỤC CHÍNH: SIDEBAR TRÁI SIÊU GỌN (THU GỌN CÒN ICON) + VÙNG LÀM VIỆC THOÁNG MẮT -->
+  <div class="app-shell-layout" id="appShellLayout">
+    <div class="sidebar-mobile-backdrop" id="sidebarMobileBackdrop" hidden></div>
+
+    <!-- SIDEBAR TRÁI SIÊU GỌN -->
+    <aside class="left-sidebar" id="appLeftSidebar" aria-label="Công cụ CRM">
+      <div class="sb-scroll">
+        <div class="sb-group">
+          <div class="sb-group-label">Công cụ Sale</div>
+          <button type="button" class="sb-item" id="btnOpenSalesReportHeader" title="Báo Cáo Sale & Biểu Đồ Phân Tích">
+            <span class="sb-icon">📊</span>
+            <span class="sb-text">Báo cáo Sale</span>
           </button>
-
-          <select id="filterTimezone" class="filter-select" title="Lọc theo Múi giờ & Giờ mở cửa tiệm Nail tại Mỹ">
-            <option value="">🕒 Tất cả 4 Múi giờ Mỹ</option>
-            <option value="OPEN_NOW">🟢 Đang mở cửa (9:30 AM – 7:00 PM giờ Mỹ)</option>
-            <option value="GOLDEN_NOW">✨ Khung giờ vàng dễ gặp chủ</option>
-            <option value="ET">Bờ Đông — ET (NY, FL, GA, PA, VA, NC...)</option>
-            <option value="CT">Miền Trung — CT (TX, IL, LA, MN...)</option>
-            <option value="MT">Miền Núi — MT (AZ, CO, UT, NM...)</option>
-            <option value="PT">Bờ Tây — PT (California, WA, OR, NV)</option>
-          </select>
-
-          <select id="filterTag" class="filter-select" title="Lọc theo Thẻ ghi chú nhanh (Quick Tags)">
-            <option value="">🏷️ Tất cả Quick Tags</option>
-          </select>
-
-          <button type="button" id="btnFilterDueToday" class="filter-chip-btn" title="Chỉ hiển thị khách có lịch hẹn gọi lại trong hôm nay hoặc quá hẹn">
-            ⏰ Hẹn hôm nay <span class="chip-counter" id="filterDueCount">0</span>
+          <button type="button" class="sb-item" id="btnOpenFulfillmentHeader" title="Mở sang CRM Vận Hành & CSKH Nội Bộ">
+            <span class="sb-icon">🚀</span>
+            <span class="sb-text">CRM Vận hành</span>
           </button>
+          <button type="button" class="sb-item" id="btnOpenInvoiceHeader" title="Tạo Invoice Chuẩn Mỹ (PDF & Ảnh)">
+            <span class="sb-icon">🧾</span>
+            <span class="sb-text">Tạo Invoice</span>
+          </button>
+          <button type="button" class="sb-item" id="btnOpenMailHeader" title="Soạn & gửi Email công ty info@simplemarketingus.com">
+            <span class="sb-icon">✉️</span>
+            <span class="sb-text">Mail Hostinger</span>
+          </button>
+          <button type="button" class="sb-item" id="btnOpenSmsTemplatesHeader" title="Bộ Mẫu Tin Nhắn SMS / Zalo 1-Chạm (Tự động lưu)">
+            <span class="sb-icon">💬</span>
+            <span class="sb-text">Mẫu SMS 1-Chạm</span>
+          </button>
+          <button type="button" class="sb-item" id="btnOpenGalleryHeader" title="Kho Ảnh Poster & Bảng giá">
+            <span class="sb-icon">🖼️</span>
+            <span class="sb-text">Kho Ảnh</span>
+            <span class="sb-count" id="galleryHeaderCount">0</span>
+          </button>
+          <button type="button" class="sb-item" id="btnOpenRecordingsHubHeader" title="Kho Ghi Âm Cuộc Gọi Chốt Mẫu & Đào Tạo">
+            <span class="sb-icon">🎧</span>
+            <span class="sb-text">Ghi âm mẫu</span>
+            <span class="sb-count" id="recordingsHeaderCount">0</span>
+          </button>
+          <button type="button" class="sb-item" id="btnOpenAiContextBar" title="Trợ lý AI Support tư vấn kịch bản chốt">
+            <span class="sb-icon">🤖</span>
+            <span class="sb-text">AI Support</span>
+          </button>
+        </div>
 
-          <select id="sortSelect" class="filter-select" title="Thứ tự sắp xếp danh sách">
-            <option value="default">↕ Ưu tiên Hẹn hôm nay + STT gốc</option>
-            <option value="recent">🕒 Mới tương tác gần nhất</option>
-            <option value="calls_asc">📞 Số lần gọi (Ít → Nhiều)</option>
-            <option value="calls_desc">📞 Số lần gọi (Nhiều → Ít)</option>
-            <option value="deal_desc">💰 Giá trị hợp đồng (Cao → Thấp)</option>
-          </select>
+        <div class="sb-divider"></div>
 
-          <button type="button" id="btnResetFilters" class="btn-reset-filter" hidden title="Xóa tất cả bộ lọc">
-            Xóa lọc
+        <div class="sb-group">
+          <div class="sb-group-label">Đội ngũ &amp; Cài đặt</div>
+          <button type="button" class="sb-item" id="btnOpenTeamModal" title="Quản lý Đội Sale & Chia Data hàng loạt">
+            <span class="sb-icon">👥</span>
+            <span class="sb-text">Đội Sale</span>
+          </button>
+          <button type="button" class="sb-item" id="btnOpenVoipSettings" title="Chọn đầu gọi VoIP mặc định (RingCentral / Zoom / tel:)">
+            <span class="sb-icon">☎️</span>
+            <span class="sb-text" id="voipHeaderLabel">Đầu gọi VoIP</span>
+          </button>
+          <button type="button" class="sb-item" id="btnOpenPushModal" title="Cài đặt Thông báo đẩy nhắc lịch gọi lại">
+            <span class="sb-icon" id="pushBellIcon">🔔</span>
+            <span class="sb-text" id="pushBtnLabel">Thông báo đẩy</span>
+            <span class="push-status-dot" id="pushStatusDot"></span>
+          </button>
+          <button type="button" class="sb-item" id="btnOpenShareModal" title="Chia sẻ Link Online & Đồng bộ Cloud">
+            <span class="sb-icon">🌐</span>
+            <span class="sb-text">Chia sẻ Link</span>
+          </button>
+        </div>
+
+        <div class="sb-divider"></div>
+
+        <div class="sb-group">
+          <div class="sb-group-label">Dữ liệu</div>
+          <button type="button" class="sb-item" id="btnOpenImport" title="Nhập file Excel / CSV khách hàng">
+            <span class="sb-icon">📥</span>
+            <span class="sb-text">Import Excel</span>
+          </button>
+          <button type="button" class="sb-item" id="btnOpenExport" title="Xuất sao lưu ra Excel (.xlsx) hoặc CSV">
+            <span class="sb-icon">📤</span>
+            <span class="sb-text">Export Sao lưu</span>
+          </button>
+          <button type="button" class="sb-item" id="btnOpenDataTools" title="Sao lưu hàng ngày & Khôi phục dữ liệu">
+            <span class="sb-icon">⚙️</span>
+            <span class="sb-text">Backup &amp; Cài đặt</span>
           </button>
         </div>
       </div>
 
-      <!-- Bảng dữ liệu chính -->
-      <div class="table-responsive">
-        <table class="crm-table">
-          <thead>
-            <tr>
-              <th class="col-stt">STT</th>
-              <th class="col-phone">Số Điện Thoại &amp; 1-Chạm</th>
-              <th class="col-salon">Tiệm Nail • Chủ Tiệm • Email</th>
-              <th class="col-region">Khu Vực &amp; Giờ Mỹ</th>
-              <th class="col-notes">Lịch Sử Gọi • Quick Tags • Nhắc Hẹn</th>
-              <th class="col-rep">👩‍💼 Sale Take Care</th>
-              <th class="col-routing">Mức Độ Tiềm Năng (Auto-Route)</th>
-            </tr>
-          </thead>
-          <tbody id="leadsTableBody"></tbody>
-        </table>
+      <div class="sb-footer">
+        <button type="button" class="sb-collapse-btn" id="btnCollapseSidebarFoot" title="Thu gọn chỉ còn biểu tượng / Mở rộng">
+          <span class="sb-icon" id="sbCollapseIcon">⇤</span>
+          <span class="sb-text">Thu gọn menu</span>
+        </button>
       </div>
+    </aside>
+
+    <!-- VÙNG NỘI DUNG CHÍNH -->
+    <main class="app-container app-main-minimal">
+      <!-- DẢI CHỈ SỐ KPI NGANG MỎNG TRÊN 1 HÀNG (CÓ NÚT ẨN / HIỆN) -->
+      <section class="slim-kpi-strip" id="slimKpiStrip" aria-label="Chỉ số nhanh trong ngày">
+        <div class="slim-kpi-items">
+          <span class="slim-kpi-item">
+            <span class="slim-kpi-lbl">📞 Gọi hôm nay:</span>
+            <strong id="kpiCallsToday">0</strong><button type="button" class="slim-goal-btn" id="btnEditDailyGoal" title="Đặt mục tiêu cuộc gọi mỗi ngày">/<span id="kpiDailyGoal">100</span></button>
+          </span>
+          <span class="slim-kpi-divider">|</span>
+          <button type="button" class="slim-kpi-item slim-kpi-btn kpi-card" data-jump-tab="hot" title="Chuyển tới danh sách Rất Tiềm Năng">
+            <span class="slim-kpi-lbl">🔥 Hot:</span>
+            <strong id="kpiHotLeads">0</strong>
+          </button>
+          <span class="slim-kpi-divider">|</span>
+          <button type="button" class="slim-kpi-item slim-kpi-btn kpi-card" data-jump-tab="won" title="Chuyển tới danh sách Chốt Thành Công">
+            <span class="slim-kpi-lbl">🎉 Chốt:</span>
+            <strong id="kpiWonCount">0</strong>
+            <span class="slim-kpi-sub">(<span id="kpiWonRevenue">$0</span>)</span>
+          </button>
+          <span class="slim-kpi-divider">|</span>
+          <button type="button" class="slim-kpi-item slim-kpi-btn" id="kpiConversionCard" title="Mở biểu đồ chuyển đổi chi tiết">
+            <span class="slim-kpi-lbl">📈 Chuyển đổi:</span>
+            <strong id="kpiConversionRate">0.0%</strong>
+          </button>
+          <span class="slim-kpi-divider">|</span>
+          <span id="kpiDueTodayMini" class="slim-kpi-due" role="button" tabindex="0" title="Lọc khách đến hẹn gọi lại hôm nay">⏰ 0 hẹn hôm nay</span>
+        </div>
+
+        <div class="slim-kpi-actions">
+          <button type="button" class="btn-slim-tool" id="btnSlimOpenReport" title="Mở bảng Báo cáo & Biểu đồ Sale">📊 Báo cáo</button>
+          <button type="button" class="btn-slim-tool" id="btnStartPowerCall" title="Mở bảng gọi liên tiếp từ dòng đầu tiên">🎧 Gọi liên tiếp</button>
+          <button type="button" class="btn-slim-hide" id="btnHideKpiStrip" title="Ẩn thanh chỉ số KPI để mở rộng tối đa bảng SĐT">Ẩn ▴</button>
+        </div>
+      </section>
+
+      <!-- Phần tử ẩn tương thích ngược để bảo toàn 100% logic thống kê cũ -->
+      <div hidden aria-hidden="true">
+        <div id="kpiCallsProgress"></div>
+        <span id="kpiTotalContacted"></span>
+        <span id="kpiWarmLeads">0</span>
+        <span id="kpiCallbackLeads">0</span>
+        <span id="kpiAvgDeal"></span>
+        <span id="kpiInterestRate"></span>
+        <div id="demoBanner"><span id="demoCountText">0</span><button type="button" id="btnRemoveDemoQuick"></button><button type="button" id="btnHideDemoBanner"></button></div>
+        <span id="activeStageBadge"></span>
+        <span id="activeStageHint"></span>
+        <button type="button" id="btnQuickOpenFollowMy"><span id="myFollowQuickCount">0</span></button>
+      </div>
+
+      <!-- KHỐI BẢNG DỮ LIỆU CHÍNH + TAB NGANG TINH GỌN KIỂU NOTION -->
+      <section class="workspace-card workspace-minimal" id="workspaceCard">
+        <!-- 1 HÀNG TAB NGANG GỌN GÀNG: Icon + Tên ngắn + Số lượng (Hover hiện tooltip chi tiết) -->
+        <div class="pipeline-tabs-row">
+          <nav class="pipeline-tabs pipeline-tabs-minimal" id="pipelineTabs" aria-label="Trạng thái khách hàng">
+            <button type="button" class="pipe-tab active" data-tab="raw" title="Trang 1: Kho Data Mới • Khách chưa gọi lần nào">
+              <span class="pipe-icon">🧊</span>
+              <span class="pipe-name">Kho mới</span>
+              <span class="pipe-count" id="count-raw">0</span>
+            </button>
+
+            <button type="button" class="pipe-tab" data-tab="callback" title="Trang 2: Gọi Lại Sau • Không bắt máy hoặc đang bận làm khách">
+              <span class="pipe-icon">⏰</span>
+              <span class="pipe-name">Gọi lại</span>
+              <span class="pipe-count" id="count-callback">0</span>
+              <span class="pipe-due-dot" id="dueDot-callback" hidden></span>
+            </button>
+
+            <button type="button" class="pipe-tab" data-tab="low" title="Trang 3: Ít Tiềm Năng • Chưa cần ngay, lưu chăm sóc sau">
+              <span class="pipe-icon">🌱</span>
+              <span class="pipe-name">Ít TN</span>
+              <span class="pipe-count" id="count-low">0</span>
+            </button>
+
+            <button type="button" class="pipe-tab" data-tab="warm" title="Trang 4: Tiềm Năng Vừa • Quan tâm, cần gửi thêm SMS / Email bảng giá">
+              <span class="pipe-icon">💌</span>
+              <span class="pipe-name">Tiềm năng vừa</span>
+              <span class="pipe-count" id="count-warm">0</span>
+            </button>
+
+            <button type="button" class="pipe-tab" data-tab="hot" title="Trang 5: Rất Tiềm Năng (Hot) • Rất thích dịch vụ, đang đàm phán chờ chốt">
+              <span class="pipe-icon">🔥</span>
+              <span class="pipe-name">Rất TN</span>
+              <span class="pipe-count" id="count-hot">0</span>
+            </button>
+
+            <button type="button" class="pipe-tab" data-tab="won" title="Trang 6: Chốt Thành Công (Closed Won) • Đã ký hợp đồng & đồng bộ Vận Hành">
+              <span class="pipe-icon">🎉</span>
+              <span class="pipe-name">Chốt</span>
+              <span class="pipe-count" id="count-won">0</span>
+            </button>
+
+            <button type="button" class="pipe-tab" data-tab="lost" title="Trang phụ: Lưu Trữ / Loại Bỏ • Khách từ chối thẳng hoặc sai số">
+              <span class="pipe-icon">🗂️</span>
+              <span class="pipe-name">Lưu trữ</span>
+              <span class="pipe-count" id="count-lost">0</span>
+            </button>
+
+            <button type="button" class="pipe-tab" data-tab="follow" title="Danh sách khách hàng do bạn / từng nhân viên Sale đang phụ trách & theo dõi">
+              <span class="pipe-icon">🎯</span>
+              <span class="pipe-name">Của tôi</span>
+              <span class="pipe-count" id="count-follow">0</span>
+              <span class="pipe-due-dot" id="dueDot-follow" hidden></span>
+            </button>
+          </nav>
+
+          <button type="button" class="btn-show-kpi-pill" id="btnShowKpiStrip" hidden title="Hiện lại dải chỉ số KPI">
+            📊 Hiện KPI ▾
+          </button>
+        </div>
+
+        <!-- KHU VỰC CHUYÊN BIỆT: SALE XEM LẠI & FOLLOW KHÁCH HÀNG (Chỉ hiển thị khi ở mục Của tôi) -->
+        <div id="saleFollowHub" class="sale-follow-hub" hidden>
+          <div class="sf-top-row">
+            <div class="sf-title-block">
+              <strong>Theo dõi khách theo từng Sale phụ trách</strong>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-ghost btn-xs" id="btnFollowOpenSalesReport">📊 Báo cáo</button>
+              <button type="button" class="btn btn-ghost btn-xs" id="btnFollowManageTeam">+ Thêm Sale / Chia Data</button>
+            </div>
+          </div>
+
+          <div class="sf-rep-cards" id="followRepCards"></div>
+
+          <div class="sf-kpi-grid" hidden>
+            <div class="sf-kpi-box" data-fsub="active"><strong id="sfTotalActive">0</strong><small id="sfTotalSub"></small></div>
+            <div class="sf-kpi-box" data-fsub="due_today"><strong id="sfDueToday">0</strong></div>
+            <div class="sf-kpi-box" data-fsub="hot_warm"><strong id="sfHotWarm">0</strong></div>
+            <div class="sf-kpi-box" data-fsub="won"><strong id="sfWonDeals">0</strong><small id="sfWonRevenueSub"></small></div>
+          </div>
+
+          <div class="sf-subtabs" id="followSubTabs">
+            <button type="button" class="sf-sub-btn active" data-fsub="active">Tất cả đang chăm</button>
+            <button type="button" class="sf-sub-btn" data-fsub="due_today">⏰ Hẹn hôm nay</button>
+            <button type="button" class="sf-sub-btn" data-fsub="hot_warm">🔥 Hot &amp; Warm</button>
+            <button type="button" class="sf-sub-btn" data-fsub="callback_low">📞 Gọi lại &amp; Ít TN</button>
+            <button type="button" class="sf-sub-btn" data-fsub="raw_assigned">🧊 Mới giao</button>
+            <button type="button" class="sf-sub-btn" data-fsub="won">🎉 Đã chốt</button>
+            <button type="button" class="sf-sub-btn" data-fsub="lost">🗂️ Lưu trữ</button>
+          </div>
+        </div>
+
+        <!-- Thanh Bộ Lọc Mỏng Gọn (Nút phụ nền trắng viền xám nhạt) -->
+        <div class="filter-toolbar filter-toolbar-minimal">
+          <div class="filter-controls filter-controls-minimal">
+            <button
+              type="button"
+              id="btnFilterOpenNow"
+              class="filter-chip-btn filter-open-now-btn"
+              title="Chỉ hiển thị tiệm Nail Mỹ đang trong giờ mở cửa (9:30 AM – 7:00 PM giờ địa phương từng bang)"
+            >
+              🟢 Đang mở cửa (9:30–19:00) <span class="chip-counter" id="filterOpenNowCount">0</span>
+            </button>
+
+            <button type="button" id="btnFilterDueToday" class="filter-chip-btn" title="Chỉ hiển thị khách có lịch hẹn gọi lại hôm nay hoặc quá hẹn">
+              ⏰ Hẹn hôm nay <span class="chip-counter" id="filterDueCount">0</span>
+            </button>
+
+            <select id="filterAssignee" class="filter-select" title="Lọc theo Sale phụ trách">
+              <option value="">Sale: Tất cả</option>
+            </select>
+
+            <select id="filterState" class="filter-select" title="Lọc theo Tiểu bang Mỹ">
+              <option value="">Bang: Tất cả</option>
+            </select>
+
+            <select id="filterTimezone" class="filter-select" title="Lọc theo Múi giờ Mỹ">
+              <option value="">Múi giờ: Tất cả</option>
+              <option value="OPEN_NOW">🟢 Đang mở (9:30–19:00)</option>
+              <option value="GOLDEN_NOW">✨ Giờ vàng dễ gặp chủ</option>
+              <option value="ET">Bờ Đông (ET)</option>
+              <option value="CT">Miền Trung (CT)</option>
+              <option value="MT">Miền Núi (MT)</option>
+              <option value="PT">Bờ Tây / Cali (PT)</option>
+            </select>
+
+            <select id="filterTag" class="filter-select" title="Lọc theo Quick Tags">
+              <option value="">Thẻ: Tất cả</option>
+            </select>
+
+            <select id="sortSelect" class="filter-select" title="Sắp xếp danh sách">
+              <option value="default">↕ Sắp xếp: Mặc định</option>
+              <option value="recent">Mới tương tác</option>
+              <option value="calls_asc">Số lần gọi (Ít → Nhiều)</option>
+              <option value="calls_desc">Số lần gọi (Nhiều → Ít)</option>
+              <option value="deal_desc">Giá trị HĐ (Cao → Thấp)</option>
+            </select>
+
+            <button type="button" id="btnResetFilters" class="btn-reset-filter" hidden title="Xóa tất cả bộ lọc">
+              ✕ Xóa lọc
+            </button>
+          </div>
+        </div>
+
+        <!-- BẢNG DANH SÁCH SĐT TỐI GIẢN ĐÚNG 5 CỘT THOÁNG MẮT (Bấm vào dòng mở chi tiết) -->
+        <div class="table-responsive">
+          <table class="crm-table crm-table-minimal">
+            <thead>
+              <tr>
+                <th class="col-min-phone">SĐT &amp; Tiệm</th>
+                <th class="col-min-region">Khu vực &amp; Giờ Mỹ</th>
+                <th class="col-min-notes">Ghi chú gần nhất</th>
+                <th class="col-min-rep">Sale</th>
+                <th class="col-min-actions">Trạng thái &amp; Nút Gọi</th>
+              </tr>
+            </thead>
+            <tbody id="leadsTableBody"></tbody>
+          </table>
+        </div>
 
       <!-- Empty State -->
       <div id="emptyState" class="empty-state" hidden>
@@ -533,6 +448,7 @@
       </footer>
     </section>
   </main>
+  </div><!-- /.app-shell-layout -->
 
   <!-- SLIDE-OVER DRAWER: BẢNG TÁC NGHIỆP COLD CALL & GHI CHÚ THÔNG TIN KHÁCH HÀNG -->
   <div id="drawerBackdrop" class="drawer-backdrop" hidden></div>
@@ -2299,18 +2215,18 @@
   <!-- Scripts -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=20261231sms2"></script>
-  <script src="js/mail-config.js?v=20261231sms2"></script>
+  <script src="js/firebase-config.js?v=20261231min2"></script>
+  <script src="js/mail-config.js?v=20261231min2"></script>
   <script src="js/xlsx.full.min.js"></script>
-  <script src="js/us-area-codes.js?v=20261231sms2"></script>
+  <script src="js/us-area-codes.js?v=20261231min2"></script>
   <script src="js/seed-phones.js"></script>
-  <script src="js/db.js?v=20261231sms2"></script>
-  <script src="js/push-reminder.js?v=20261231sms2"></script>
-  <script src="js/sales-knowledge.js?v=20261231sms2"></script>
-  <script src="js/ai-support.js?v=20261231sms2"></script>
-  <script src="js/fulfillment-bridge.js?v=20261231sms2"></script>
-  <script src="js/sales-report.js?v=20261231sms2"></script>
-  <script src="js/sales-power-tools.js?v=20261231sms2"></script>
-  <script src="js/app.js?v=20261231sms2"></script>
+  <script src="js/db.js?v=20261231min2"></script>
+  <script src="js/push-reminder.js?v=20261231min2"></script>
+  <script src="js/sales-knowledge.js?v=20261231min2"></script>
+  <script src="js/ai-support.js?v=20261231min2"></script>
+  <script src="js/fulfillment-bridge.js?v=20261231min2"></script>
+  <script src="js/sales-report.js?v=20261231min2"></script>
+  <script src="js/sales-power-tools.js?v=20261231min2"></script>
+  <script src="js/app.js?v=20261231min2"></script>
 </body>
 </html>

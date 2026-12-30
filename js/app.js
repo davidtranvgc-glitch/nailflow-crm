@@ -13,65 +13,65 @@
       key: "raw",
       step: "Trang 1",
       name: "Kho Data Mới",
-      shortName: "Kho Data Mới",
+      shortName: "Kho mới",
       icon: "🧊",
-      hint: "Danh sách khách chưa gọi lần nào. Ngay khi chọn Mức độ tiềm năng mới, khách sẽ tự động chuyển sang trang tương ứng."
+      hint: "Danh sách khách chưa gọi lần nào."
     },
     callback: {
       key: "callback",
       step: "Trang 2",
       name: "Gọi Lại Sau",
-      shortName: "Gọi Lại Sau",
+      shortName: "Gọi lại",
       icon: "⏰",
-      hint: "Khách không bắt máy hoặc đang bận làm khách. Khách hẹn gọi lại sẽ tự động bắn Thông báo đẩy khi đến giờ và đẩy lên đầu danh sách."
+      hint: "Khách không bắt máy hoặc đang bận làm khách."
     },
     low: {
       key: "low",
       step: "Trang 3",
       name: "Ít Tiềm Năng",
-      shortName: "Ít Tiềm Năng",
+      shortName: "Ít TN",
       icon: "🌱",
-      hint: "Chủ tiệm đã nghe máy nhưng chưa có nhu cầu ngay hoặc còn hợp đồng bên khác — lưu trữ để nuôi dưỡng chăm sóc định kỳ."
+      hint: "Chủ tiệm chưa có nhu cầu ngay — lưu chăm sóc định kỳ."
     },
     warm: {
       key: "warm",
       step: "Trang 4",
       name: "Tiềm Năng Vừa",
-      shortName: "Tiềm Năng Vừa",
+      shortName: "Tiềm năng vừa",
       icon: "💌",
-      hint: "Chủ tiệm có quan tâm, yêu cầu gửi thêm thông tin / bảng giá / demo qua SMS, Email hoặc Zalo."
+      hint: "Chủ tiệm quan tâm, yêu cầu gửi thêm thông tin qua SMS / Email."
     },
     hot: {
       key: "hot",
       step: "Trang 5",
       name: "Rất Tiềm Năng",
-      shortName: "Rất Tiềm Năng",
+      shortName: "Rất TN",
       icon: "🔥",
-      hint: "Hot Leads! Chủ tiệm rất thích sản phẩm/dịch vụ, đang đàm phán giá hoặc chờ thanh toán chốt đơn."
+      hint: "Chủ tiệm rất thích dịch vụ, đang đàm phán chờ chốt."
     },
     won: {
       key: "won",
       step: "Trang 6",
-      name: "Chốt Thành Công 🎉",
-      shortName: "Chốt Thành Công",
+      name: "Chốt Thành Công",
+      shortName: "Chốt",
       icon: "🎉",
-      hint: "Khách hàng đã ký hợp đồng / mua hàng thành công! Quản lý tổng giá trị hợp đồng và gói dịch vụ đã chốt."
+      hint: "Khách hàng đã ký hợp đồng thành công."
     },
     lost: {
       key: "lost",
       step: "Trang phụ",
       name: "Lưu Trữ / Loại Bỏ",
-      shortName: "Lưu Trữ / Sai Số",
+      shortName: "Lưu trữ",
       icon: "🗂️",
-      hint: "Khách từ chối thẳng, đã sang tiệm nghỉ nghề hoặc số điện thoại không tồn tại — tách riêng để làm sạch danh sách gọi."
+      hint: "Khách từ chối thẳng hoặc sai số."
     },
     follow: {
       key: "follow",
-      step: "Góc Nhân Viên Sale",
-      name: "Sale Xem Lại & Follow",
-      shortName: "Sale Xem Lại & Follow",
+      step: "Của tôi",
+      name: "Khách Của Tôi",
+      shortName: "Của tôi",
       icon: "🎯",
-      hint: "Không gian làm việc riêng của từng nhân viên Sale: Xem lại toàn bộ khách đang Take Care, ưu tiên lịch hẹn hôm nay và bám sát khách Hot/Warm chờ chốt."
+      hint: "Danh sách khách hàng do từng Sale đang phụ trách & theo dõi."
     }
   };
 
@@ -676,7 +676,7 @@
 
     const sortedStates = Object.keys(stateCounts).sort((a, b) => stateCounts[b] - stateCounts[a]);
     const prevState = state.filterState;
-    let stateHtml = `<option value="">🌎 Tất cả Khu vực / Bang (${state.allLeads.length.toLocaleString("vi-VN")})</option>`;
+    let stateHtml = `<option value="">Bang: Tất cả (${state.allLeads.length.toLocaleString("vi-VN")})</option>`;
     for (const sc of sortedStates) {
       const lbl = stateLabels[sc] && stateLabels[sc] !== sc ? `${sc} — ${stateLabels[sc]}` : sc;
       stateHtml += `<option value="${escapeHtml(sc)}">${escapeHtml(lbl)} (${stateCounts[sc].toLocaleString("vi-VN")})</option>`;
@@ -685,7 +685,7 @@
     el.filterState.value = prevState;
 
     const prevTag = state.filterTag;
-    let tagHtml = `<option value="">🏷️ Tất cả Quick Tags</option>`;
+    let tagHtml = `<option value="">Thẻ: Tất cả</option>`;
     for (const t of tagSet) {
       tagHtml += `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`;
     }
@@ -697,17 +697,21 @@
 
   function populateSalesRepSelects() {
     const curRep = window.NailCRMDB.getRepName();
+    const avatarEl = document.getElementById("repAvatarInitial");
+    if (avatarEl) {
+      avatarEl.textContent = ((curRep || "L").trim().charAt(0) || "L").toUpperCase();
+    }
     const metrics = computeSalesTeamMetrics();
     const { team, byRep, unassignedTotal } = metrics;
 
     if (el.filterAssignee) {
       const prevAssignee = state.filterAssignee;
-      let repFilterHtml = `<option value="">👩‍💼 Tất cả Sale Take Care</option>`;
-      repFilterHtml += `<option value="__UNASSIGNED__">⚪ Chưa gán Sale (${unassignedTotal.toLocaleString("vi-VN")})</option>`;
+      let repFilterHtml = `<option value="">Sale: Tất cả</option>`;
+      repFilterHtml += `<option value="__UNASSIGNED__">Chưa gán (${unassignedTotal.toLocaleString("vi-VN")})</option>`;
       for (const rep of team) {
         const cnt = byRep[rep] ? byRep[rep].totalAssigned : 0;
         const meTag = rep === curRep ? " (Tôi)" : "";
-        repFilterHtml += `<option value="${escapeHtml(rep)}">👩‍💼 ${escapeHtml(rep)}${meTag} (${cnt.toLocaleString("vi-VN")})</option>`;
+        repFilterHtml += `<option value="${escapeHtml(rep)}">${escapeHtml(rep)}${meTag} (${cnt.toLocaleString("vi-VN")})</option>`;
       }
       el.filterAssignee.innerHTML = repFilterHtml;
       if (prevAssignee === "__UNASSIGNED__" || team.includes(prevAssignee)) {
@@ -1062,189 +1066,129 @@
       const timeInfo = window.NailAreaEngine.getLocalTimeStatus(area.ianaTz, now);
       const fStatus = l._followUpStatus || formatShortFollowUp(l.followUpAt, now);
 
-      const trClasses = [];
+      const trClasses = ["min-lead-row"];
       if (state.activeDrawerLeadId === l.id) trClasses.push("is-active-drawer");
       if (fStatus.type === "today") trClasses.push("is-due-today");
       if (fStatus.type === "overdue") trClasses.push("is-overdue");
 
-      const sttDisplay = l.isDemo
-        ? `<div class="stt-num">#MẪU</div><span class="demo-mini-badge">DEMO</span>`
-        : `<div class="stt-num">#${l.orderIndex}</div>`;
+      // Cột 1: SĐT & Tiệm (SĐT to, đậm rõ nét; không lặp chữ nhắc trống khi chưa có tên tiệm)
+      const sttBadge = `<span class="min-stt">#${l.orderIndex}</span>`;
+      let salonSubLine = "";
+      if (l.salonName || l.ownerName) {
+        const sPart = l.salonName
+          ? `<button type="button" class="inline-edit-trigger min-salon-text" data-action="inline-edit" data-field="salonName" data-id="${escapeHtml(l.id)}" title="Bấm để sửa nhanh Tên tiệm">${escapeHtml(l.salonName)}</button>`
+          : `<button type="button" class="inline-edit-trigger min-add-hover" data-action="inline-edit" data-field="salonName" data-id="${escapeHtml(l.id)}">+ Tên tiệm</button>`;
+        const oPart = l.ownerName
+          ? `<span class="min-sep-dot">·</span><button type="button" class="inline-edit-trigger min-owner-text" data-action="inline-edit" data-field="ownerName" data-id="${escapeHtml(l.id)}" title="Bấm để sửa nhanh Tên chủ">${escapeHtml(l.ownerName)}</button>`
+          : "";
+        salonSubLine = `<div class="min-salon-line">${sPart}${oPart}</div>`;
+      } else {
+        salonSubLine = `<div class="min-salon-line is-empty"><button type="button" class="inline-edit-trigger min-add-hover" data-action="inline-edit" data-field="salonName" data-id="${escapeHtml(l.id)}">+ Thêm tên tiệm</button></div>`;
+      }
 
-      const salonHtml = l.salonName
-        ? `<span class="salon-name-text">${escapeHtml(l.salonName)}</span>`
-        : `<span class="salon-placeholder">+ Nhập tên tiệm Nail...</span>`;
-
-      const ownerHtml = l.ownerName
-        ? `<span class="owner-name-text">👤 ${escapeHtml(l.ownerName)}</span>`
-        : `<span class="salon-placeholder">+ Tên chủ tiệm...</span>`;
-
-      const emailHtml = l.email
-        ? `<span class="email-name-text">✉️ ${escapeHtml(l.email)}</span>`
-        : `<span class="salon-placeholder">+ Email khách hàng...</span>`;
-
-      const mailtoQuickBtn = l.email
-        ? `<button type="button" class="btn-row-hostinger" data-action="open-hostinger-mail" data-id="${escapeHtml(l.id)}" title="Soạn & gửi Mail Hostinger (info@simplemarketingus.com) tới ${escapeHtml(l.email)}">✉️ Gửi</button>`
-        : "";
-
-      const stateClass = area.isKnown ? "state-pill" : "state-pill unknown";
+      // Cột 2: Khu vực & Giờ Mỹ (Nhãn giờ nhỏ & nhạt hơn 1 tông)
       const regionText = l.region || area.regionName;
+      const tzStateWord = timeInfo.isOpenNow
+        ? "Đang mở"
+        : (timeInfo.status === "early" ? "Sắp mở" : "Đóng cửa");
+      const tzDotClass = timeInfo.isOpenNow
+        ? "is-open"
+        : (timeInfo.status === "early" ? "is-early" : "is-closed");
 
-      let metaBadges = "";
-      if (state.activeTab === "follow") {
-        const stInfo = STAGES[l.status] || STAGES.raw;
-        metaBadges += `<span class="inline-stage-tag stage-badge st-${stInfo.key}">${stInfo.icon} ${escapeHtml(stInfo.shortName)}</span>`;
-      }
-      if (fStatus.type !== "none") {
-        metaBadges += `<span class="due-badge ${fStatus.type}">${escapeHtml(fStatus.label)}</span>`;
-      }
-      metaBadges += `<span class="call-count-mini ${l.callCount > 0 ? "called" : ""}">📞 ${l.callCount} lần</span>`;
-
-      if (Array.isArray(l.tags) && l.tags.length > 0) {
-        const showTags = l.tags.slice(0, 3);
-        for (const tg of showTags) {
-          metaBadges += `<span class="tag-mini">${escapeHtml(tg)}</span>`;
-        }
-        if (l.tags.length > 3) {
-          metaBadges += `<span class="tag-mini">+${l.tags.length - 3}</span>`;
-        }
-      }
-
-      let dealBanner = "";
+      // Cột 3: Ghi chú gần nhất (Ẩn chữ "Chưa có ghi chú cuộc gọi" & "0 lần", chỉ hiện dấu — nhẹ khi trống)
+      const noteParts = [];
       if (l.status === "won" && (l.dealValue > 0 || l.dealPackage)) {
         const fulfillHtml = window.NailFulfillmentBridge
           ? window.NailFulfillmentBridge.renderFulfillmentBadgeHtml(l, true)
           : "";
-        dealBanner = `<div class="deal-won-banner">💰 ${formatCurrencyUSD(l.dealValue)} ${l.dealPackage ? "• " + escapeHtml(l.dealPackage) : ""}</div>${fulfillHtml}`;
+        noteParts.push(`<div class="min-won-line">🎉 <strong>${formatCurrencyUSD(l.dealValue)}</strong>${l.dealPackage ? " · " + escapeHtml(l.dealPackage) : ""}</div>${fulfillHtml}`);
       }
-
-      let notePreview = "";
+      if (fStatus.type !== "none") {
+        noteParts.push(`<span class="min-due-tag ${fStatus.type}">${escapeHtml(fStatus.label)}</span>`);
+      }
       if (Array.isArray(l.callLogs) && l.callLogs.length > 0) {
         const latest = l.callLogs[0];
-        const byWho = latest.by ? ` • ${latest.by}` : "";
-        notePreview = `<div class="latest-note-preview"><span class="latest-note-time">[${formatDateTimeVN(latest.at)}${escapeHtml(byWho)}]</span>${escapeHtml(latest.note)}</div>`;
-      } else {
-        notePreview = `<div class="no-note-hint">Chưa có ghi chú cuộc gọi</div>`;
+        const callMeta = `${formatDateTimeVN(latest.at)}${l.callCount > 0 ? " · " + l.callCount + " lần gọi" : ""}`;
+        noteParts.push(`<div class="min-note-text">${escapeHtml(latest.note)}</div><div class="min-note-meta">${escapeHtml(callMeta)}</div>`);
+      } else if (Array.isArray(l.tags) && l.tags.length > 0) {
+        noteParts.push(`<div class="min-tags-only">${escapeHtml(l.tags.slice(0, 3).join(" · "))}</div>`);
       }
 
-      let repOptionsHtml = `<option value="" ${!l.assignedTo ? "selected" : ""}>⚪ Chưa gán Sale</option>`;
+      const col3Html = noteParts.length > 0
+        ? noteParts.join("")
+        : `<span class="min-dash-empty">—</span>`;
+
+      // Cột 4: Sale phụ trách
+      let repOptionsHtml = `<option value="" ${!l.assignedTo ? "selected" : ""}>—</option>`;
       for (const rep of teamList) {
         const isSel = l.assignedTo === rep ? "selected" : "";
-        repOptionsHtml += `<option value="${escapeHtml(rep)}" ${isSel}>👩‍💼 ${escapeHtml(rep)}</option>`;
+        repOptionsHtml += `<option value="${escapeHtml(rep)}" ${isSel}>${escapeHtml(rep)}</option>`;
       }
-      repOptionsHtml += `<option value="__ADD_NEW_REP__">➕ Thêm Sale mới...</option>`;
+      repOptionsHtml += `<option value="__ADD_NEW_REP__">+ Thêm Sale...</option>`;
 
       const repSelectClass = !l.assignedTo
-        ? "rep-assign-select"
-        : (l.assignedTo === curRep ? "rep-assign-select has-rep is-me" : "rep-assign-select has-rep");
+        ? "min-rep-select is-unassigned"
+        : (l.assignedTo === curRep ? "min-rep-select is-assigned is-me" : "min-rep-select is-assigned");
 
-      const repQuickBtnHtml = !l.assignedTo
-        ? `<button type="button" class="btn-claim-lead" data-action="claim-lead" data-id="${escapeHtml(l.id)}" title="Nhận Take Care & Follow khách hàng này">🙋 Tôi nhận</button>`
-        : (state.activeTab !== "follow"
-          ? `<button type="button" class="btn-claim-lead" data-action="jump-rep-follow" data-rep="${escapeHtml(l.assignedTo)}" title="Mở danh sách khách hàng Follow của ${escapeHtml(l.assignedTo)}">🎯 Xem Follow →</button>`
-          : "");
-
+      // Cột 5: Trạng thái & Nút Gọi (Chỉ nút Gọi có màu xanh thương hiệu rõ ràng)
       let stageOptions = "";
       for (const sk of STAGE_ORDER) {
         const scfg = STAGES[sk];
         const sel = l.status === sk ? "selected" : "";
-        stageOptions += `<option value="${sk}" ${sel}>${scfg.icon} ${escapeHtml(scfg.shortName)}</option>`;
+        stageOptions += `<option value="${sk}" ${sel}>${escapeHtml(scfg.shortName)}</option>`;
       }
 
-      const wonExtraActionsHtml = l.status === "won"
-        ? `
-                <button type="button" class="btn-row-reset-won" data-action="reset-won-to-raw" data-id="${escapeHtml(l.id)}" title="Khách đổi ý: Đưa về lại Kho Data Mới & tự động gỡ khỏi CRM Nội Bộ">
-                  ↩ Về Mới
-                </button>
-                <button type="button" class="btn-row-delete-ticket" data-action="delete-ticket" data-id="${escapeHtml(l.id)}" title="Xóa hẳn ticket này khỏi CRM & tự động gỡ khỏi CRM Nội Bộ">
-                  🗑️ Xóa Ticket
-                </button>`
+      const callHref = window.SimpleCRMSalesPowerTools
+        ? window.SimpleCRMSalesPowerTools.buildVoipCallHref(l.phone)
+        : `tel:+1${l.phone}`;
+
+      const wonExtraBtns = l.status === "won"
+        ? `<button type="button" class="btn-min-sub" data-action="reset-won-to-raw" data-id="${escapeHtml(l.id)}" title="Đưa khách về lại Kho mới & gỡ khỏi CRM Nội Bộ">↩</button><button type="button" class="btn-min-sub is-danger-hover" data-action="delete-ticket" data-id="${escapeHtml(l.id)}" title="Xóa ticket">🗑️</button>`
         : "";
 
       rowsHtml.push(`
-        <tr data-id="${escapeHtml(l.id)}" class="${trClasses.join(" ")}">
-          <td>${sttDisplay}</td>
-          <td>
-            <div class="phone-cell-wrap">
-              <div class="phone-main-line">
-                <span class="phone-formatted">${escapeHtml(l._formattedPhone)}</span>
-                <span class="phone-raw-sub">${escapeHtml(l.phone)}</span>
-              </div>
-              <div class="one-touch-btns">
-                <a href="${escapeHtml(window.SimpleCRMSalesPowerTools ? window.SimpleCRMSalesPowerTools.buildVoipCallHref(l.phone) : "tel:+1" + l.phone)}" class="ot-btn ot-call" data-action="call" data-id="${escapeHtml(l.id)}" title="Bấm gọi 1 chạm qua ứng dụng VoIP / RingCentral đã chọn & mở bảng ghi chú">
-                  📞 Gọi
-                </a>
-                <button type="button" class="ot-btn ot-copy" data-action="copy10" data-phone="${escapeHtml(l.phone)}" title="Copy nhanh 10 chữ số (${escapeHtml(l.phone)})">
-                  📋 Copy
-                </button>
-                <button type="button" class="ot-btn ot-copy" data-action="copyPlus1" data-phone="+1${escapeHtml(l.phone)}" title="Copy kèm mã Mỹ +1${escapeHtml(l.phone)}">
-                  +1
-                </button>
-                <button type="button" class="ot-btn ot-sms" data-action="quick-sms" data-id="${escapeHtml(l.id)}" title="Mở Bộ Mẫu Tin Nhắn SMS / Zalo 1-Chạm tự điền Tên tiệm & Chủ tiệm kèm Kho Ảnh">
-                  💬 SMS
-                </button>
-              </div>
+        <tr data-id="${escapeHtml(l.id)}" class="${trClasses.join(" ")}" title="Bấm vào dòng để mở chi tiết khách hàng, lịch sử gọi, Email & AI gợi ý">
+          <td class="td-min-phone">
+            <div class="min-phone-top">
+              <span class="min-phone-main">${escapeHtml(l._formattedPhone)}</span>
+              ${sttBadge}
+              <span class="min-copy-group">
+                <button type="button" class="min-copy-pill" data-action="copy10" data-phone="${escapeHtml(l.phone)}" title="Copy 10 số (${escapeHtml(l.phone)})">Copy</button>
+                <button type="button" class="min-copy-pill" data-action="copyPlus1" data-phone="+1${escapeHtml(l.phone)}" title="Copy +1${escapeHtml(l.phone)}">+1</button>
+              </span>
+            </div>
+            ${salonSubLine}
+          </td>
+          <td class="td-min-region">
+            <div class="min-region-main">
+              <span class="min-state-badge">${escapeHtml(l.stateCode || area.stateCode)}</span>
+              <span class="min-region-label" title="${escapeHtml(regionText)}">${escapeHtml(regionText)}</span>
+            </div>
+            <div class="min-tz-sub">
+              <span class="min-tz-dot ${tzDotClass}"></span>
+              <span>${timeInfo.timeText} (${area.tzShort}) · ${tzStateWord}</span>
             </div>
           </td>
-          <td>
-            <div class="salon-cell">
-              <button type="button" class="inline-edit-trigger" data-action="inline-edit" data-field="salonName" data-id="${escapeHtml(l.id)}" title="Bấm để sửa nhanh Tên tiệm Nail">
-                ${salonHtml}
-              </button>
-              <button type="button" class="inline-edit-trigger" data-action="inline-edit" data-field="ownerName" data-id="${escapeHtml(l.id)}" title="Bấm để sửa nhanh Tên chủ tiệm">
-                ${ownerHtml}
-              </button>
-              <div class="email-cell-row">
-                <button type="button" class="inline-edit-trigger" data-action="inline-edit" data-field="email" data-id="${escapeHtml(l.id)}" title="Bấm để nhập / sửa nhanh Email khách hàng">
-                  ${emailHtml}
-                </button>
-                ${mailtoQuickBtn}
-              </div>
-            </div>
+          <td class="td-min-notes">
+            <div class="min-notes-wrap">${col3Html}</div>
           </td>
-          <td>
-            <div class="region-cell">
-              <div class="region-top">
-                <span class="${stateClass}">${escapeHtml(l.stateCode || area.stateCode)}</span>
-                <span class="region-name" title="${escapeHtml(regionText)}">${escapeHtml(regionText)}</span>
-              </div>
-              <div class="tz-badge">
-                <span class="tz-dot ${timeInfo.status}"></span>
-                <span>${timeInfo.timeText} (${area.tzShort}) • ${timeInfo.label}</span>
-              </div>
-            </div>
+          <td class="td-min-rep">
+            <select class="${repSelectClass}" data-action="assign-rep" data-id="${escapeHtml(l.id)}" aria-label="Sale phụ trách">
+              ${repOptionsHtml}
+            </select>
           </td>
-          <td>
-            <div class="notes-cell">
-              ${dealBanner}
-              <div class="notes-meta-row">${metaBadges}</div>
-              ${notePreview}
-            </div>
-          </td>
-          <td>
-            <div class="rep-cell">
-              <select class="${repSelectClass}" data-action="assign-rep" data-id="${escapeHtml(l.id)}" aria-label="Chọn nhân viên Sale Take Care">
-                ${repOptionsHtml}
-              </select>
-              ${repQuickBtnHtml}
-            </div>
-          </td>
-          <td>
-            <div class="routing-cell">
-              <select class="stage-select st-${l.status}" data-action="route-select" data-id="${escapeHtml(l.id)}" aria-label="Cập nhật mức độ tiềm năng">
+          <td class="td-min-actions">
+            <div class="min-actions-row">
+              <select class="min-stage-select st-${l.status}" data-action="route-select" data-id="${escapeHtml(l.id)}" aria-label="Trạng thái khách hàng">
                 ${stageOptions}
               </select>
-              <div class="routing-actions-row">
-                <button type="button" class="btn-open-cockpit" data-action="open-drawer" data-id="${escapeHtml(l.id)}">
-                  📝 Ghi chú (${l.callLogs ? l.callLogs.length : 0})
-                </button>
-                <button type="button" class="btn-row-invoice" data-action="open-invoice" data-id="${escapeHtml(l.id)}" title="Tạo Invoice chuẩn Mỹ cho khách hàng này">
-                  🧾 Invoice
-                </button>
-                <button type="button" class="btn-row-mail-direct" data-action="open-hostinger-mail" data-id="${escapeHtml(l.id)}" title="Soạn & gửi Email trực tiếp từ info@simplemarketingus.com cho khách hàng này">
-                  ✉️ Mail
-                </button>${wonExtraActionsHtml}
-              </div>
+              <a href="${escapeHtml(callHref)}" class="btn-call-primary" data-action="call" data-id="${escapeHtml(l.id)}" title="Bấm gọi ngay qua VoIP / RingCentral & mở hồ sơ">
+                📞 Gọi
+              </a>
+              <button type="button" class="btn-min-sub" data-action="quick-sms" data-id="${escapeHtml(l.id)}" title="Gửi / Copy Mẫu SMS 1-Chạm">
+                💬
+              </button>
+              ${wonExtraBtns}
             </div>
           </td>
         </tr>
@@ -3159,11 +3103,10 @@
   // ==================== ONLINE SHARE & MULTI-USER SYNC UI ====================
   function renderSyncBadge({ mode, label }) {
     if (!el.dbStatusBadge) return;
-    if (mode === "local") {
-      el.dbStatusBadge.innerHTML = `<span class="dot-live"></span> IndexedDB Bền Vững`;
-    } else {
-      el.dbStatusBadge.innerHTML = `<span class="dot-live"></span> 🌐 ${escapeHtml(label || "Online Sync")}`;
-    }
+    el.dbStatusBadge.innerHTML = `<span class="dot-live"></span>`;
+    el.dbStatusBadge.title = mode === "local"
+      ? "Lưu trữ bền vững IndexedDB"
+      : `Đồng bộ trực tuyến: ${label || "Online Sync"}`;
   }
 
   async function openShareOnlineModal() {
@@ -4317,10 +4260,17 @@
     el.btnResetFilters.addEventListener("click", resetAllFilters);
     el.btnEmptyAction.addEventListener("click", resetAllFilters);
 
-    // Table Delegation
+    // Table Delegation (Bấm vào nút chức năng hoặc bấm vào dòng khách để mở ngăn chi tiết)
     el.leadsTableBody.addEventListener("click", (e) => {
       const actionEl = e.target.closest("[data-action]");
-      if (!actionEl) return;
+      if (!actionEl) {
+        if (e.target.closest("a, button, select, input, textarea, label")) return;
+        const rowEl = e.target.closest("tr[data-id]");
+        if (rowEl && rowEl.dataset.id) {
+          openCallDrawer(rowEl.dataset.id);
+        }
+        return;
+      }
       const action = actionEl.dataset.action;
 
       if (action === "copy10" || action === "copyPlus1") {
@@ -5658,6 +5608,86 @@
     if (el.galleryLightbox) el.galleryLightbox.hidden = true;
   }
 
+  function initMinimalistLayoutControls() {
+    const LS_SB_COLLAPSED = "simplecrm_sidebar_collapsed_v1";
+    const LS_KPI_HIDDEN = "simplecrm_kpi_strip_hidden_v1";
+
+    const shell = document.getElementById("appShellLayout");
+    const btnTopToggle = document.getElementById("btnToggleSidebar");
+    const btnFootToggle = document.getElementById("btnCollapseSidebarFoot");
+    const collapseIcon = document.getElementById("sbCollapseIcon");
+    const mobileBackdrop = document.getElementById("sidebarMobileBackdrop");
+    const sidebar = document.getElementById("appLeftSidebar");
+
+    const applySidebarCollapsed = (collapsed) => {
+      if (!shell) return;
+      shell.classList.toggle("is-sidebar-collapsed", Boolean(collapsed));
+      if (collapseIcon) collapseIcon.textContent = collapsed ? "⇥" : "⇤";
+      try { localStorage.setItem(LS_SB_COLLAPSED, collapsed ? "1" : "0"); } catch (_) {}
+    };
+
+    try {
+      if (localStorage.getItem(LS_SB_COLLAPSED) === "1") {
+        applySidebarCollapsed(true);
+      }
+    } catch (_) {}
+
+    const toggleSidebarAction = () => {
+      if (!shell) return;
+      if (window.innerWidth <= 960) {
+        const nextMobileOpen = !shell.classList.contains("is-mobile-sb-open");
+        shell.classList.toggle("is-mobile-sb-open", nextMobileOpen);
+        if (mobileBackdrop) mobileBackdrop.hidden = !nextMobileOpen;
+      } else {
+        applySidebarCollapsed(!shell.classList.contains("is-sidebar-collapsed"));
+      }
+    };
+
+    if (btnTopToggle) btnTopToggle.addEventListener("click", toggleSidebarAction);
+    if (btnFootToggle) btnFootToggle.addEventListener("click", toggleSidebarAction);
+    if (mobileBackdrop) {
+      mobileBackdrop.addEventListener("click", () => {
+        if (shell) shell.classList.remove("is-mobile-sb-open");
+        mobileBackdrop.hidden = true;
+      });
+    }
+    if (sidebar) {
+      sidebar.addEventListener("click", (e) => {
+        if (window.innerWidth <= 960 && e.target.closest(".sb-item")) {
+          if (shell) shell.classList.remove("is-mobile-sb-open");
+          if (mobileBackdrop) mobileBackdrop.hidden = true;
+        }
+      });
+    }
+
+    // Ẩn / Hiện dải chỉ số KPI mỏng
+    const kpiStrip = document.getElementById("slimKpiStrip");
+    const btnHideKpi = document.getElementById("btnHideKpiStrip");
+    const btnShowKpi = document.getElementById("btnShowKpiStrip");
+
+    const setKpiHidden = (hidden) => {
+      if (kpiStrip) kpiStrip.hidden = Boolean(hidden);
+      if (btnShowKpi) btnShowKpi.hidden = !hidden;
+      try { localStorage.setItem(LS_KPI_HIDDEN, hidden ? "1" : "0"); } catch (_) {}
+    };
+
+    try {
+      if (localStorage.getItem(LS_KPI_HIDDEN) === "1") {
+        setKpiHidden(true);
+      }
+    } catch (_) {}
+
+    if (btnHideKpi) btnHideKpi.addEventListener("click", () => setKpiHidden(true));
+    if (btnShowKpi) btnShowKpi.addEventListener("click", () => setKpiHidden(false));
+
+    // Khởi tạo chữ cái đầu Avatar Sale
+    const avatarEl = document.getElementById("repAvatarInitial");
+    const curRep = window.NailCRMDB.getRepName();
+    if (avatarEl) {
+      avatarEl.textContent = ((curRep || "L").trim().charAt(0) || "L").toUpperCase();
+    }
+  }
+
   // ==================== BOOTSTRAP ====================
   async function boot() {
     cacheElements();
@@ -5691,6 +5721,7 @@
       }
 
       bindEvents();
+      initMinimalistLayoutControls();
       startTenSecondAutoSaveEngine();
 
       if (window.SimpleCRMSalesReport) {
@@ -5721,6 +5752,10 @@
         });
         if (el.btnOpenSalesReportHeader) {
           el.btnOpenSalesReportHeader.addEventListener("click", () => window.SimpleCRMSalesReport.open());
+        }
+        const btnSlimOpenReport = document.getElementById("btnSlimOpenReport");
+        if (btnSlimOpenReport) {
+          btnSlimOpenReport.addEventListener("click", () => window.SimpleCRMSalesReport.open());
         }
         if (el.kpiConversionCard) {
           el.kpiConversionCard.addEventListener("click", () => window.SimpleCRMSalesReport.open());
