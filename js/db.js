@@ -138,6 +138,20 @@
       }
     }
     merged.tags = Array.from(tagSet);
+
+    // Gộp không mất dữ liệu danh sách Link ghi âm cuộc gọi (callRecordings)
+    const recMap = new Map();
+    for (const arr of [primary.callRecordings, secondary.callRecordings]) {
+      const list = Array.isArray(arr) ? arr : (arr && typeof arr === "object" ? Object.values(arr) : []);
+      for (const rc of list) {
+        if (!rc || (!rc.id && !rc.url)) continue;
+        const rk = rc.id || `${rc.url || ""}_${rc.at || ""}`;
+        if (!recMap.has(rk)) recMap.set(rk, rc);
+      }
+    }
+    if (recMap.size > 0) {
+      merged.callRecordings = Array.from(recMap.values()).sort((a, b) => String(b.at || "").localeCompare(String(a.at || "")));
+    }
     return merged;
   }
 
@@ -160,6 +174,9 @@
     const aFulf = a.fulfillment ? (a.fulfillment.updatedAt || a.fulfillment.stage || "1") : "";
     const bFulf = b.fulfillment ? (b.fulfillment.updatedAt || b.fulfillment.stage || "1") : "";
     if (aFulf !== bFulf) return true;
+    const aRecs = Array.isArray(a.callRecordings) ? a.callRecordings.length : 0;
+    const bRecs = Array.isArray(b.callRecordings) ? b.callRecordings.length : 0;
+    if (aRecs !== bRecs) return true;
     return false;
   }
 
@@ -178,6 +195,19 @@
     }
     applied.callLogs = Array.from(logMap.values()).sort((x, y) => String(y.at || "").localeCompare(String(x.at || "")));
     applied.callCount = Math.max(Number(remoteLead.callCount) || 0, applied.callLogs.length);
+    // Giữ nguyên vẹn danh sách ghi âm cuộc gọi (callRecordings) của cả Server & máy cục bộ
+    const recMap = new Map();
+    for (const arr of [remoteLead.callRecordings, localLead.callRecordings]) {
+      const list = Array.isArray(arr) ? arr : (arr && typeof arr === "object" ? Object.values(arr) : []);
+      for (const rc of list) {
+        if (!rc || (!rc.id && !rc.url)) continue;
+        const rk = rc.id || `${rc.url || ""}_${rc.at || ""}`;
+        if (!recMap.has(rk)) recMap.set(rk, rc);
+      }
+    }
+    if (recMap.size > 0) {
+      applied.callRecordings = Array.from(recMap.values()).sort((x, y) => String(y.at || "").localeCompare(String(x.at || "")));
+    }
     if ((applied.status || "raw") !== "won") {
       applied.wonAt = "";
       delete applied.fulfillment;

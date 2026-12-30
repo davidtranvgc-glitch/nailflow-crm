@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=20261230clean3" />
+  <link rel="stylesheet" href="css/styles.css?v=20261230sale6" />
 </head>
 <body>
   <!-- Màn hình khởi tạo IndexedDB lần đầu -->
@@ -64,13 +64,16 @@
               <button type="button" class="rep-pill" id="btnRepName" title="Bấm để đặt tên hiển thị của bạn khi làm việc nhóm qua Link Online">
                 👤 <span id="repNameText">Leon</span>
               </button>
+              <button type="button" class="voip-pill-btn" id="btnOpenVoipSettings" title="Tùy chọn ứng dụng gọi VoIP mặc định cho bạn (RingCentral Desktop, RingCentral Web, Zoom Phone hoặc tel:)">
+                ☎️ Đầu gọi: <strong id="voipHeaderLabel">📞 Gọi mặc định (tel:)</strong> ▾
+              </button>
             </div>
             <p class="brand-subtitle">Hệ thống Cold Call &amp; Auto-Routing Pipeline chuyên dụng cho Chủ Tiệm Nail</p>
           </div>
         </div>
 
-        <!-- Đồng hồ Giờ Mỹ trực tiếp -->
-        <div class="us-clocks-bar" id="usClocksBar" title="Giờ địa phương hiện tại tại các bang Mỹ để canh giờ mở cửa tiệm Nail">
+        <!-- Đồng hồ 4 Múi Giờ Mỹ trực tiếp (9:30 AM – 7:00 PM) -->
+        <div class="us-clocks-bar" id="usClocksBar" title="Giờ địa phương hiện tại tại 4 múi giờ Mỹ (Giờ mở cửa tiệm Nail: 9:30 AM – 7:00 PM)">
           <div class="clock-chip" id="clockET">
             <span class="clock-dot"></span>
             <span class="clock-zone">Bờ Đông (NY/FL)</span>
@@ -79,6 +82,11 @@
           <div class="clock-chip" id="clockCT">
             <span class="clock-dot"></span>
             <span class="clock-zone">Miền Trung (TX)</span>
+            <strong class="clock-time">--:--</strong>
+          </div>
+          <div class="clock-chip" id="clockMT">
+            <span class="clock-dot"></span>
+            <span class="clock-zone">Miền Núi (AZ/CO)</span>
             <strong class="clock-time">--:--</strong>
           </div>
           <div class="clock-chip" id="clockPT">
@@ -110,6 +118,15 @@
         <button type="button" class="btn btn-gallery-header" id="btnOpenGalleryHeader" title="Mở Kho Ảnh — Lưu trữ Poster, Ảnh sản phẩm & phân loại theo Thư mục">
           🖼️ <span>Kho Ảnh</span>
           <span class="gallery-count-pill" id="galleryHeaderCount">0</span>
+        </button>
+
+        <button type="button" class="btn btn-soft-blue" id="btnOpenSmsTemplatesHeader" title="Mở Bộ Mẫu Tin Nhắn SMS / Zalo 1-Chạm tự điền Tên tiệm & Chủ tiệm kèm Kho Ảnh">
+          💬 <span>Mẫu SMS 1-Chạm</span>
+        </button>
+
+        <button type="button" class="btn btn-soft-aqua" id="btnOpenRecordingsHubHeader" title="Kho Ghi Âm Cuộc Gọi Chốt Mẫu (RingCentral / VoIP) — Đào tạo Sale mới & Huấn luyện AI">
+          🎧 <span>Ghi Âm Mẫu</span>
+          <span class="gallery-count-pill" style="background:rgba(13,148,136,0.18);color:#0F766E;" id="recordingsHeaderCount">0</span>
         </button>
 
         <button type="button" class="btn btn-team-manage" id="btnOpenTeamModal" title="Thêm nhân viên Sale mới, xem hiệu suất & chia data hàng loạt">
@@ -421,9 +438,18 @@
             <option value="">🌎 Tất cả Khu vực / Bang</option>
           </select>
 
+          <button
+            type="button"
+            id="btnFilterOpenNow"
+            class="filter-chip-btn filter-open-now-btn"
+            title="Chỉ hiển thị các tiệm Nail Mỹ đang trong giờ mở cửa (9:30 AM – 7:00 PM giờ địa phương của từng bang)"
+          >
+            🟢 Chỉ hiện tiệm đang mở cửa (9:30 AM – 7:00 PM) <span class="chip-counter" id="filterOpenNowCount">0</span>
+          </button>
+
           <select id="filterTimezone" class="filter-select" title="Lọc theo Múi giờ & Giờ mở cửa tiệm Nail tại Mỹ">
-            <option value="">🕒 Tất cả Múi giờ Mỹ</option>
-            <option value="OPEN_NOW">🟢 Đang mở cửa tại Mỹ (9h–19h)</option>
+            <option value="">🕒 Tất cả 4 Múi giờ Mỹ</option>
+            <option value="OPEN_NOW">🟢 Đang mở cửa (9:30 AM – 7:00 PM giờ Mỹ)</option>
             <option value="GOLDEN_NOW">✨ Khung giờ vàng dễ gặp chủ</option>
             <option value="ET">Bờ Đông — ET (NY, FL, GA, PA, VA, NC...)</option>
             <option value="CT">Miền Trung — CT (TX, IL, LA, MN...)</option>
@@ -545,14 +571,17 @@
           <a href="#" id="drawerCallLink" class="btn-big-call">
             📞 Gọi Ngay (+1)
           </a>
+          <button type="button" class="btn-big-copy" id="btnDrawerVoipConfig" title="Chọn đầu gọi mặc định (RingCentral / Zoom / tel:)">
+            ⚙️ Đầu gọi
+          </button>
           <button type="button" class="btn-big-copy" id="btnDrawerCopy10" title="Copy đúng 10 chữ số gốc">
             📋 Copy 10 số
           </button>
           <button type="button" class="btn-big-copy" id="btnDrawerCopyPlus1" title="Copy định dạng +1XXXXXXXXXX cho phần mềm gọi Mỹ">
             📋 Copy +1
           </button>
-          <a href="#" id="drawerSmsLink" class="btn-big-sms" title="Mở ứng dụng nhắn tin SMS tới số này">
-            💬 Gửi SMS
+          <a href="#" id="drawerSmsLink" class="btn-big-sms" title="Mở Bộ Mẫu Tin Nhắn SMS / Zalo 1-Chạm tự điền Tên tiệm & Chủ tiệm kèm Kho Ảnh">
+            💬 Mẫu SMS 1-Chạm
           </a>
           <button type="button" class="btn-big-invoice" id="btnDrawerInvoice" title="Tạo Invoice chuẩn Mỹ tự động điền thông tin khách hàng này">
             🧾 Tạo Invoice
@@ -561,7 +590,7 @@
             ✉️ Gửi Mail Công Ty
           </button>
           <button type="button" class="btn-big-ai" id="btnDrawerAskAi" title="Hỏi AI Support gợi ý kịch bản gọi, xử lý từ chối, soạn SMS & Email riêng cho khách hàng này">
-            🤖 Hỏi AI Chốt Khách Này
+            🤖 Chat AI Support
           </button>
         </div>
       </div>
@@ -637,16 +666,45 @@
         <div class="quick-tags-wrap" id="drawerQuickTags"></div>
       </div>
 
-      <!-- Ghi chú cuộc gọi mới & Nhắc lịch gọi lại (có Thông báo đẩy) -->
+      <!-- AI Gợi Ý Cách Chốt Riêng Cho Khách Này (AI Next-Best-Action) -->
+      <div class="drawer-section drawer-nba-section">
+        <div class="drawer-section-title">
+          <span>🧠 AI Gợi Ý Cách Chốt Riêng Cho Khách Này</span>
+          <button type="button" class="btn-run-nba" id="btnRunLeadNba" title="Gemini AI tự đọc toàn bộ lịch sử các lần gọi trước + Quick Tags của khách này để gợi ý câu mở lời chốt & SMS/Email cá nhân hóa">
+            ✨ AI Đọc Lịch Sử &amp; Gợi Ý Mở Lời Chốt
+          </button>
+        </div>
+        <div class="nba-sub-intro">
+          Tự động đọc toàn bộ lịch sử gọi + Quick Tags của riêng khách này để gợi ý câu mở lời lần gọi tiếp theo kèm mẫu SMS/Email cá nhân hóa.
+        </div>
+        <div id="drawerNbaResultBox" class="drawer-nba-result" hidden></div>
+      </div>
+
+      <!-- Ghi chú cuộc gọi mới (Voice-to-Text Rảnh Tay) & Nhắc lịch gọi lại -->
       <div class="drawer-section">
         <div class="drawer-section-title">
-          <span>📝 Ghi chú cuộc gọi &amp; Hẹn giờ Thông báo đẩy</span>
+          <span>📝 Ghi chú cuộc gọi &amp; Voice-to-Text Rảnh Tay</span>
           <span class="section-sub-hint">Ctrl + Enter để lưu nhanh</span>
         </div>
+
+        <div class="voice-dictate-bar">
+          <button type="button" class="btn-voice-record" id="btnVoiceDictate" title="Bấm để nói nhanh kết quả cuộc gọi bằng tiếng Việt hoặc tiếng Anh — tự chuyển thành chữ">
+            🎙️ Nói ghi chú
+          </button>
+          <button type="button" class="btn-voice-lang" id="btnVoiceLangToggle" title="Chuyển ngôn ngữ nhận diện giọng nói (Tiếng Việt ↔ Tiếng Anh)">
+            🇻🇳 Giọng: Tiếng Việt
+          </button>
+          <label class="voice-autosave-chk" title="Khi bấm Dừng nói, hệ thống tự động lưu luôn ghi chú vào Lịch sử cuộc gọi">
+            <input type="checkbox" id="chkVoiceAutoSaveLog" />
+            <span>⚡ Dừng nói tự lưu</span>
+          </label>
+        </div>
+        <div id="voiceStatusBanner" class="voice-status-banner" hidden></div>
+
         <textarea
           id="drawerNoteInput"
           rows="3"
-          placeholder="Nhập nội dung trao đổi với chủ tiệm (hoặc bấm các Thẻ ghi chú nhanh ở trên)..."
+          placeholder="Nhập nội dung trao đổi hoặc bấm '🎙️ Nói ghi chú' để đọc nhanh kết quả cuộc gọi..."
         ></textarea>
 
         <!-- Nhắc lịch gọi lại (Follow-up Reminder + Push Notification) -->
@@ -677,6 +735,36 @@
           <span>🚀 Cập nhật Mức độ tiềm năng (Tự động chuyển trang)</span>
         </div>
         <div class="drawer-stage-grid" id="drawerStageGrid"></div>
+      </div>
+
+      <!-- Lưu Link Ghi Âm Cuộc Gọi Chốt Hay (RingCentral / VoIP) -> Đào Tạo Sale Mới & Nạp AI -->
+      <div class="drawer-section drawer-rec-section">
+        <div class="drawer-section-title">
+          <span>🎧 Ghi Âm Cuộc Gọi Chốt Hay <span id="drawerRecCountBadge" class="rec-count-pill">0 file</span></span>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn-mini-email" id="btnOpenRecordingsHubDrawer" title="Mở toàn bộ kho ghi âm cuộc gọi chốt mẫu của cả đội">🎓 Kho Đào Tạo</button>
+            <button type="button" class="btn-mini-email btn-mini-hostinger" id="btnToggleAddRecForm" title="Lưu link ghi âm RingCentral / Google Drive của cuộc gọi này">+ Lưu Link Ghi Âm</button>
+          </div>
+        </div>
+
+        <form id="drawerAddRecForm" class="rec-add-form" hidden>
+          <input type="url" id="recUrlInput" placeholder="🔗 Dán link ghi âm RingCentral / Google Drive / MP3 (https://...)..." required />
+          <input type="text" id="recTitleInput" placeholder="🏆 Tiêu đề tình huống chốt (VD: Cách gỡ khách sợ hợp đồng chốt gói $149)..." />
+          <div class="rec-note-row">
+            <textarea id="recNoteInput" rows="2" placeholder="💡 Tóm tắt điểm ăn tiền / lời thoại hay trong cuộc gọi để AI học & đào tạo Sale mới..."></textarea>
+            <button type="button" class="btn-rec-voice" id="btnRecSummaryVoice" title="Đọc tóm tắt bằng giọng nói">🎙️</button>
+          </div>
+          <label class="rec-ai-chk">
+            <input type="checkbox" id="chkRecPushToAi" checked />
+            <span>🤖 Nạp luôn vào <strong>Kho Tài Liệu AI Support</strong> để huấn luyện Gemini AI &amp; đào tạo Sale mới</span>
+          </label>
+          <div class="rec-form-btns">
+            <button type="button" class="btn btn-ghost btn-xs" id="btnCancelRecForm">Hủy</button>
+            <button type="submit" class="btn btn-primary-save btn-xs">💾 Lưu Ghi Âm</button>
+          </div>
+        </form>
+
+        <div id="drawerRecordingsList" class="rec-items-list"></div>
       </div>
 
       <!-- Dòng thời gian lịch sử cuộc gọi (Call Logs Timeline) -->
@@ -2035,23 +2123,160 @@
   <!-- Tooltip nổi tương tác khi rê chuột trên Biểu đồ -->
   <div id="srChartTooltip" class="sr-chart-tooltip" hidden></div>
 
+  <!-- MODAL 1: TÙY CHỌN ĐẦU GỌI VOIP MẶC ĐỊNH (RINGCENTRAL / SOFTPHONE / TEL:) -->
+  <div id="voipModalBackdrop" class="modal-backdrop" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="voipModalTitle">
+      <div class="modal-header">
+        <div>
+          <h2 id="voipModalTitle">☎️ Tùy Chọn Ứng Dụng Gọi VoIP Mặc Định (1-Chạm)</h2>
+          <p class="modal-sub">Cài đặt riêng cho nhân viên Sale: <strong id="voipActiveRepName">Leon</strong> — Bấm nút Gọi là kết nối thẳng qua RingCentral trên máy tính.</p>
+        </div>
+        <button type="button" class="drawer-close" id="btnCloseVoipModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="voipProvidersList" class="voip-providers-list"></div>
+
+        <div id="voipCustomUriWrap" class="form-field" style="margin-top:12px;" hidden>
+          <label for="voipCustomUriInput">Cấu trúc URI phần mềm gọi tùy chỉnh (Dùng <code>{e164}</code> cho +1XXXXXXXXXX hoặc <code>{phone10}</code>):</label>
+          <input type="text" id="voipCustomUriInput" placeholder="VD: rcapp://r/call?number={e164} hoặc callto:{e164}" />
+        </div>
+
+        <label class="toggle-row" style="margin-top:12px;">
+          <div>
+            <strong>📋 Tự động copy sẵn <code>+1XXXXXXXXXX</code> mỗi khi bấm Gọi</strong>
+            <p>Giúp dán nhanh bằng Ctrl + V ngay lập tức nếu cửa sổ RingCentral cần xác nhận số.</p>
+          </div>
+          <input type="checkbox" id="chkVoipAutoCopy" checked />
+        </label>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-primary-save" id="btnSaveVoipModal">✅ Lưu Đầu Gọi Mặc Định</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: BỘ MẪU TIN NHẮN SMS / ZALO 1-CHẠM KÈM ẢNH TỪ KHO ẢNH -->
+  <div id="smsTemplateModalBackdrop" class="modal-backdrop" hidden>
+    <div class="modal-card modal-lg sms-tpl-modal-card" role="dialog" aria-modal="true" aria-labelledby="smsModalTitle">
+      <div class="modal-header">
+        <div>
+          <h2 id="smsModalTitle">💬 Bộ Mẫu Tin Nhắn SMS / Zalo 1-Chạm (Kèm Kho Ảnh)</h2>
+          <p class="modal-sub" id="smsModalLeadSubtitle">Tự động điền Tên tiệm + Tên chủ tiệm theo từng tình huống thực tế.</p>
+        </div>
+        <button type="button" class="drawer-close" id="btnCloseSmsModal">✕</button>
+      </div>
+
+      <div class="modal-body sms-modal-body">
+        <!-- Dải chọn nhanh tình huống -->
+        <div id="smsSituationTabs" class="sms-situation-tabs"></div>
+
+        <!-- Khung tạo mẫu tin nhắn riêng -->
+        <div id="smsCustomCreateBox" class="sms-custom-create-box" hidden>
+          <div class="form-field">
+            <label for="customSmsTitleInput">Tên tình huống mẫu mới</label>
+            <input type="text" id="customSmsTitleInput" placeholder="VD: Gửi mẫu Website Nail mới / Xin giới thiệu bạn bè..." />
+          </div>
+          <div class="sms-vars-hint">
+            Biến tự điền: <code>{{ownerCall}}</code> (Tên chủ Việt), <code>{{ownerEn}}</code> (Tên chủ Anh), <code>{{salonCall}}</code> (Tên tiệm), <code>{{stateCode}}</code> (Bang), <code>{{repName}}</code> (Tên Sale), <code>{{dealAmount}}</code>
+          </div>
+          <div class="form-field">
+            <label for="customSmsViInput">🇻🇳 Nội dung Tiếng Việt</label>
+            <textarea id="customSmsViInput" rows="3" placeholder="Chào {{ownerCall}}, em {{repName}} bên Simple Marketing US gửi {{salonCall}}..."></textarea>
+          </div>
+          <div class="form-field">
+            <label for="customSmsEnInput">🇺🇸 Nội dung Tiếng Anh (Tùy chọn)</label>
+            <textarea id="customSmsEnInput" rows="3" placeholder="Hi {{ownerEn}}, this is {{repName}} from Simple Marketing US for {{salonEn}}..."></textarea>
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:8px;">
+            <button type="button" class="btn btn-ghost btn-xs" id="btnCancelCustomSms">Hủy</button>
+            <button type="button" class="btn btn-primary-save btn-xs" id="btnSaveCustomSms">💾 Lưu Mẫu Tin Nhắn</button>
+          </div>
+        </div>
+
+        <!-- Khung xem trước & sửa nhanh tin nhắn + chọn ảnh từ Kho Ảnh -->
+        <div id="smsComposeMainBox" class="sms-compose-main">
+          <div class="sms-lang-toolbar">
+            <div class="sms-lang-pills">
+              <button type="button" class="sms-lang-btn active" id="btnSmsLangVi">🇻🇳 Mẫu Tiếng Việt</button>
+              <button type="button" class="sms-lang-btn" id="btnSmsLangEn">🇺🇸 Mẫu Tiếng Anh</button>
+            </div>
+            <label class="sms-autolog-chk">
+              <input type="checkbox" id="chkSmsAutoLog" checked />
+              <span>📝 Tự lưu vào Lịch sử gọi khi Copy / Gửi</span>
+            </label>
+          </div>
+
+          <textarea id="smsPreviewTextarea" class="sms-preview-textarea" rows="5"></textarea>
+
+          <!-- Ngăn Đính Kèm Ảnh Từ Kho Ảnh -->
+          <div class="sms-gallery-picker-box">
+            <div class="sms-gallery-head">
+              <strong>🖼️ Đính kèm Poster / Bảng giá từ Kho Ảnh:</strong>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <select id="smsMediaFolderSelect" class="filter-select" style="min-height:34px;padding:4px 10px;font-size:13.5px;"></select>
+                <button type="button" class="btn btn-soft-aqua btn-xs" id="btnSmsOpenFullGallery">🖼️ Mở Kho Ảnh / Tải ảnh</button>
+              </div>
+            </div>
+            <div id="smsSelectedImageBar" class="sms-selected-img-bar" hidden></div>
+            <div id="smsMediaThumbsStrip" class="sms-media-thumbs-strip"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-actions sms-modal-footer">
+        <button type="button" class="btn btn-soft-aqua" id="btnSmsCopySelectedImage" hidden>
+          🖼️ Copy Ảnh Đính Kèm (Dán Zalo/SMS)
+        </button>
+        <button type="button" class="btn btn-soft-blue" id="btnSmsCopyTextNow">
+          📋 Copy Tin Nhắn
+        </button>
+        <button type="button" class="btn btn-primary-save" id="btnLaunchNativeSms">
+          📲 Mở App SMS Gửi Ngay
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: THƯ VIỆN GHI ÂM CUỘC GỌI CHỐT MẪU (ĐÀO TẠO SALE MỚI & NẠP AI SUPPORT) -->
+  <div id="recordingsHubModalBackdrop" class="modal-backdrop" hidden>
+    <div class="modal-card modal-lg" role="dialog" aria-modal="true" aria-labelledby="recHubTitle">
+      <div class="modal-header">
+        <div>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <h2 id="recHubTitle">🎧 Kho Ghi Âm Cuộc Gọi Chốt Mẫu &amp; Đào Tạo Sale</h2>
+            <span id="recordingsHubTotalBadge" class="sr-range-badge">0 cuộc gọi mẫu</span>
+          </div>
+          <p class="modal-sub">Tổng hợp các cuộc gọi chốt hay từ RingCentral / VoIP để đào tạo nhân sự mới và nạp làm tài liệu thực chiến cho AI Support.</p>
+        </div>
+        <button type="button" class="drawer-close" id="btnCloseRecordingsHub">✕</button>
+      </div>
+      <div class="modal-body" style="max-height:70vh;overflow-y:auto;">
+        <div style="margin-bottom:12px;">
+          <input type="text" id="recordingsHubSearchInput" class="inline-input" style="width:100%;padding:10px 14px;" placeholder="🔍 Tìm theo tình huống chốt, tên Sale, tên tiệm Nail, SĐT..." />
+        </div>
+        <div id="recordingsHubList" class="rechub-list"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- TOAST AUTO-ROUTING GÓC MÀN HÌNH + NÚT HOÀN TÁC 5 GIÂY -->
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
   <!-- Scripts -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js"></script>
-  <script src="js/mail-config.js?v=20261230clean3"></script>
+  <script src="js/firebase-config.js?v=20261230sale6"></script>
+  <script src="js/mail-config.js?v=20261230sale6"></script>
   <script src="js/xlsx.full.min.js"></script>
-  <script src="js/us-area-codes.js"></script>
+  <script src="js/us-area-codes.js?v=20261230sale6"></script>
   <script src="js/seed-phones.js"></script>
-  <script src="js/db.js?v=20261230clean3"></script>
-  <script src="js/push-reminder.js"></script>
-  <script src="js/sales-knowledge.js?v=20261230clean3"></script>
-  <script src="js/ai-support.js?v=20261230clean3"></script>
-  <script src="js/fulfillment-bridge.js?v=20261230clean3"></script>
-  <script src="js/sales-report.js?v=20261230clean3"></script>
-  <script src="js/app.js?v=20261230clean3"></script>
+  <script src="js/db.js?v=20261230sale6"></script>
+  <script src="js/push-reminder.js?v=20261230sale6"></script>
+  <script src="js/sales-knowledge.js?v=20261230sale6"></script>
+  <script src="js/ai-support.js?v=20261230sale6"></script>
+  <script src="js/fulfillment-bridge.js?v=20261230sale6"></script>
+  <script src="js/sales-report.js?v=20261230sale6"></script>
+  <script src="js/sales-power-tools.js?v=20261230sale6"></script>
+  <script src="js/app.js?v=20261230sale6"></script>
 </body>
 </html>

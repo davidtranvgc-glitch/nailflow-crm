@@ -1769,11 +1769,177 @@
     window.addEventListener("simplecrm:backend-ready", runBackendSync);
   }
 
+  function buildOfflineTailoredNba(lead) {
+    const rep = bridge ? bridge.getRepName() : "Leon";
+    const ownerCall = lead && lead.ownerName ? lead.ownerName : "anh/chị";
+    const ownerEn = lead && lead.ownerName ? lead.ownerName.replace(/^(anh|chi|chị|co|cô|chu|chú|mr\.?|ms\.?|mrs\.?)\s+/i, "").trim() || "there" : "there";
+    const salonCall = lead && lead.salonName ? lead.salonName.replace(/\s*\[MẪU\]/i, "").trim() : "tiệm Nail của mình";
+    const salonEn = lead && lead.salonName ? lead.salonName.replace(/\s*\[MẪU\]/i, "").trim() : "your salon";
+    const stCode = (lead && lead.stateCode) || "US";
+    const tags = Array.isArray(lead && lead.tags) ? lead.tags : [];
+    const logs = Array.isArray(lead && lead.callLogs) ? lead.callLogs : [];
+    const combinedHistory = removeTones(tags.join(" ") + " " + logs.map((g) => g.note || "").join(" "));
+    const callCount = Number(lead && lead.callCount) || logs.length || 0;
+    const lastLogNote = logs[0] && logs[0].note ? logs[0].note : "";
+
+    let analysis = "";
+    let openingScript = "";
+    let smsText = "";
+
+    if (/(ben khac|dang dung|cong ty cu)/.test(combinedHistory)) {
+      analysis = `Lịch sử ${callCount} lần gọi & thẻ ghi chú cho thấy ${salonCall} đang chạy dịch vụ bên công ty khác. Điểm chốt: Không bảo khách bỏ bên cũ, mà tách gói lẻ 50 Google Reviews ($149 một lần, không hợp đồng tháng) làm gói cộng thêm để kéo điểm sao Maps.`;
+      openingScript = `"Hi ${ownerCall}! Em ${rep} bên Simple Marketing US hôm trước có nói chuyện với mình nè. Em biết ${salonCall} đang có bên chạy quảng cáo rồi nên em không chào gói tháng đâu — em chỉ gọi gợi ý ${ownerCall} thử riêng gói lẻ 50 đánh giá 5 sao thật ($149 một lần duy nhất, bảo hành vĩnh viễn không tụt) để kéo điểm sao vượt mấy tiệm quanh khu ${stCode}. ${ownerCall} thử gói nhỏ này so hiệu quả thực tế luôn tuần này nha?"`;
+      smsText = `Chào ${ownerCall}, em ${rep} bên Simple Marketing US nhắn cho ${salonCall} nè! Bên mình cứ giữ bên quảng cáo hiện tại bình thường, lấy thêm gói lẻ 50 Google Reviews 5★ thật ($149 làm 1 lần, KHÔNG hợp đồng tháng, bảo hành vĩnh viễn) để đẩy Top Maps khu ${stCode} cực kỳ hợp. Rảnh tay nhắn lại em lên đơn thử cho tiệm nha!`;
+    } else if (/(hoi chong|hoi ong xa|hoi vo|suy nghi|chan chu|che dat|gia cao)/.test(combinedHistory)) {
+      analysis = `Khách đã nghe tư vấn (${callCount} lần gọi) nhưng còn lưỡng lự / bàn với gia đình hoặc ngại chi phí. Điểm chốt: Gỡ hoàn toàn rủi ro bằng phép so sánh "$149 chỉ bằng 2 bộ móng bột, không hợp đồng tháng, bảo hành không tụt".`;
+      openingScript = `"Hi ${ownerCall}, em ${rep} bên Simple Marketing US gọi lại thăm ${salonCall} như hẹn nè! Hôm trước ${ownerCall} có bàn thêm ở nhà chưa ạ? Thật sự gói 50 đánh giá 5 sao này chỉ có $149 một lần — bằng đúng 2 bộ móng bột của tiệm thôi, không ràng buộc hợp đồng tháng nào cả mà bảo hành vĩnh viễn. Hay chị em mình mở hàng thử gói nhỏ $149 này trước luôn hôm nay để kéo khách Mỹ đầu tuần về tiệm nha ${ownerCall}?"`;
+      smsText = `Hi ${ownerCall}, em ${rep} bên Simple Marketing US nè! Gói mở hàng 50 Google Reviews 5★ thật cho ${salonCall} chỉ $149 một lần duy nhất (Không hợp đồng tháng - Bảo hành vĩnh viễn không tụt - Xuất Invoice công ty Mỹ rõ ràng). ${ownerCall} nhắn em email hoặc xác nhận để đội kỹ thuật triển khai cho tiệm luôn nhé!`;
+    } else if (/(quan tam|bang gia|xin gui sms|xin gui email)/.test(combinedHistory) || (lead && (lead.status === "warm" || lead.status === "hot"))) {
+      const pkgTarget = (lead && lead.dealPackage) || "50 Google Reviews 5★ ($149) / Marketing 3 Tháng ($397)";
+      analysis = `Khách đang ở nhóm Tiềm năng (${(lead && lead.status || "").toUpperCase()}) và đã xin bảng giá / thông tin${lastLogNote ? ' ("' + lastLogNote.slice(0, 75) + '")' : ""}. Điểm chốt: Hỏi thẳng xem khách nghiêng về gói trải nghiệm $149 hay gói chăm sóc 3–6 tháng tặng Ello POS rồi xin Email xuất Invoice luôn.`;
+      openingScript = `"Hi ${ownerCall}! Em ${rep} bên Simple Marketing US gọi lại cho ${salonCall} nè. Hôm trước em có gửi bảng giá qua máy cho mình xem đó, với tình hình lượng khách hiện tại của tiệm ở ${stCode} thì ${ownerCall} thấy mở hàng trước gói 50 Reviews $149 hay làm luôn gói 3 tháng $397 cho đồng bộ? Để em xuất Invoice gửi qua hộp thư cho ${ownerCall} kiểm tra luôn nha!"`;
+      smsText = `Chào ${ownerCall}, em ${rep} bên Simple Marketing US! Em nhắn lại thông tin gói ${pkgTarget} dành cho ${salonCall} (Cam kết No Contract, không phí ẩn, bảo hành trọn đời). ${ownerCall} chốt gói nào nhắn lại giúp em để em xuất Invoice & kích hoạt lên Maps trong hôm nay luôn nha!`;
+    } else if (/(dang lam khach|khong bat may|gap tho|goi lai)/.test(combinedHistory) || callCount >= 1) {
+      analysis = `Đã liên hệ ${callCount} lần (khách bận làm khách / gặp thợ hoặc chưa trao đổi sâu). Điểm chốt: Mở lời cực gọn trong 15 giây, tôn trọng thời gian của chủ tiệm, chạm thẳng nỗi đau vắng khách Thứ 2–Thứ 4.`;
+      openingScript = `"Hi ${ownerCall}! Em là ${rep} bên Simple Marketing US ở Houston gọi lại nhanh cho ${salonCall} nè — hôm trước gọi lúc tiệm đang đông khách quá nên em không dám làm phiền. Cho em xin đúng 45 giây thôi: bên em đang có gói phủ 50 đánh giá 5 sao thật đẩy Top Google Maps khu ${stCode} chỉ $149 một lần, không hợp đồng tháng, kéo khách Mỹ walk-in mấy ngày đầu tuần rất tốt. ${ownerCall} đang rảnh tay nghe em chia sẻ nhanh 1 chút được không?"`;
+      smsText = `Chào ${ownerCall}, em ${rep} bên Simple Marketing US vừa gọi cho ${salonCall} mà chắc mình đang bận làm khách! Em gửi trước gói trải nghiệm 50 Google Reviews 5★ thật chỉ $149 (Bảo hành vĩnh viễn, không hợp đồng tháng) giúp tiệm kéo khách Mỹ quanh khu ${stCode}. Rảnh tay ${ownerCall} nhắn lại em tư vấn 2 phút nha!`;
+    } else {
+      analysis = `Khách mới tại khu vực ${stCode} (chưa có lịch sử từ chối). Điểm chốt: Chào tươi tỉnh như người quen trong nghề, khen vị trí tiệm trên Google Maps và hỏi thăm lượng khách ngày thường đầu tuần.`;
+      openingScript = `"Hi ${ownerCall}! Em là ${rep} gọi từ Simple Marketing US bên Texas nè. Hôm nay ${salonCall} mình đông khách không ạ? Em gọi nhanh vì vừa xem Google Maps khu ${stCode}, thấy vị trí ${salonCall} rất đẹp để đẩy lên Top 3 đón khách Mỹ trắng tìm tiệm Nail quanh đó. Mấy ngày đầu tuần Thứ 2–Thứ 4 tiệm mình đã kín ghế thợ chưa, hay chủ yếu đông cuối tuần thôi ${ownerCall}?"`;
+      smsText = `Chào ${ownerCall}, em ${rep} bên Simple Marketing US (Houston, TX - 713-972-6667)! Bên em chuyên đẩy Top Google Maps cho tiệm Nail Mỹ không hợp đồng tháng — gói mở hàng 50 Google Reviews 5★ thật bảo hành vĩnh viễn chỉ $149. Rảnh tay ${ownerCall} nhắn em gửi mẫu kết quả mấy tiệm khu ${stCode} mình xem thử nha!`;
+    }
+
+    const emailSubject = `${salonEn !== "your salon" ? salonEn + " — " : ""}Google Maps Top-3 Growth Plan (No Contract) | Simple Marketing US`;
+    const emailBody = [
+      `Hi ${ownerEn},`,
+      ``,
+      `Thank you for connecting with us regarding ${salonEn}! Based on our conversation, here is the best no-contract option to boost your local walk-in traffic on Google Maps:`,
+      ``,
+      `• 50 Authentic 5-Star Google Reviews (Lifetime Non-Drop Warranty) — $149 USD one-time`,
+      `• 3-Month Complete Salon Digital Marketing & Maps SEO — $397 USD`,
+      `• 6-Month Growth Package + Free Ello POS Check-in System — $749 USD`,
+      ``,
+      `Zero monthly contract, no hidden fees, and no cancellation fees. Simply reply to this email or text/call me at 713-972-6667 so we can get started for ${salonEn} this week!`,
+      ``,
+      `Best regards,`,
+      `${rep} — Simple Marketing US`,
+      `Phone: 713-972-6667 | Email: info@simplemarketingus.com`
+    ].join("\n");
+
+    return {
+      analysis,
+      openingScript,
+      smsText,
+      emailSubject,
+      emailBody,
+      engineLabel: "⚡ AI Phân Tích Thực Chiến"
+    };
+  }
+
+  function parseStructuredNbaResponse(rawText, fallbackObj, modelLabel) {
+    if (!rawText || !rawText.trim()) return fallbackObj;
+    const grab = (tagA, nextTags) => {
+      const re = new RegExp("\\[" + tagA + "\\]\\s*([\\s\\S]*?)(?=" + nextTags.map((t) => "\\[" + t + "\\]").join("|") + "|$)", "i");
+      const m = rawText.match(re);
+      return m && m[1] ? m[1].trim() : "";
+    };
+    const analysis = grab("PHAN_TICH", ["MO_LOI", "SMS", "EMAIL_SUBJECT", "EMAIL_BODY"]);
+    const openingScript = grab("MO_LOI", ["SMS", "EMAIL_SUBJECT", "EMAIL_BODY"]);
+    const smsText = grab("SMS", ["EMAIL_SUBJECT", "EMAIL_BODY"]);
+    const emailSubject = grab("EMAIL_SUBJECT", ["EMAIL_BODY"]);
+    const emailBody = grab("EMAIL_BODY", []);
+
+    if (!openingScript && !smsText) {
+      return {
+        analysis: fallbackObj.analysis,
+        openingScript: rawText.trim(),
+        smsText: fallbackObj.smsText,
+        emailSubject: fallbackObj.emailSubject,
+        emailBody: fallbackObj.emailBody,
+        engineLabel: modelLabel || "💎 Gemini AI"
+      };
+    }
+
+    return {
+      analysis: analysis || fallbackObj.analysis,
+      openingScript: openingScript || fallbackObj.openingScript,
+      smsText: smsText || fallbackObj.smsText,
+      emailSubject: (emailSubject || fallbackObj.emailSubject).replace(/^Subject:\s*/i, "").trim(),
+      emailBody: emailBody || fallbackObj.emailBody,
+      engineLabel: modelLabel || "💎 Gemini AI"
+    };
+  }
+
+  async function analyzeLeadNextBestAction(lead) {
+    if (!lead) return null;
+    const prevPinned = pinnedLeadId;
+    pinnedLeadId = lead.id;
+    updateContextBar();
+
+    const fallback = buildOfflineTailoredNba(lead);
+    const logs = Array.isArray(lead.callLogs) ? lead.callLogs : [];
+    const tags = Array.isArray(lead.tags) ? lead.tags : [];
+    const recs = Array.isArray(lead.callRecordings) ? lead.callRecordings : [];
+
+    const historyDump = logs.length > 0
+      ? logs.slice(0, 10).map((lg, idx) => `Lần ${logs.length - idx} [${lg.at || ""}] (${lg.by || "Sale"}): ${lg.note || ""}`).join("\n")
+      : "Chưa có lịch sử gọi trước đó (Khách mới).";
+
+    const recDump = recs.length > 0
+      ? "\nGhi chú ghi âm cuộc gọi của khách này:\n" + recs.map((r) => `- ${r.title || "Ghi âm"}: ${r.note || ""}`).join("\n")
+      : "";
+
+    const nbaPrompt = [
+      `Hãy đọc toàn bộ hồ sơ, Quick Tags và lịch sử các lần gọi trước của khách hàng tiệm Nail này để gợi ý chiến lược chốt đơn cá nhân hóa (Next-Best-Action):`,
+      `- Tên tiệm: ${lead.salonName || "(Chưa biết tên tiệm)"} | Chủ tiệm: ${lead.ownerName || "(Chưa biết tên chủ)"}`,
+      `- SĐT: ${lead._formattedPhone || lead.phone} | Bang/Khu vực: ${lead.stateCode || ""} - ${lead.region || ""}`,
+      `- Trạng thái hiện tại: ${lead.status} | Tổng số lần đã gọi: ${lead.callCount || logs.length}`,
+      `- Các thẻ Quick Tags đã gắn: ${tags.length > 0 ? tags.join(", ") : "(Chưa gắn thẻ)"}`,
+      lead.followUpAt ? `- Lịch hẹn gọi lại: ${lead.followUpAt}` : "",
+      lead.dealPackage || lead.dealValue ? `- Gói/Giá đang trao đổi: ${lead.dealPackage || ""} ($${lead.dealValue || 0})` : "",
+      `- Chi tiết toàn bộ lịch sử gọi trước:\n${historyDump}${recDump}`,
+      ``,
+      `Hãy trả lời ĐÚNG THEO 5 NHÃN ĐỊNH DẠNG SAU (không thêm lời dẫn thừa bên ngoài nhãn):`,
+      `[PHAN_TICH]`,
+      `(2 câu ngắn gọn chỉ ra tâm lý hiện tại của khách từ lịch sử gọi + Quick Tags và hướng đánh trúng điểm chốt)`,
+      `[MO_LOI]`,
+      `(Lời thoại mở đầu tự nhiên 15-25 giây bằng tiếng Việt đời thường, gọi đúng tên chủ/tên tiệm và nhắc khéo chi tiết lần gọi trước để chốt bước tiếp theo)`,
+      `[SMS]`,
+      `(1 tin nhắn SMS/Zalo ngắn gọn cá nhân hóa gửi ngay sau cuộc gọi hoặc khi khách bận)`,
+      `[EMAIL_SUBJECT]`,
+      `(Tiêu đề Email tiếng Anh chuyên nghiệp cho tiệm này)`,
+      `[EMAIL_BODY]`,
+      `(Nội dung Email tiếng Anh ngắn gọn, cá nhân hóa cho tiệm này từ Simple Marketing US, nhấn mạnh No Contract & Lifetime Warranty)`
+    ].filter(Boolean).join("\n");
+
+    try {
+      const cloudRes = await callCloudAiIfConfigured(nbaPrompt, []);
+      pinnedLeadId = prevPinned;
+      updateContextBar();
+      if (cloudRes && cloudRes.text) {
+        return parseStructuredNbaResponse(
+          cloudRes.text,
+          fallback,
+          cloudRes.model ? `💎 ${cloudRes.model}` : "💎 Gemini AI"
+        );
+      }
+    } catch (e) {
+      pinnedLeadId = prevPinned;
+      updateContextBar();
+    }
+    return fallback;
+  }
+
   window.SimpleCRMAISupport = {
     init,
     openPanel,
     closePanel,
     isOpen,
+    analyzeLeadNextBestAction,
+    refreshKnowledgeUI: () => {
+      updateKnowledgeBadge();
+      if (dom.aiKnowledgeBox && !dom.aiKnowledgeBox.hidden) renderKnowledgeDrawer();
+    },
     notifyDrawerChanged: () => {
       updateContextBar();
     }

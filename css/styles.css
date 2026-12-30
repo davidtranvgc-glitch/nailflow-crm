@@ -8602,3 +8602,699 @@ html, body {
     justify-content: flex-end;
   }
 }
+
+/* ==========================================================================
+   SALES POWER TOOLS UPGRADE:
+   1. Timezone Smart Filter (9:30 AM – 7:00 PM US Local Time)
+   2. VoIP / RingCentral Per-Rep Dialer Selector
+   3. 1-Touch SMS / Zalo Follow-up Templates + Media Gallery Picker
+   4. Browser Voice-to-Text Call Notes
+   5. AI Next-Best-Action Card & RingCentral Call Recordings Hub
+   ========================================================================== */
+
+.voip-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #FFF7ED;
+  border: 1.5px solid #FED7AA;
+  color: #C2410C;
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+.voip-pill-btn:hover {
+  background: #FFEDD5;
+  border-color: #FB923C;
+  transform: translateY(-1px);
+}
+
+.filter-open-now-btn {
+  background: #ECFDF5;
+  border: 1.5px solid #6EE7B7;
+  color: #065F46;
+  font-weight: 800;
+}
+.filter-open-now-btn:hover {
+  background: #D1FAE5;
+  border-color: #10B981;
+}
+.filter-open-now-btn.active {
+  background: linear-gradient(135deg, #059669 0%, #0D9488 100%) !important;
+  border-color: #047857 !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 6px 16px rgba(5, 150, 105, 0.28);
+}
+.filter-open-now-btn.active .chip-counter {
+  background: rgba(255, 255, 255, 0.25) !important;
+  color: #FFFFFF !important;
+}
+
+/* Voice-to-Text Toolbar */
+.voice-dictate-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.btn-voice-record {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #EFF6FF 0%, #E0F2FE 100%);
+  border: 1.5px solid #7DD3FC;
+  color: #0369A1;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+.btn-voice-record:hover {
+  background: #BAE6FD;
+  border-color: #0284C7;
+}
+.btn-voice-record.is-recording {
+  background: linear-gradient(135deg, #DC2626 0%, #E11D48 100%);
+  border-color: #B91C1C;
+  color: #FFFFFF;
+  box-shadow: 0 0 0 4px rgba(225, 29, 72, 0.18);
+  animation: voicePulseRing 1.35s infinite;
+}
+@keyframes voicePulseRing {
+  0% { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.35); }
+  70% { box-shadow: 0 0 0 8px rgba(225, 29, 72, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0); }
+}
+.btn-voice-lang {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #F8FAFC;
+  border: 1.5px solid #CBD5E1;
+  color: #334155;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.btn-voice-lang:hover {
+  background: #F1F5F9;
+  border-color: #94A3B8;
+}
+.voice-autosave-chk {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 700;
+  color: #475569;
+  cursor: pointer;
+}
+.voice-status-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  margin-bottom: 8px;
+  border-radius: 12px;
+  background: #FEF2F2;
+  border: 1.5px solid #FECACA;
+  color: #991B1B;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.voice-pulse-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #DC2626;
+  flex-shrink: 0;
+  animation: voicePulseRing 1.2s infinite;
+}
+
+/* In-Drawer AI Next-Best-Action Card */
+.drawer-nba-section {
+  background: linear-gradient(135deg, #F0F9FF 0%, #ECFEFF 100%) !important;
+  border: 1.5px solid #BAE6FD !important;
+}
+.btn-run-nba {
+  padding: 6px 13px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #1D39CF 0%, #0EA5E9 100%);
+  border: none;
+  color: #FFFFFF;
+  font-size: 13.2px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(14, 165, 233, 0.26);
+}
+.btn-run-nba:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+.btn-run-nba:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+.nba-sub-intro {
+  font-size: 13.2px;
+  color: #475569;
+  font-weight: 600;
+  margin-top: 2px;
+}
+.drawer-nba-result {
+  margin-top: 10px;
+}
+.nba-loading {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #FFFFFF;
+  border: 1px dashed #7DD3FC;
+  color: #0369A1;
+  font-size: 14px;
+  font-weight: 700;
+}
+.nba-card-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.nba-engine-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.nba-engine-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #DBEAFE;
+  color: #1E40AF;
+  font-size: 12.5px;
+  font-weight: 800;
+}
+.nba-meta-hint {
+  font-size: 12.5px;
+  color: #64748B;
+  font-weight: 700;
+}
+.nba-block {
+  background: #FFFFFF;
+  border: 1px solid #DBEAFE;
+  border-radius: 14px;
+  padding: 10px 12px;
+}
+.nba-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.nba-block-title {
+  font-size: 13.5px;
+  font-weight: 900;
+  color: #0F172A;
+}
+.nba-insight p {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: #334155;
+  line-height: 1.5;
+  font-weight: 600;
+}
+.nba-script-quote,
+.nba-sms-quote {
+  font-size: 14.2px;
+  line-height: 1.55;
+  color: #0F172A;
+  background: #F8FAFC;
+  border-left: 3.5px solid #0284C7;
+  padding: 8px 11px;
+  border-radius: 8px;
+  white-space: pre-wrap;
+  font-weight: 600;
+}
+.nba-sms-quote {
+  border-left-color: #0D9488;
+}
+.nba-mini-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.btn-nba-mini {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #EFF6FF;
+  border: 1px solid #BFDBFE;
+  color: #1D4ED8;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.btn-nba-mini.is-aqua {
+  background: #ECFEFF;
+  border-color: #99F6E4;
+  color: #0F766E;
+}
+.btn-nba-mini.is-purple {
+  background: #EEF2FF;
+  border-color: #C7D2FE;
+  color: #4338CA;
+}
+
+/* Call Recordings Section & Training Hub */
+.rec-count-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #E0F2FE;
+  color: #0369A1;
+  font-size: 12px;
+  font-weight: 800;
+  margin-left: 4px;
+}
+.rec-add-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  margin-bottom: 10px;
+  border-radius: 14px;
+  background: #F8FAFC;
+  border: 1.5px solid #BAE6FD;
+}
+.rec-add-form input[type="url"],
+.rec-add-form input[type="text"],
+.rec-add-form textarea {
+  width: 100%;
+  padding: 8px 11px;
+  border-radius: 10px;
+  border: 1.5px solid #CBD5E1;
+  font-size: 14px;
+  font-family: inherit;
+}
+.rec-note-row {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+}
+.btn-rec-voice {
+  padding: 8px 11px;
+  border-radius: 10px;
+  background: #EFF6FF;
+  border: 1.5px solid #93C5FD;
+  cursor: pointer;
+  font-size: 16px;
+}
+.rec-ai-chk {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13.2px;
+  color: #0F172A;
+  font-weight: 600;
+  cursor: pointer;
+}
+.rec-form-btns {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.rec-empty-hint {
+  font-size: 13.5px;
+  color: #64748B;
+  background: #F8FAFC;
+  border: 1px dashed #CBD5E1;
+  border-radius: 12px;
+  padding: 10px 12px;
+  line-height: 1.45;
+}
+.rec-items-list,
+.rechub-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.rec-item-card,
+.rechub-card {
+  background: #FFFFFF;
+  border: 1.5px solid #E2E8F0;
+  border-radius: 14px;
+  padding: 10px 12px;
+}
+.rec-item-top,
+.rechub-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.rec-item-title,
+.rechub-title {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: #0F172A;
+}
+.rec-item-meta,
+.rechub-sub {
+  font-size: 12.8px;
+  color: #64748B;
+  font-weight: 600;
+  margin-top: 2px;
+}
+.rec-item-actions,
+.rechub-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.btn-rec-mini {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 800;
+  text-decoration: none;
+  border: 1px solid #CBD5E1;
+  background: #F8FAFC;
+  color: #334155;
+  cursor: pointer;
+}
+.btn-rec-mini.is-play {
+  background: #EFF6FF;
+  border-color: #93C5FD;
+  color: #1D4ED8;
+}
+.btn-rec-mini.is-ai {
+  background: #ECFEFF;
+  border-color: #99F6E4;
+  color: #0F766E;
+}
+.btn-rec-mini.is-del {
+  color: #DC2626;
+  border-color: #FECACA;
+  background: #FEF2F2;
+}
+.rec-ai-synced-pill {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #DCFCE7;
+  color: #166534;
+  font-size: 12px;
+  font-weight: 800;
+}
+.rec-item-note,
+.rechub-note {
+  margin-top: 7px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: #F8FAFC;
+  font-size: 13.5px;
+  color: #334155;
+  white-space: pre-wrap;
+}
+.rec-audio-player {
+  width: 100%;
+  height: 34px;
+  margin-top: 8px;
+}
+
+/* VoIP Dialer Options Modal */
+.voip-providers-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.voip-option-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 11px 14px;
+  border-radius: 14px;
+  border: 1.5px solid #E2E8F0;
+  background: #FFFFFF;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.voip-option-card:hover {
+  border-color: #93C5FD;
+  background: #F8FAFC;
+}
+.voip-option-card.is-selected {
+  border-color: #F97316;
+  background: #FFF7ED;
+  box-shadow: 0 4px 12px rgba(249, 115, 22, 0.1);
+}
+.voip-option-card input[type="radio"] {
+  margin-top: 4px;
+  transform: scale(1.18);
+  accent-color: #EA580C;
+}
+.voip-option-title {
+  font-size: 14.8px;
+  color: #0F172A;
+}
+.voip-option-desc {
+  font-size: 13.2px;
+  color: #64748B;
+  margin-top: 2px;
+  line-height: 1.4;
+}
+
+/* 1-Touch SMS / Zalo Templates + Media Gallery Modal */
+.sms-tpl-modal-card {
+  max-width: 880px !important;
+}
+.sms-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 74vh;
+  overflow-y: auto;
+}
+.sms-situation-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.sms-sit-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  background: #F1F5F9;
+  border: 1.5px solid #E2E8F0;
+  color: #334155;
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.sms-sit-tab:hover {
+  background: #E2E8F0;
+}
+.sms-sit-tab.active {
+  background: var(--grad-cobalt);
+  border-color: var(--brand-cobalt);
+  color: #FFFFFF;
+}
+.sms-sit-add {
+  background: #ECFEFF;
+  border-color: #99F6E4;
+  color: #0F766E;
+}
+.sms-tpl-del {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.14);
+  font-size: 11px;
+}
+.sms-custom-create-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 16px;
+  background: #F8FAFC;
+  border: 1.5px solid #BAE6FD;
+}
+.sms-vars-hint {
+  font-size: 12.8px;
+  color: #475569;
+  line-height: 1.5;
+}
+.sms-lang-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.sms-lang-pills {
+  display: inline-flex;
+  gap: 6px;
+}
+.sms-lang-btn {
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1.5px solid #CBD5E1;
+  background: #FFFFFF;
+  color: #334155;
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.sms-lang-btn.active {
+  background: #0284C7;
+  border-color: #0284C7;
+  color: #FFFFFF;
+}
+.sms-autolog-chk {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #334155;
+  cursor: pointer;
+}
+.sms-preview-textarea {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1.5px solid #93C5FD;
+  background: #F8FAFC;
+  font-size: 15px;
+  line-height: 1.55;
+  color: #0F172A;
+  font-family: inherit;
+  font-weight: 600;
+  resize: vertical;
+}
+.sms-preview-textarea:focus {
+  outline: none;
+  background: #FFFFFF;
+  border-color: #1D39CF;
+}
+.sms-gallery-picker-box {
+  margin-top: 10px;
+  padding: 12px;
+  border-radius: 16px;
+  background: #F8FAFC;
+  border: 1.5px solid #E2E8F0;
+}
+.sms-gallery-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+  font-size: 14px;
+  color: #0F172A;
+}
+.sms-selected-img-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  border-radius: 12px;
+  background: #ECFDF5;
+  border: 1.5px solid #6EE7B7;
+}
+.sms-sel-img-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sms-sel-img-left img {
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid #A7F3D0;
+}
+.sms-sel-img-left strong {
+  display: block;
+  font-size: 14px;
+  color: #065F46;
+}
+.sms-sel-img-left span {
+  font-size: 12.5px;
+  color: #047857;
+}
+.sms-media-thumbs-strip {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+.sms-media-thumb {
+  flex: 0 0 112px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 5px;
+  border-radius: 11px;
+  background: #FFFFFF;
+  border: 1.5px solid #E2E8F0;
+  cursor: pointer;
+  text-align: left;
+}
+.sms-media-thumb:hover {
+  border-color: #7DD3FC;
+}
+.sms-media-thumb.is-selected {
+  border-color: #059669;
+  background: #ECFDF5;
+  box-shadow: 0 0 0 2px rgba(5, 150, 105, 0.2);
+}
+.sms-media-thumb img {
+  width: 100%;
+  height: 68px;
+  object-fit: cover;
+  border-radius: 7px;
+}
+.sms-media-thumb span {
+  font-size: 12px;
+  font-weight: 700;
+  color: #334155;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sms-media-empty {
+  font-size: 13.5px;
+  color: #64748B;
+  padding: 8px 4px;
+}
+.sms-modal-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+@media (min-width: 920px) {
+  .call-drawer.open ~ .ai-support-fab,
+  .call-drawer.open ~ #aiSupportFab {
+    right: 600px;
+    transition: right 0.22s ease;
+  }
+}

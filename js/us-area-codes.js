@@ -559,32 +559,40 @@
   }
 
   function getLocalTimeStatus(ianaTz, nowDate) {
-    if (!ianaTz) return { timeText: "--:--", hour: -1, status: "unknown", label: "Chưa rõ giờ" };
+    if (!ianaTz) {
+      return { timeText: "--:--", hour: -1, minute: 0, isOpenNow: false, status: "unknown", label: "Chưa rõ giờ" };
+    }
     const fmt = getFormatter(ianaTz);
-    if (!fmt) return { timeText: "--:--", hour: -1, status: "unknown", label: "Chưa rõ giờ" };
+    if (!fmt) {
+      return { timeText: "--:--", hour: -1, minute: 0, isOpenNow: false, status: "unknown", label: "Chưa rõ giờ" };
+    }
     const now = nowDate || new Date();
     const str = fmt.format(now); // e.g. "14:08" or "24:08"
     const parts = str.split(":");
     let hr = parseInt(parts[0], 10);
     if (hr === 24) hr = 0;
     const min = parts[1] || "00";
+    const minNum = parseInt(min, 10) || 0;
+    const totalMins = hr * 60 + minNum;
     const h12 = hr % 12 === 0 ? 12 : hr % 12;
     const ampm = hr >= 12 ? "PM" : "AM";
     const timeText = `${h12}:${min} ${ampm}`;
 
-    // Khung giờ đặc thù Tiệm Nail tại Mỹ (thường mở cửa 9:30 AM - 7:30 PM)
-    if (hr >= 9 && hr < 11) {
-      return { timeText, hour: hr, status: "golden", label: "Giờ vàng đầu ngày" };
-    } else if (hr >= 11 && hr < 14) {
-      return { timeText, hour: hr, status: "open", label: "Đang mở cửa" };
-    } else if (hr >= 14 && hr < 17) {
-      return { timeText, hour: hr, status: "golden", label: "Giờ dễ gặp chủ" };
-    } else if (hr >= 17 && hr < 20) {
-      return { timeText, hour: hr, status: "busy", label: "Giờ cao điểm tiệm" };
-    } else if (hr >= 8 && hr < 9) {
-      return { timeText, hour: hr, status: "early", label: "Chuẩn bị mở tiệm" };
+    // Khung giờ mở cửa chuẩn Tiệm Nail tại Mỹ: 9:30 AM (570p) – 7:00 PM (1140p) giờ địa phương
+    const isOpenNow = totalMins >= 570 && totalMins <= 1140;
+
+    if (totalMins >= 570 && totalMins < 690) {
+      return { timeText, hour: hr, minute: minNum, isOpenNow: true, status: "golden", label: "Đang mở • Giờ vàng sáng" };
+    } else if (totalMins >= 690 && totalMins < 840) {
+      return { timeText, hour: hr, minute: minNum, isOpenNow: true, status: "open", label: "Đang mở cửa" };
+    } else if (totalMins >= 840 && totalMins < 1020) {
+      return { timeText, hour: hr, minute: minNum, isOpenNow: true, status: "golden", label: "Đang mở • Dễ gặp chủ" };
+    } else if (totalMins >= 1020 && totalMins <= 1140) {
+      return { timeText, hour: hr, minute: minNum, isOpenNow: true, status: "busy", label: "Đang mở (Cuối ngày)" };
+    } else if (totalMins >= 510 && totalMins < 570) {
+      return { timeText, hour: hr, minute: minNum, isOpenNow: false, status: "early", label: "Sắp mở (9:30 AM)" };
     }
-    return { timeText, hour: hr, status: "closed", label: "Ngoài giờ mở cửa" };
+    return { timeText, hour: hr, minute: minNum, isOpenNow: false, status: "closed", label: "Đã đóng cửa" };
   }
 
   window.NailAreaEngine = {

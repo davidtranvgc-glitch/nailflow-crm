@@ -101,6 +101,7 @@
     filterState: "",
     filterTimezone: "",
     filterTag: "",
+    onlyOpenNow: false,
     onlyDueToday: false,
     sortBy: "default",
     followSelectedRep: "",
@@ -144,7 +145,7 @@
       "btnOpenInvoiceHeader", "btnOpenMailHeader", "btnOpenGalleryHeader", "galleryHeaderCount", "btnOpenTeamModal",
       "btnOpenPushModal", "pushBellIcon", "pushBtnLabel", "pushStatusDot",
       "btnOpenShareModal",
-      "clockET", "clockCT", "clockPT",
+      "clockET", "clockCT", "clockMT", "clockPT",
       "btnOpenAddLead", "btnOpenImport", "btnOpenExport", "btnOpenDataTools",
       "kpiCallsToday", "kpiDailyGoal", "btnEditDailyGoal", "kpiCallsProgress",
       "kpiTotalContacted", "kpiDueTodayMini", "kpiHotLeads", "kpiWarmLeads",
@@ -156,6 +157,7 @@
       "saleFollowHub", "btnFollowManageTeam", "followRepCards",
       "sfTotalActive", "sfTotalSub", "sfDueToday", "sfHotWarm", "sfWonDeals", "sfWonRevenueSub", "followSubTabs",
       "searchInput", "btnClearSearch", "filterAssignee", "filterState", "filterTimezone",
+      "btnFilterOpenNow", "filterOpenNowCount",
       "filterTag", "btnFilterDueToday", "filterDueCount", "sortSelect", "btnResetFilters",
       "leadsTableBody", "emptyState", "emptyTitle", "emptyDesc", "btnEmptyAction",
       "paginationBar", "pageRangeText", "pageTotalText", "searchPerfText",
@@ -494,12 +496,13 @@
     }
   }
 
-  // ==================== US CLOCKS ====================
+  // ==================== US CLOCKS (4 MÚI GIỜ MỸ: 9:30 AM – 7:00 PM) ====================
   function updateUSClocks() {
     const now = new Date();
     const zones = [
       { el: el.clockET, tz: "America/New_York", label: "Bờ Đông (NY/FL/GA)" },
       { el: el.clockCT, tz: "America/Chicago", label: "Miền Trung (TX/IL)" },
+      { el: el.clockMT, tz: "America/Denver", label: "Miền Núi (AZ/CO)" },
       { el: el.clockPT, tz: "America/Los_Angeles", label: "Bờ Tây - Cali (CA)" }
     ];
     for (const z of zones) {
@@ -507,9 +510,29 @@
       const info = window.NailAreaEngine.getLocalTimeStatus(z.tz, now);
       const timeEl = z.el.querySelector(".clock-time");
       if (timeEl) timeEl.textContent = info.timeText;
-      z.el.classList.toggle("is-open", info.status === "golden" || info.status === "open");
-      z.el.classList.toggle("is-busy", info.status === "busy" || info.status === "early");
+      z.el.classList.toggle("is-open", Boolean(info.isOpenNow));
+      z.el.classList.toggle("is-busy", !info.isOpenNow && info.status === "early");
       z.el.title = `${z.label}: ${info.timeText} (${info.label})`;
+    }
+    if (state.allLeads && state.allLeads.length > 0 && el.filterOpenNowCount) {
+      if (state.onlyOpenNow || state.filterTimezone === "OPEN_NOW") {
+        applyFiltersAndRender();
+      } else {
+        // Cập nhật số lượng tiệm đang mở cửa trực tiếp mỗi 30 giây
+        let cntOpen = 0;
+        const tzCache = {};
+        for (let i = 0; i < state.allLeads.length; i++) {
+          const l = state.allLeads[i];
+          if (state.activeTab !== "follow" && l.status !== state.activeTab) continue;
+          const area = l._area || window.NailAreaEngine.lookupAreaInfo(l.phone);
+          const tz = area.ianaTz || "";
+          if (tzCache[tz] === undefined) {
+            tzCache[tz] = Boolean(window.NailAreaEngine.getLocalTimeStatus(tz, now).isOpenNow);
+          }
+          if (tzCache[tz]) cntOpen++;
+        }
+        el.filterOpenNowCount.textContent = cntOpen.toLocaleString("vi-VN");
+      }
     }
   }
 
@@ -829,12 +852,22 @@
     const fState = state.filterState;
     const fTz = state.filterTimezone;
     const fTag = state.filterTag;
+    const onlyOpen = state.onlyOpenNow;
     const onlyDue = state.onlyDueToday;
     const isFollowMode = tab === "follow";
 
     renderSaleFollowHub(now);
 
     const matched = [];
+    const tzStatusCache = {};
+    const getCachedTzInfo = (ianaTz) => {
+      const k = ianaTz || "";
+      if (!tzStatusCache[k]) {
+        tzStatusCache[k] = window.NailAreaEngine.getLocalTimeStatus(k, now);
+      }
+      return tzStatusCache[k];
+    };
+    let openNowInScopeCount = 0;
 
     for (let i = 0; i < state.allLeads.length; i++) {
       const l = state.allLeads[i];
@@ -863,22 +896,7 @@
       }
 
       if (fState && l.stateCode !== fState) continue;
-
-      if (fTz) {
-        const area = l._area || window.NailAreaEngine.lookupAreaInfo(l.phone);
-        if (fTz === "OPEN_NOW") {
-          const st = window.NailAreaEngine.getLocalTimeStatus(area.ianaTz, now).status;
-          if (st !== "golden" && st !== "open" && st !== "busy") continue;
-        } else if (fTz === "GOLDEN_NOW") {
-          const st = window.NailAreaEngine.getLocalTimeStatus(area.ianaTz, now).status;
-          if (st !== "golden") continue;
-        } else if (area.tzShort !== fTz) {
-          continue;
-        }
-      }
-
       if (fTag && (!Array.isArray(l.tags) || !l.tags.includes(fTag))) continue;
-
       if (onlyDue && !fStatus.isDueTodayOrOverdue) continue;
 
       if (rawQ) {
@@ -893,7 +911,29 @@
         if (!hit) continue;
       }
 
+      const area = l._area || window.NailAreaEngine.lookupAreaInfo(l.phone);
+      const tzInfo = getCachedTzInfo(area.ianaTz);
+      if (tzInfo.isOpenNow) {
+        openNowInScopeCount++;
+      }
+
+      if (onlyOpen && !tzInfo.isOpenNow) continue;
+
+      if (fTz) {
+        if (fTz === "OPEN_NOW") {
+          if (!tzInfo.isOpenNow) continue;
+        } else if (fTz === "GOLDEN_NOW") {
+          if (tzInfo.status !== "golden") continue;
+        } else if (area.tzShort !== fTz) {
+          continue;
+        }
+      }
+
       matched.push(l);
+    }
+
+    if (el.filterOpenNowCount) {
+      el.filterOpenNowCount.textContent = openNowInScopeCount.toLocaleString("vi-VN");
     }
 
     const sortMode = state.sortBy;
@@ -950,11 +990,15 @@
       state.filterState ||
       state.filterTimezone ||
       state.filterTag ||
+      state.onlyOpenNow ||
       state.onlyDueToday
     );
     el.btnResetFilters.hidden = !hasFilter;
     el.btnClearSearch.hidden = !state.searchQuery;
     el.btnFilterDueToday.classList.toggle("active", state.onlyDueToday);
+    if (el.btnFilterOpenNow) {
+      el.btnFilterOpenNow.classList.toggle("active", Boolean(state.onlyOpenNow || state.filterTimezone === "OPEN_NOW"));
+    }
   }
 
   function renderStageHeader() {
@@ -1127,7 +1171,7 @@
                 <span class="phone-raw-sub">${escapeHtml(l.phone)}</span>
               </div>
               <div class="one-touch-btns">
-                <a href="tel:+1${escapeHtml(l.phone)}" class="ot-btn ot-call" data-action="call" data-id="${escapeHtml(l.id)}" title="Bấm gọi trực tiếp & mở bảng ghi chú nhanh">
+                <a href="${escapeHtml(window.SimpleCRMSalesPowerTools ? window.SimpleCRMSalesPowerTools.buildVoipCallHref(l.phone) : "tel:+1" + l.phone)}" class="ot-btn ot-call" data-action="call" data-id="${escapeHtml(l.id)}" title="Bấm gọi 1 chạm qua ứng dụng VoIP / RingCentral đã chọn & mở bảng ghi chú">
                   📞 Gọi
                 </a>
                 <button type="button" class="ot-btn ot-copy" data-action="copy10" data-phone="${escapeHtml(l.phone)}" title="Copy nhanh 10 chữ số (${escapeHtml(l.phone)})">
@@ -1136,9 +1180,9 @@
                 <button type="button" class="ot-btn ot-copy" data-action="copyPlus1" data-phone="+1${escapeHtml(l.phone)}" title="Copy kèm mã Mỹ +1${escapeHtml(l.phone)}">
                   +1
                 </button>
-                <a href="sms:+1${escapeHtml(l.phone)}" class="ot-btn ot-sms" title="Gửi tin nhắn SMS nhanh">
+                <button type="button" class="ot-btn ot-sms" data-action="quick-sms" data-id="${escapeHtml(l.id)}" title="Mở Bộ Mẫu Tin Nhắn SMS / Zalo 1-Chạm tự điền Tên tiệm & Chủ tiệm kèm Kho Ảnh">
                   💬 SMS
-                </a>
+                </button>
               </div>
             </div>
           </td>
@@ -2780,6 +2824,7 @@
     el.callDrawer.setAttribute("aria-hidden", "true");
     renderTablePage();
     if (window.SimpleCRMAISupport) window.SimpleCRMAISupport.notifyDrawerChanged();
+    if (window.SimpleCRMSalesPowerTools) window.SimpleCRMSalesPowerTools.onDrawerClosed();
   }
 
   function navigateDrawerLead(direction) {
@@ -2903,6 +2948,9 @@
           `;
         })
         .join("");
+    }
+    if (window.SimpleCRMSalesPowerTools) {
+      window.SimpleCRMSalesPowerTools.onDrawerRendered(lead);
     }
   }
 
@@ -3067,6 +3115,9 @@
 
     el.drawerNoteInput.value = "";
     clearNoteDraftForLead(lead.id);
+    if (window.SimpleCRMSalesPowerTools) {
+      window.SimpleCRMSalesPowerTools.invalidateLeadNba(lead.id);
+    }
     enrichLeadRuntime(lead);
     await window.NailCRMDB.putLead(lead);
 
@@ -3897,6 +3948,7 @@
         const saved = window.NailCRMDB.setRepName(next);
         await ensureRepInTeam(saved);
         el.repNameText.textContent = saved;
+        if (window.SimpleCRMSalesPowerTools) window.SimpleCRMSalesPowerTools.onRepChanged();
         await syncAllModulesFromOnlineNow();
         showSimpleToast(`👤 Đã đăng nhập tài khoản Sale: ${saved} & đồng bộ dữ liệu mới nhất!`);
       }
@@ -4213,9 +4265,23 @@
     });
     el.filterTimezone.addEventListener("change", () => {
       state.filterTimezone = el.filterTimezone.value;
+      if (state.filterTimezone === "OPEN_NOW") {
+        state.onlyOpenNow = true;
+      }
       state.currentPage = 1;
       applyFiltersAndRender();
     });
+    if (el.btnFilterOpenNow) {
+      el.btnFilterOpenNow.addEventListener("click", () => {
+        state.onlyOpenNow = !state.onlyOpenNow;
+        if (!state.onlyOpenNow && state.filterTimezone === "OPEN_NOW") {
+          state.filterTimezone = "";
+          el.filterTimezone.value = "";
+        }
+        state.currentPage = 1;
+        applyFiltersAndRender();
+      });
+    }
     el.filterTag.addEventListener("change", () => {
       state.filterTag = el.filterTag.value;
       state.currentPage = 1;
@@ -4238,6 +4304,7 @@
       state.filterState = "";
       state.filterTimezone = "";
       state.filterTag = "";
+      state.onlyOpenNow = false;
       state.onlyDueToday = false;
       el.searchInput.value = "";
       if (el.filterAssignee) el.filterAssignee.value = "";
@@ -4260,7 +4327,16 @@
         e.preventDefault();
         copyTextWithFeedback(actionEl.dataset.phone, actionEl);
       } else if (action === "call") {
+        const targetLead = state.leadMap.get(actionEl.dataset.id);
+        if (targetLead && window.SimpleCRMSalesPowerTools) {
+          window.SimpleCRMSalesPowerTools.triggerVoipCall(targetLead, e);
+        }
         openCallDrawer(actionEl.dataset.id);
+      } else if (action === "quick-sms") {
+        e.preventDefault();
+        if (window.SimpleCRMSalesPowerTools) {
+          window.SimpleCRMSalesPowerTools.openQuickSmsModal(actionEl.dataset.id);
+        }
       } else if (action === "open-drawer") {
         openCallDrawer(actionEl.dataset.id);
       } else if (action === "open-invoice") {
@@ -5028,6 +5104,7 @@
       } else if (e.key === "Escape") {
         if (el.galleryLightbox && !el.galleryLightbox.hidden) closeGalleryLightbox();
         else if (el.galleryModalBackdrop && !el.galleryModalBackdrop.hidden) closeGalleryModal();
+        else if (window.SimpleCRMSalesPowerTools && window.SimpleCRMSalesPowerTools.closeAnyOpenModal()) { /* closed power tool modal */ }
         else if (window.SimpleCRMAISupport && window.SimpleCRMAISupport.isOpen()) window.SimpleCRMAISupport.closePanel();
         else if (!el.wonModalBackdrop.hidden) cancelClosedWonModal();
         else if (el.mailModalBackdrop && !el.mailModalBackdrop.hidden) closeHostingerMailModal();
@@ -5732,6 +5809,71 @@
               el.mailEditorContent.innerHTML = `<div style="font-family:Segoe UI,Arial,sans-serif;font-size:14.5px;color:#111827;line-height:1.6;">${linesHtml}</div>`;
             }
             showSimpleToast("✉️ Đã chuyển nội dung Email từ AI Support sang Mail Hostinger!");
+          }
+        });
+      }
+
+      // Khởi tạo Bộ Công Cụ Tác Nghiệp Rảnh Tay Cho Sale (VoIP RingCentral, Mẫu SMS 1-Chạm + Kho Ảnh, Voice-to-Text, AI Next-Best-Action & Ghi Âm Mẫu)
+      if (window.SimpleCRMSalesPowerTools) {
+        window.SimpleCRMSalesPowerTools.init({
+          getAllLeads: () => state.allLeads,
+          getLeadById: (id) => state.leadMap.get(id) || null,
+          getActiveDrawerLeadId: () => state.activeDrawerLeadId,
+          getRepName: () => window.NailCRMDB.getRepName(),
+          toast: (msg) => showSimpleToast(msg),
+          openCallDrawer: (id) => openCallDrawer(id),
+          openGallery: () => openGalleryModal(false),
+          getMediaFolders: () => state.mediaFolders,
+          getMediaItems: () => state.mediaItems,
+          copyMediaImage: (item) => copyMediaImageToClipboard(item),
+          rerenderTable: () => renderTablePage(),
+          saveActiveDrawerCallLog: () => saveManualCallLogFromDrawer(),
+          saveLead: async (lead) => {
+            if (!lead) return;
+            lead.updatedAt = new Date().toISOString();
+            lead.updatedBy = window.NailCRMDB.getRepName();
+            enrichLeadRuntime(lead);
+            await window.NailCRMDB.putLead(lead);
+            renderTablePage();
+          },
+          appendQuickLog: async (leadId, noteText, isSystemOnly) => {
+            const lead = state.leadMap.get(leadId);
+            if (!lead || !noteText) return;
+            const nowIso = new Date().toISOString();
+            const repName = window.NailCRMDB.getRepName();
+            if (!Array.isArray(lead.callLogs)) lead.callLogs = [];
+            lead.callLogs.unshift({
+              id: `log_sms_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+              at: nowIso,
+              by: repName,
+              note: noteText,
+              tags: Array.isArray(lead.tags) ? [...lead.tags] : [],
+              stageTo: lead.status,
+              isSystemOnly: Boolean(isSystemOnly)
+            });
+            lead.updatedAt = nowIso;
+            lead.updatedBy = repName;
+            enrichLeadRuntime(lead);
+            await window.NailCRMDB.putLead(lead);
+            renderTablePage();
+            if (state.activeDrawerLeadId === lead.id) {
+              renderDrawerContent();
+            }
+          },
+          openMailWithDraft: async (draft) => {
+            await openHostingerMailModal({
+              leadId: draft.leadId || state.activeDrawerLeadId || undefined,
+              template: "blank",
+              subjectOverride: draft.subject || undefined
+            });
+            if (draft.bodyText && el.mailEditorContent) {
+              const linesHtml = draft.bodyText
+                .split(/\n/)
+                .map((ln) => (ln.trim() ? `<div>${escapeHtml(ln)}</div>` : `<div><br></div>`))
+                .join("");
+              el.mailEditorContent.innerHTML = `<div style="font-family:Segoe UI,Arial,sans-serif;font-size:14.5px;color:#111827;line-height:1.6;">${linesHtml}</div>`;
+            }
+            showSimpleToast("✉️ Đã đưa mẫu Email cá nhân hóa sang Mail Hostinger!");
           }
         });
       }

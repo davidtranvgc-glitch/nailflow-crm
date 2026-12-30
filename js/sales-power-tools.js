@@ -1,0 +1,1580 @@
+// ==========================================================================
+// Simple CRM Cold Call — Sales Power Tools Module (Non-Destructive Upgrade)
+//   1. ☎️ Tùy chọn đầu gọi VoIP mặc định theo từng Sale (RingCentral Desktop / Web / tel: / Zoom)
+//   2. 💬 Bộ Mẫu Tin Nhắn SMS / Zalo 1-Chạm (5 tình huống chuẩn Nail Mỹ + Gắn ảnh từ Kho Ảnh)
+//   3. 🎙️ Ghi chú cuộc gọi bằng Giọng nói trực tiếp trên trình duyệt (Voice-to-Text Việt + Anh)
+//   4. 🧠 AI Gợi ý cách chốt riêng cho từng khách (AI Next-Best-Action đọc lịch sử gọi + Quick Tags)
+//   5. 🎧 Lưu Link Ghi Âm cuộc gọi chốt hay (Đào tạo Sale mới & Nạp làm tài liệu cho AI Support)
+// ==========================================================================
+(function () {
+  "use strict";
+
+  const LS_VOIP_GLOBAL = "simplecrm_voip_pref_v1";
+  const LS_VOICE_LANG = "simplecrm_voice_lang_v1";
+  const LS_VOICE_AUTOSAVE = "simplecrm_voice_autosave_v1";
+  const LS_CUSTOM_SMS_TPLS = "simplecrm_sale_sms_templates_v1";
+
+  const VOIP_PROVIDERS = [
+    {
+      id: "ringcentral_app",
+      shortLabel: "RingCentral App",
+      btnLabel: "🟠 Gọi RingCentral (+1)",
+      badgeIcon: "🟠",
+      title: "RingCentral Desktop App (Máy tính Windows / Mac)",
+      desc: "Bấm 1 chạm mở thẳng ứng dụng RingCentral trên máy tính (rcapp://r/call?number=+1...) & tự copy sẵn SĐT."
+    },
+    {
+      id: "ringcentral_tel",
+      shortLabel: "RingCentral (tel:)",
+      btnLabel: "🟠 Gọi RingCentral (+1)",
+      badgeIcon: "🟠",
+      title: "RingCentral đặt làm trình gọi mặc định hệ điều hành (tel:+1...)",
+      desc: "Dùng khi bạn đã đặt RingCentral làm ứng dụng gọi mặc định cho giao thức tel: trên Windows/Mac hoặc tiện ích Chrome."
+    },
+    {
+      id: "ringcentral_web",
+      shortLabel: "RingCentral Web",
+      btnLabel: "🌐 Gọi RC Web (+1)",
+      badgeIcon: "🌐",
+      title: "RingCentral Web (app.ringcentral.com trên trình duyệt)",
+      desc: "Tự động copy số +1XXXXXXXXXX vào bộ nhớ tạm và mở / chuyển sang cửa sổ RingCentral Web để dán gọi ngay."
+    },
+    {
+      id: "tel_default",
+      shortLabel: "Gọi mặc định (tel:)",
+      btnLabel: "📞 Gọi Ngay (+1)",
+      badgeIcon: "📞",
+      title: "Ứng dụng Điện thoại mặc định trên thiết bị (tel:+1...)",
+      desc: "Phù hợp khi gọi bằng điện thoại di động, iPhone Continuity trên Mac, Windows Phone Link, MicroSIP hoặc Zoiper."
+    },
+    {
+      id: "zoom_phone",
+      shortLabel: "Zoom Phone",
+      btnLabel: "🔵 Gọi Zoom (+1)",
+      badgeIcon: "🔵",
+      title: "Zoom Phone Desktop (zoomphonecall:+1...)",
+      desc: "Mở trực tiếp ứng dụng Zoom Phone trên máy tính kèm số +1 của tiệm Nail."
+    },
+    {
+      id: "custom_uri",
+      shortLabel: "VoIP Tùy chỉnh",
+      btnLabel: "☎️ Gọi VoIP (+1)",
+      badgeIcon: "☎️",
+      title: "Phần mềm VoIP khác (Tùy chỉnh cấu trúc URI)",
+      desc: "Dùng biến {e164} cho +1XXXXXXXXXX hoặc {phone10} cho 10 số Mỹ (VD: callto:{e164} hoặc sip:{e164})."
+    }
+  ];
+
+  const BUILTIN_SMS_TEMPLATES = [
+    {
+      id: "tpl_missed_busy",
+      icon: "📵",
+      shortTab: "1. Vừa gọi nhỡ / Bận khách",
+      title: "Vừa gọi nhỡ / Chủ tiệm đang bận làm khách",
+      vi: "Chào {{ownerCall}}, em là {{repName}} bên Simple Marketing US (Houston, TX) vừa gọi vào số {{salonCall}} mà chắc mình đang bận làm khách nên em không dám làm phiền lâu! Bên em đang có gói phủ 50 Google Reviews 5★ thật đẩy Top Google Maps khu {{stateCode}} chỉ $149 (bảo hành vĩnh viễn, KHÔNG hợp đồng tháng). Khi nào vắng khách {{ownerCall}} nhắn lại em gửi mẫu tham khảo nha!",
+      en: "Hi {{ownerEn}}! This is {{repName}} from Simple Marketing US in Houston, TX. I just gave {{salonEn}} a quick call—saw you might be busy with clients! Wanted to share our popular 50 Authentic 5-Star Google Reviews special ($149 one-time, Lifetime Non-Drop Warranty, NO monthly contract) to boost your Google Maps ranking. Text me back whenever you have a free minute!"
+    },
+    {
+      id: "tpl_pricing_50rev",
+      icon: "⭐",
+      shortTab: "2. Bảng giá 50 Reviews ($149)",
+      title: "Gửi bảng giá Gói Google Maps Reviews (Không hợp đồng)",
+      vi: "Chào {{ownerCall}}, em {{repName}} bên Simple Marketing US gửi {{salonCall}} bảng giá đẩy đánh giá 5★ thật trên Google Maps (Người dùng Mỹ thật lên rải đều tự nhiên — Bảo hành vĩnh viễn không tụt — KHÔNG hợp đồng tháng):\n• Gói trải nghiệm 30 Reviews 5★: $109\n• Gói phổ biến nhất 50 Reviews 5★: $149\n• Gói bứt phá Top khu vực 100 Reviews 5★: $279\n{{ownerCall}} muốn mở hàng thử gói nào trước nhắn em lên đơn cho tiệm luôn nha! (Hotline: 713-972-6667)",
+      en: "Hi {{ownerEn}}, here is our Google Maps 5-Star Review Growth pricing for {{salonEn}} from Simple Marketing US (100% Real Local Profiles • Lifetime Non-Drop Warranty • Zero Monthly Contract):\n• 30 Google Reviews: $109\n• 50 Google Reviews (Most Popular): $149\n• 100 Google Reviews: $279\nLet me know which package works best for {{salonEn}} so we can get started this week! — {{repName}} (713-972-6667)"
+    },
+    {
+      id: "tpl_pricing_combo",
+      icon: "💅",
+      shortTab: "3. Gói 3–6 Tháng + Ello POS",
+      title: "Gửi bảng giá Gói Marketing Tổng Thể & Tặng Máy Ello POS",
+      vi: "Chào {{ownerCall}}, em {{repName}} bên Simple Marketing US gửi nhanh các gói chăm sóc tổng thể kéo khách Mỹ cho {{salonCall}} (Cam kết No Contract - Không phí ẩn):\n• Gói Marketing 3 Tháng (SEO Top Maps + Quản lý Fanpage + Thiết kế Poster lễ): $397\n• Gói 6 Tháng + TẶNG Trọn Bộ Máy Check-in Ello POS: $749\n• Gói VIP 12 Tháng + TẶNG Trọn Bộ Ello POS: $1,399\nEm có đính kèm hình ảnh sản phẩm/bảng giá bên dưới, {{ownerCall}} xem qua cần hỏi thêm chỗ nào nhắn em ngay nhé!",
+      en: "Hi {{ownerEn}}! Here is a quick overview of our Complete Nail Salon Growth Packages for {{salonEn}} (No Contract, No Hidden Fees):\n• 3-Month Digital Marketing & Google Maps SEO: $397\n• 6-Month Growth Package + FREE Ello POS System Bundle: $749\n• 12-Month VIP Package + FREE Ello POS System Bundle: $1,399\nFeel free to text or call me at 713-972-6667 with any questions! — {{repName}}, Simple Marketing US"
+    },
+    {
+      id: "tpl_callback_appt",
+      icon: "⏰",
+      shortTab: "4. Hẹn gọi lại",
+      title: "Xác nhận lịch hẹn gọi lại trao đổi khi tiệm vắng khách",
+      vi: "Dạ chào {{ownerCall}}, em là {{repName}} bên Simple Marketing US vừa trao đổi với mình ở {{salonCall}} nè! Đúng hẹn {{callbackTime}} lúc tiệm thư thả khách hơn em xin phép gọi lại trao đổi nhanh 2 phút về hướng đẩy Top Google Maps cho tiệm mình nha. Chúc {{salonCall}} hôm nay đắt khách ạ!",
+      en: "Hi {{ownerEn}}, thanks for speaking with me briefly! As promised, I'll give you a quick 2-minute call back {{callbackTimeEn}} when {{salonEn}} is less busy so we can go over the Google Maps growth plan. Have a busy and wonderful day at the salon! — {{repName}}, Simple Marketing US"
+    },
+    {
+      id: "tpl_payment_remind",
+      icon: "💳",
+      shortTab: "5. Nhắc thanh toán / Invoice",
+      title: "Nhắc kiểm tra Invoice & Thanh toán để kích hoạt dịch vụ",
+      vi: "Chào {{ownerCall}}, em {{repName}} bên Simple Marketing US nhắn cho {{salonCall}} nè! Em đã gửi Invoice gói {{dealPackage}} ({{dealAmount}}) qua hộp thư của mình rồi ạ. Khi nào {{ownerCall}} hoàn tất thanh toán qua link trên Invoice (hoặc ACH Citibank) thì nhắn em 1 tiếng để đội kỹ thuật bên em kích hoạt chạy cho {{salonCall}} ngay trong ngày luôn nha!",
+      en: "Hi {{ownerEn}}! Just a friendly follow-up from {{repName}} at Simple Marketing US — we sent over the invoice for {{salonEn}}'s {{dealPackage}} ({{dealAmount}}). Once payment is completed via the online link or ACH, just reply here so our fulfillment team can activate your salon's campaign right away! (713-972-6667)"
+    }
+  ];
+
+  let bridge = null;
+  let smsModalState = {
+    leadId: null,
+    selectedTplId: "tpl_missed_busy",
+    lang: "vi",
+    attachedMediaId: "",
+    mediaFolderFilter: "ALL",
+    autoLog: true,
+    creatingCustom: false
+  };
+
+  let customTemplates = [];
+  let smsServerUrl = "";
+  const nbaCacheByLeadId = new Map();
+
+  // Voice-to-Text state
+  let speechRec = null;
+  let isListening = false;
+  let activeVoiceTargetId = "drawerNoteInput";
+  let voiceBaseText = "";
+  let voiceFinalAccum = "";
+
+  function esc(str) {
+    if (str === null || str === undefined) return "";
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function pad2(n) {
+    return String(n).padStart(2, "0");
+  }
+
+  function formatDateTimeShort(iso) {
+    if (!iso) return "";
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return String(iso);
+    return `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}/${d.getFullYear()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  }
+
+  // ==================== 1. QUẢN LÝ ĐẦU GỌI VOIP / RINGCENTRAL THEO TỪNG SALE ====================
+  function getVoipStorageKey() {
+    const rep = bridge ? bridge.getRepName() : "Leon";
+    return `${LS_VOIP_GLOBAL}_${rep}`;
+  }
+
+  function getVoipSettings() {
+    const def = {
+      provider: "ringcentral_app",
+      autoCopyPlus1: true,
+      customUriTemplate: "callto:{e164}"
+    };
+    try {
+      const rawRep = localStorage.getItem(getVoipStorageKey());
+      const rawGlobal = localStorage.getItem(LS_VOIP_GLOBAL);
+      const parsed = rawRep ? JSON.parse(rawRep) : (rawGlobal ? JSON.parse(rawGlobal) : null);
+      if (!parsed) {
+        // Mặc định ban đầu: giữ tel_default nếu chưa chọn, nhưng cho phép đổi sang RingCentral 1 chạm
+        return { provider: "tel_default", autoCopyPlus1: true, customUriTemplate: "callto:{e164}" };
+      }
+      return Object.assign({}, def, parsed);
+    } catch (_) {
+      return { provider: "tel_default", autoCopyPlus1: true, customUriTemplate: "callto:{e164}" };
+    }
+  }
+
+  function saveVoipSettings(next) {
+    const merged = Object.assign(getVoipSettings(), next || {});
+    try {
+      localStorage.setItem(getVoipStorageKey(), JSON.stringify(merged));
+      localStorage.setItem(LS_VOIP_GLOBAL, JSON.stringify(merged));
+    } catch (_) {}
+    refreshVoipBadgesUI();
+    return merged;
+  }
+
+  function getProviderMeta(providerId) {
+    return VOIP_PROVIDERS.find((p) => p.id === providerId) || VOIP_PROVIDERS[3];
+  }
+
+  function buildVoipCallHref(phone10) {
+    const clean10 = String(phone10 || "").replace(/\D/g, "").slice(-10);
+    if (!clean10) return "#";
+    const e164 = `+1${clean10}`;
+    const cfg = getVoipSettings();
+
+    if (cfg.provider === "ringcentral_app") {
+      return `rcapp://r/call?number=${encodeURIComponent(e164)}`;
+    }
+    if (cfg.provider === "ringcentral_web") {
+      return "https://app.ringcentral.com/";
+    }
+    if (cfg.provider === "zoom_phone") {
+      return `zoomphonecall:${e164}`;
+    }
+    if (cfg.provider === "custom_uri") {
+      const tpl = (cfg.customUriTemplate || "tel:{e164}").trim();
+      return tpl.replace(/\{e164\}/g, e164).replace(/\{phone10\}/g, clean10);
+    }
+    return `tel:${e164}`;
+  }
+
+  function buildVoipSmsHref(phone10, messageBody) {
+    const clean10 = String(phone10 || "").replace(/\D/g, "").slice(-10);
+    if (!clean10) return "#";
+    const e164 = `+1${clean10}`;
+    const cfg = getVoipSettings();
+    const bodyEnc = encodeURIComponent(messageBody || "");
+
+    if (cfg.provider === "ringcentral_app") {
+      return messageBody
+        ? `rcapp://r/sms?number=${encodeURIComponent(e164)}&content=${bodyEnc}`
+        : `rcapp://r/sms?number=${encodeURIComponent(e164)}`;
+    }
+    if (cfg.provider === "ringcentral_web") {
+      return "https://app.ringcentral.com/";
+    }
+    const isApple = /Mac|iPhone|iPad/i.test(navigator.platform || "");
+    const sep = isApple ? "&" : "?";
+    return messageBody ? `sms:${e164}${sep}body=${bodyEnc}` : `sms:${e164}`;
+  }
+
+  async function triggerVoipCall(lead, eventObj) {
+    if (!lead || !lead.phone) return;
+    const clean10 = String(lead.phone).replace(/\D/g, "").slice(-10);
+    const e164 = `+1${clean10}`;
+    const cfg = getVoipSettings();
+    const meta = getProviderMeta(cfg.provider);
+
+    if (cfg.autoCopyPlus1 && navigator.clipboard && navigator.clipboard.writeText) {
+      try { await navigator.clipboard.writeText(e164); } catch (_) {}
+    }
+
+    if (cfg.provider === "ringcentral_web") {
+      if (eventObj) eventObj.preventDefault();
+      window.open("https://app.ringcentral.com/", "SimpleCRMRingCentralWeb", "noopener");
+      if (bridge) bridge.toast(`🌐 Đã copy ${e164} & mở RingCentral Web — bấm Ctrl+V để gọi ngay!`);
+      return;
+    }
+
+    const targetHref = buildVoipCallHref(clean10);
+    if (eventObj) {
+      const anchor = eventObj.currentTarget || (eventObj.target && eventObj.target.closest("a"));
+      if (anchor && anchor.tagName === "A") {
+        anchor.href = targetHref;
+      } else {
+        eventObj.preventDefault();
+        window.location.href = targetHref;
+      }
+    } else {
+      window.location.href = targetHref;
+    }
+
+    if (cfg.provider === "ringcentral_app" && bridge) {
+      bridge.toast(`${meta.badgeIcon} Đang mở RingCentral gọi ${lead.salonName || lead._formattedPhone} (Đã copy sẵn ${e164})`);
+    }
+  }
+
+  function refreshVoipBadgesUI() {
+    const cfg = getVoipSettings();
+    const meta = getProviderMeta(cfg.provider);
+
+    const hdrLabel = document.getElementById("voipHeaderLabel");
+    if (hdrLabel) {
+      hdrLabel.textContent = `${meta.badgeIcon} ${meta.shortLabel}`;
+    }
+    const drawerCallLink = document.getElementById("drawerCallLink");
+    if (drawerCallLink) {
+      drawerCallLink.innerHTML = meta.btnLabel;
+      const activeId = bridge ? bridge.getActiveDrawerLeadId() : null;
+      const lead = activeId && bridge ? bridge.getLeadById(activeId) : null;
+      if (lead) {
+        drawerCallLink.href = buildVoipCallHref(lead.phone);
+      }
+    }
+    const drawerVoipMini = document.getElementById("btnDrawerVoipConfig");
+    if (drawerVoipMini) {
+      drawerVoipMini.textContent = `⚙️ Đầu gọi: ${meta.shortLabel}`;
+    }
+  }
+
+  function openVoipModal() {
+    const modal = document.getElementById("voipModalBackdrop");
+    if (!modal) return;
+    const cfg = getVoipSettings();
+    const rep = bridge ? bridge.getRepName() : "Leon";
+    const repBadge = document.getElementById("voipActiveRepName");
+    if (repBadge) repBadge.textContent = rep;
+
+    const listEl = document.getElementById("voipProvidersList");
+    if (listEl) {
+      listEl.innerHTML = VOIP_PROVIDERS.map((p) => {
+        const checked = cfg.provider === p.id;
+        return `
+          <label class="voip-option-card ${checked ? "is-selected" : ""}" data-voip-card="${esc(p.id)}">
+            <input type="radio" name="voipProviderRadio" value="${esc(p.id)}" ${checked ? "checked" : ""} />
+            <div class="voip-option-main">
+              <div class="voip-option-title">${esc(p.badgeIcon)} <strong>${esc(p.title)}</strong></div>
+              <div class="voip-option-desc">${esc(p.desc)}</div>
+            </div>
+          </label>
+        `;
+      }).join("");
+    }
+
+    const customWrap = document.getElementById("voipCustomUriWrap");
+    const customInput = document.getElementById("voipCustomUriInput");
+    if (customInput) customInput.value = cfg.customUriTemplate || "callto:{e164}";
+    if (customWrap) customWrap.hidden = cfg.provider !== "custom_uri";
+
+    const chkCopy = document.getElementById("chkVoipAutoCopy");
+    if (chkCopy) chkCopy.checked = Boolean(cfg.autoCopyPlus1);
+
+    modal.hidden = false;
+  }
+
+  function closeVoipModal() {
+    const modal = document.getElementById("voipModalBackdrop");
+    if (modal) modal.hidden = true;
+  }
+
+  // ==================== 2. BỘ MẪU TIN NHẮN SMS / ZALO 1-CHẠM + KHO ẢNH ====================
+  function loadCustomSmsTemplates() {
+    try {
+      const raw = localStorage.getItem(LS_CUSTOM_SMS_TPLS);
+      if (raw) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr)) customTemplates = arr;
+      }
+    } catch (_) {}
+  }
+
+  function saveCustomSmsTemplatesLocal() {
+    try {
+      localStorage.setItem(LS_CUSTOM_SMS_TPLS, JSON.stringify(customTemplates));
+    } catch (_) {}
+    if (smsServerUrl) {
+      fetch(smsServerUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ templates: customTemplates })
+      }).catch(() => {});
+    }
+  }
+
+  async function detectSmsTemplatesBackend() {
+    if (window.location.protocol === "file:" || (window.location.hostname || "").endsWith("github.io")) return;
+    try {
+      const res = await fetch("api.php?action=sale_sms_templates", { cache: "no-store" });
+      if (res.ok && (res.headers.get("content-type") || "").includes("application/json")) {
+        const data = await res.json();
+        if (data && data.ok) {
+          smsServerUrl = "api.php?action=sale_sms_templates";
+          if (Array.isArray(data.templates) && data.templates.length > 0) {
+            const byId = new Map(customTemplates.map((t) => [t.id, t]));
+            for (const rt of data.templates) {
+              if (rt && rt.id) byId.set(rt.id, rt);
+            }
+            customTemplates = Array.from(byId.values());
+            localStorage.setItem(LS_CUSTOM_SMS_TPLS, JSON.stringify(customTemplates));
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
+  function getAllSmsTemplates() {
+    return [...BUILTIN_SMS_TEMPLATES, ...customTemplates];
+  }
+
+  function interpolateSmsBody(rawText, lead) {
+    if (!rawText) return "";
+    const rep = bridge ? bridge.getRepName() : "Leon";
+    const ownerRaw = (lead && lead.ownerName || "").trim();
+    const salonRaw = (lead && lead.salonName || "").replace(/\s*\[MẪU\]/i, "").trim();
+
+    const ownerCall = ownerRaw || "anh/chị";
+    const ownerEn = ownerRaw
+      ? (ownerRaw.replace(/^(anh|chi|chị|co|cô|chu|chú|bac|bác|mr\.?|ms\.?|mrs\.?)\s+/i, "").trim().split(/\s+/)[0] || "there")
+      : "there";
+    const salonCall = salonRaw ? `tiệm ${salonRaw}` : "tiệm Nail của mình";
+    const salonEn = salonRaw || "your salon";
+    const stateCode = (lead && lead.stateCode && lead.stateCode !== "Khác") ? lead.stateCode : "Mỹ";
+    const phoneFmt = (lead && lead._formattedPhone) || (lead && lead.phone) || "";
+
+    let cbTimeVi = "vào đầu tuần lúc vắng khách";
+    let cbTimeEn = "early next week when the salon is quieter";
+    if (lead && lead.followUpAt) {
+      const dt = new Date(lead.followUpAt);
+      if (!isNaN(dt.getTime())) {
+        cbTimeVi = `lúc ${pad2(dt.getHours())}:${pad2(dt.getMinutes())} ngày ${pad2(dt.getDate())}/${pad2(dt.getMonth() + 1)}`;
+        cbTimeEn = `on ${dt.toLocaleDateString("en-US", { month: "short", day: "numeric" })} around ${dt.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`;
+      }
+    }
+
+    const dealPkg = (lead && lead.dealPackage) || "50 Google Reviews 5★";
+    const dealAmtVal = Number(lead && lead.dealValue) || 149;
+    const dealAmount = "$" + dealAmtVal.toLocaleString("en-US");
+
+    return String(rawText)
+      .replace(/\{\{ownerCall\}\}/g, ownerCall)
+      .replace(/\{\{ownerName\}\}/g, ownerCall)
+      .replace(/\{\{ownerEn\}\}/g, ownerEn)
+      .replace(/\{\{salonCall\}\}/g, salonCall)
+      .replace(/\{\{salonName\}\}/g, salonRaw || "tiệm Nail mình")
+      .replace(/\{\{salonEn\}\}/g, salonEn)
+      .replace(/\{\{stateCode\}\}/g, stateCode)
+      .replace(/\{\{repName\}\}/g, rep)
+      .replace(/\{\{phone\}\}/g, phoneFmt)
+      .replace(/\{\{callbackTime\}\}/g, cbTimeVi)
+      .replace(/\{\{callbackTimeEn\}\}/g, cbTimeEn)
+      .replace(/\{\{dealPackage\}\}/g, dealPkg)
+      .replace(/\{\{dealAmount\}\}/g, dealAmount);
+  }
+
+  function pickDefaultTemplateForLead(lead) {
+    if (!lead) return "tpl_missed_busy";
+    if (lead.status === "won" || lead.status === "hot") return "tpl_payment_remind";
+    if (lead.status === "warm") return "tpl_pricing_50rev";
+    if (lead.followUpAt) return "tpl_callback_appt";
+    const tagsStr = Array.isArray(lead.tags) ? lead.tags.join(" ").toLowerCase() : "";
+    if (tagsStr.includes("bảng giá") || tagsStr.includes("sms")) return "tpl_pricing_50rev";
+    return "tpl_missed_busy";
+  }
+
+  function openQuickSmsModal(leadId, opts) {
+    const o = opts || {};
+    const modal = document.getElementById("smsTemplateModalBackdrop");
+    if (!modal || !bridge) return;
+
+    const targetId = leadId || bridge.getActiveDrawerLeadId();
+    const lead = targetId ? bridge.getLeadById(targetId) : null;
+
+    smsModalState.leadId = lead ? lead.id : null;
+    smsModalState.creatingCustom = false;
+    smsModalState.selectedTplId = o.templateId || pickDefaultTemplateForLead(lead);
+
+    const mediaItems = bridge.getMediaItems ? bridge.getMediaItems() : [];
+    if (!smsModalState.attachedMediaId && mediaItems.length > 0) {
+      smsModalState.attachedMediaId = "";
+    }
+
+    renderQuickSmsModal(o.prefillBody || "");
+    modal.hidden = false;
+  }
+
+  function closeQuickSmsModal() {
+    const modal = document.getElementById("smsTemplateModalBackdrop");
+    if (modal) modal.hidden = true;
+  }
+
+  function renderQuickSmsModal(overrideDraftText) {
+    if (!bridge) return;
+    const lead = smsModalState.leadId ? bridge.getLeadById(smsModalState.leadId) : null;
+    const allTpls = getAllSmsTemplates();
+    const activeTpl = allTpls.find((t) => t.id === smsModalState.selectedTplId) || allTpls[0];
+
+    const subEl = document.getElementById("smsModalLeadSubtitle");
+    if (subEl) {
+      if (lead) {
+        const parts = [
+          lead.salonName ? `💅 ${lead.salonName}` : "Chưa có tên tiệm",
+          lead.ownerName ? `👤 ${lead.ownerName}` : "Chưa có tên chủ",
+          `📱 +1 ${lead._formattedPhone}`,
+          lead.stateCode ? `📍 ${lead.stateCode}` : ""
+        ].filter(Boolean);
+        subEl.textContent = parts.join(" • ");
+      } else {
+        subEl.textContent = "Chế độ xem & quản lý mẫu tin nhắn nhanh cho đội Sale";
+      }
+    }
+
+    // Tabs tình huống
+    const tabsEl = document.getElementById("smsSituationTabs");
+    if (tabsEl) {
+      tabsEl.innerHTML = allTpls.map((t) => {
+        const isAct = activeTpl && t.id === activeTpl.id && !smsModalState.creatingCustom;
+        const delSpan = t.isCustom
+          ? `<span class="sms-tpl-del" data-del-smstpl="${esc(t.id)}" title="Xóa mẫu tự tạo này">✕</span>`
+          : "";
+        return `
+          <button type="button" class="sms-sit-tab ${isAct ? "active" : ""}" data-sms-tpl="${esc(t.id)}">
+            <span>${esc(t.icon || "💬")} ${esc(t.shortTab || t.title)}</span>
+            ${delSpan}
+          </button>
+        `;
+      }).join("") + `
+        <button type="button" class="sms-sit-tab sms-sit-add ${smsModalState.creatingCustom ? "active" : ""}" id="btnSmsNewCustomTab">
+          ➕ Tạo mẫu riêng
+        </button>
+      `;
+    }
+
+    // Language toggle state
+    const btnVi = document.getElementById("btnSmsLangVi");
+    const btnEn = document.getElementById("btnSmsLangEn");
+    if (btnVi) btnVi.classList.toggle("active", smsModalState.lang === "vi");
+    if (btnEn) btnEn.classList.toggle("active", smsModalState.lang === "en");
+
+    const customForm = document.getElementById("smsCustomCreateBox");
+    const composeBox = document.getElementById("smsComposeMainBox");
+    if (customForm && composeBox) {
+      customForm.hidden = !smsModalState.creatingCustom;
+      composeBox.hidden = smsModalState.creatingCustom;
+    }
+
+    if (!smsModalState.creatingCustom) {
+      const textarea = document.getElementById("smsPreviewTextarea");
+      if (textarea) {
+        if (overrideDraftText) {
+          textarea.value = overrideDraftText;
+        } else if (activeTpl) {
+          const rawBody = smsModalState.lang === "en" ? (activeTpl.en || activeTpl.vi) : (activeTpl.vi || activeTpl.en);
+          textarea.value = interpolateSmsBody(rawBody, lead);
+        }
+      }
+    }
+
+    const chkAutoLog = document.getElementById("chkSmsAutoLog");
+    if (chkAutoLog) chkAutoLog.checked = Boolean(smsModalState.autoLog);
+
+    // Nút mở App gửi SMS / RingCentral
+    const btnLaunchSmsApp = document.getElementById("btnLaunchNativeSms");
+    if (btnLaunchSmsApp) {
+      const cfg = getVoipSettings();
+      const isRc = cfg.provider === "ringcentral_app" || cfg.provider === "ringcentral_web";
+      btnLaunchSmsApp.innerHTML = isRc
+        ? "🟠 Mở RingCentral SMS (+1)"
+        : "📲 Mở App SMS Gửi Ngay";
+      btnLaunchSmsApp.disabled = !lead;
+    }
+
+    renderSmsMediaStrip();
+  }
+
+  function renderSmsMediaStrip() {
+    if (!bridge) return;
+    const folders = bridge.getMediaFolders ? bridge.getMediaFolders() : [];
+    const items = bridge.getMediaItems ? bridge.getMediaItems() : [];
+
+    const folderSelect = document.getElementById("smsMediaFolderSelect");
+    if (folderSelect) {
+      const curF = smsModalState.mediaFolderFilter || "ALL";
+      let optsHtml = `<option value="ALL" ${curF === "ALL" ? "selected" : ""}>🖼️ Tất cả Kho Ảnh (${items.length})</option>`;
+      for (const f of folders) {
+        const cnt = items.filter((x) => x.folderId === f.id).length;
+        optsHtml += `<option value="${esc(f.id)}" ${curF === f.id ? "selected" : ""}>${esc(f.icon || "📁")} ${esc(f.name)} (${cnt})</option>`;
+      }
+      folderSelect.innerHTML = optsHtml;
+    }
+
+    const filteredItems = items.filter((it) => {
+      if (!smsModalState.mediaFolderFilter || smsModalState.mediaFolderFilter === "ALL") return true;
+      return it.folderId === smsModalState.mediaFolderFilter;
+    });
+
+    const stripEl = document.getElementById("smsMediaThumbsStrip");
+    const selectedPreviewEl = document.getElementById("smsSelectedImageBar");
+    const btnCopyImg = document.getElementById("btnSmsCopySelectedImage");
+
+    const selectedItem = items.find((x) => x.id === smsModalState.attachedMediaId) || null;
+    if (!selectedItem) smsModalState.attachedMediaId = "";
+
+    if (stripEl) {
+      if (filteredItems.length === 0) {
+        stripEl.innerHTML = `
+          <div class="sms-media-empty">
+            Chưa có ảnh Poster/Bảng giá trong mục này — bấm <strong>"🖼️ Mở Kho Ảnh"</strong> góc phải để tải ảnh lên (hỗ trợ dán Ctrl+V).
+          </div>
+        `;
+      } else {
+        stripEl.innerHTML = filteredItems.slice(0, 24).map((it) => {
+          const isSel = it.id === smsModalState.attachedMediaId;
+          return `
+            <button type="button" class="sms-media-thumb ${isSel ? "is-selected" : ""}" data-pick-sms-img="${esc(it.id)}" title="${esc(it.name)}">
+              <img src="${it.dataUrl}" alt="${esc(it.name)}" loading="lazy" />
+              <span>${isSel ? "✓ " : ""}${esc(it.name)}</span>
+            </button>
+          `;
+        }).join("");
+      }
+    }
+
+    if (selectedPreviewEl) {
+      if (selectedItem) {
+        selectedPreviewEl.hidden = false;
+        selectedPreviewEl.innerHTML = `
+          <div class="sms-sel-img-left">
+            <img src="${selectedItem.dataUrl}" alt="${esc(selectedItem.name)}" />
+            <div>
+              <strong>🖼️ Ảnh đính kèm: ${esc(selectedItem.name)}</strong>
+              <span>Bấm "🖼️ Copy Ảnh Đính Kèm" rồi nhấn Ctrl + V vào Zalo / RingCentral / iMessage để gửi kèm tin nhắn!</span>
+            </div>
+          </div>
+          <button type="button" class="btn btn-ghost btn-xs" id="btnClearSmsSelectedImg">✕ Bỏ chọn ảnh</button>
+        `;
+      } else {
+        selectedPreviewEl.hidden = true;
+        selectedPreviewEl.innerHTML = "";
+      }
+    }
+
+    if (btnCopyImg) {
+      btnCopyImg.hidden = !selectedItem;
+    }
+  }
+
+  async function recordSmsLogIfEnabled(actionPrefix) {
+    if (!smsModalState.autoLog || !smsModalState.leadId || !bridge) return;
+    const allTpls = getAllSmsTemplates();
+    const activeTpl = allTpls.find((t) => t.id === smsModalState.selectedTplId);
+    const tplLabel = activeTpl ? (activeTpl.shortTab || activeTpl.title) : "Tin nhắn Follow-up";
+    const items = bridge.getMediaItems ? bridge.getMediaItems() : [];
+    const selImg = items.find((x) => x.id === smsModalState.attachedMediaId);
+    const imgSuffix = selImg ? ` (Kèm ảnh: ${selImg.name})` : "";
+    await bridge.appendQuickLog(
+      smsModalState.leadId,
+      `💬 ${actionPrefix} mẫu [${tplLabel} - ${smsModalState.lang === "en" ? "EN" : "VI"}]${imgSuffix}`,
+      true
+    );
+  }
+
+  // ==================== 3. VOICE-TO-TEXT (GHI CHÚ CUỘC GỌI BẰNG GIỌNG NÓI) ====================
+  function getVoiceLang() {
+    return localStorage.getItem(LS_VOICE_LANG) || "vi-VN";
+  }
+
+  function setVoiceLang(langCode) {
+    localStorage.setItem(LS_VOICE_LANG, langCode);
+    refreshVoiceUiState();
+    if (isListening) {
+      stopVoiceDictation(false);
+      setTimeout(() => startVoiceDictation(activeVoiceTargetId), 160);
+    }
+  }
+
+  function isVoiceAutoSaveEnabled() {
+    return localStorage.getItem(LS_VOICE_AUTOSAVE) === "1";
+  }
+
+  function refreshVoiceUiState() {
+    const lang = getVoiceLang();
+    const btnDictate = document.getElementById("btnVoiceDictate");
+    const btnLang = document.getElementById("btnVoiceLangToggle");
+    const statusBar = document.getElementById("voiceStatusBanner");
+    const chkAuto = document.getElementById("chkVoiceAutoSaveLog");
+
+    if (btnLang) {
+      btnLang.innerHTML = lang === "en-US" ? "🇺🇸 Giọng: English" : "🇻🇳 Giọng: Tiếng Việt";
+      btnLang.title = "Bấm để chuyển ngôn ngữ nhận diện giọng nói (Tiếng Việt ↔ Tiếng Anh)";
+    }
+    if (chkAuto) {
+      chkAuto.checked = isVoiceAutoSaveEnabled();
+    }
+    if (btnDictate) {
+      btnDictate.classList.toggle("is-recording", isListening);
+      btnDictate.innerHTML = isListening
+        ? "⏹️ Dừng nói"
+        : "🎙️ Nói ghi chú";
+    }
+    if (statusBar) {
+      statusBar.hidden = !isListening;
+      if (isListening) {
+        statusBar.innerHTML = `
+          <span class="voice-pulse-dot"></span>
+          <span><strong>Đang nghe (${lang === "en-US" ? "English" : "Tiếng Việt"})...</strong> Đọc thẳng kết quả cuộc gọi, hệ thống tự gõ thành chữ!</span>
+        `;
+      }
+    }
+  }
+
+  function startVoiceDictation(targetInputId) {
+    const SpeechAPI = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechAPI) {
+      if (bridge) {
+        bridge.toast("⚠️ Trình duyệt này chưa hỗ trợ nhận diện giọng nói trực tiếp — hãy mở bằng Google Chrome hoặc Microsoft Edge!");
+      }
+      return;
+    }
+
+    if (isListening) {
+      stopVoiceDictation(true);
+      return;
+    }
+
+    const targetEl = document.getElementById(targetInputId || "drawerNoteInput");
+    if (!targetEl) return;
+
+    activeVoiceTargetId = targetEl.id;
+    voiceBaseText = (targetEl.value || "").trim();
+    voiceFinalAccum = "";
+
+    try {
+      speechRec = new SpeechAPI();
+      speechRec.lang = getVoiceLang();
+      speechRec.continuous = true;
+      speechRec.interimResults = true;
+
+      speechRec.onstart = () => {
+        isListening = true;
+        refreshVoiceUiState();
+      };
+
+      speechRec.onresult = (event) => {
+        let interimTranscript = "";
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const piece = event.results[i][0].transcript;
+          if (event.results[i].isFinal) {
+            voiceFinalAccum += (voiceFinalAccum ? " " : "") + piece.trim();
+          } else {
+            interimTranscript += piece;
+          }
+        }
+        const spokenTotal = [voiceFinalAccum, interimTranscript.trim()].filter(Boolean).join(" ");
+        const combined = [voiceBaseText, spokenTotal].filter(Boolean).join(voiceBaseText ? " • " : "");
+        const elNow = document.getElementById(activeVoiceTargetId);
+        if (elNow) {
+          elNow.value = combined;
+          elNow.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+      };
+
+      speechRec.onerror = (ev) => {
+        isListening = false;
+        refreshVoiceUiState();
+        if (ev && ev.error === "not-allowed" && bridge) {
+          bridge.toast("🎙️ Vui lòng bấm 'Cho phép (Allow)' quyền Micro trên thanh địa chỉ trình duyệt để nói ghi chú!");
+        }
+      };
+
+      speechRec.onend = () => {
+        const wasListening = isListening;
+        isListening = false;
+        refreshVoiceUiState();
+        if (wasListening && activeVoiceTargetId === "drawerNoteInput" && isVoiceAutoSaveEnabled()) {
+          const noteEl = document.getElementById("drawerNoteInput");
+          if (noteEl && noteEl.value.trim() && bridge && bridge.saveActiveDrawerCallLog) {
+            bridge.saveActiveDrawerCallLog();
+          }
+        }
+      };
+
+      speechRec.start();
+    } catch (err) {
+      isListening = false;
+      refreshVoiceUiState();
+      if (bridge) bridge.toast("⚠️ Không thể bật Micro: " + (err.message || err));
+    }
+  }
+
+  function stopVoiceDictation(allowAutoSave) {
+    if (!allowAutoSave) {
+      isListening = false;
+    }
+    if (speechRec) {
+      try { speechRec.stop(); } catch (_) {}
+      speechRec = null;
+    }
+    isListening = false;
+    refreshVoiceUiState();
+  }
+
+  // ==================== 4. AI NEXT-BEST-ACTION TRONG HỒ SƠ KHÁCH HÀNG ====================
+  function renderDrawerNbaSection(lead) {
+    const slot = document.getElementById("drawerNbaResultBox");
+    const btnRun = document.getElementById("btnRunLeadNba");
+    if (!slot) return;
+
+    if (!lead) {
+      slot.hidden = true;
+      slot.innerHTML = "";
+      return;
+    }
+
+    const cached = nbaCacheByLeadId.get(lead.id);
+    if (!cached) {
+      slot.hidden = true;
+      slot.innerHTML = "";
+      if (btnRun) {
+        btnRun.innerHTML = "✨ AI Đọc Lịch Sử &amp; Gợi Ý Mở Lời Chốt";
+        btnRun.disabled = false;
+      }
+      return;
+    }
+
+    if (btnRun) {
+      btnRun.innerHTML = "🔄 Phân tích lại";
+      btnRun.disabled = false;
+    }
+
+    slot.hidden = false;
+    slot.innerHTML = `
+      <div class="nba-card-inner">
+        <div class="nba-engine-row">
+          <span class="nba-engine-pill">${esc(cached.engineLabel || "💎 Gemini AI")}</span>
+          <span class="nba-meta-hint">Đã đọc ${lead.callCount || (lead.callLogs ? lead.callLogs.length : 0)} lần gọi &amp; ${(lead.tags || []).length} Quick Tags</span>
+        </div>
+
+        <div class="nba-block nba-insight">
+          <div class="nba-block-title">🎯 Điểm mấu chốt từ lịch sử gọi</div>
+          <p>${esc(cached.analysis)}</p>
+        </div>
+
+        <div class="nba-block nba-opening">
+          <div class="nba-block-head">
+            <div class="nba-block-title">🗣️ Lần gọi lại này nên mở lời thế nào để chốt?</div>
+            <button type="button" class="btn-nba-mini" data-nba-act="copy-script">📋 Copy lời mở đầu</button>
+          </div>
+          <div class="nba-script-quote">${esc(cached.openingScript)}</div>
+        </div>
+
+        <div class="nba-block nba-sms">
+          <div class="nba-block-head">
+            <div class="nba-block-title">💬 Tin nhắn SMS / Email cá nhân hóa đi kèm</div>
+            <div class="nba-mini-btns">
+              <button type="button" class="btn-nba-mini" data-nba-act="copy-sms">📋 Copy SMS</button>
+              <button type="button" class="btn-nba-mini is-aqua" data-nba-act="open-sms-modal">💬 Mở kèm Kho Ảnh</button>
+              <button type="button" class="btn-nba-mini is-purple" data-nba-act="open-email-modal">✉️ Đưa vào Mail</button>
+            </div>
+          </div>
+          <div class="nba-sms-quote">${esc(cached.smsText)}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  async function runLeadNextBestAction() {
+    if (!bridge || !window.SimpleCRMAISupport || !window.SimpleCRMAISupport.analyzeLeadNextBestAction) return;
+    const leadId = bridge.getActiveDrawerLeadId();
+    const lead = leadId ? bridge.getLeadById(leadId) : null;
+    if (!lead) return;
+
+    const btnRun = document.getElementById("btnRunLeadNba");
+    const slot = document.getElementById("drawerNbaResultBox");
+    if (btnRun) {
+      btnRun.disabled = true;
+      btnRun.innerHTML = "⏳ AI đang đọc lịch sử gọi...";
+    }
+    if (slot) {
+      slot.hidden = false;
+      slot.innerHTML = `<div class="nba-loading">🤖 Đang tổng hợp toàn bộ lịch sử gọi, Quick Tags &amp; kịch bản chốt cho <strong>${esc(lead.salonName || lead._formattedPhone)}</strong>...</div>`;
+    }
+
+    const res = await window.SimpleCRMAISupport.analyzeLeadNextBestAction(lead);
+    if (res) {
+      nbaCacheByLeadId.set(lead.id, res);
+    }
+    renderDrawerNbaSection(lead);
+  }
+
+  // ==================== 5. GHI ÂM CUỘC GỌI CHỐT HAY (ĐÀO TẠO SALE & NẠP CHO AI SUPPORT) ====================
+  function isDirectAudioUrl(url) {
+    return /\.(mp3|wav|m4a|ogg|aac|webm)(\?.*)?$/i.test(String(url || "").trim());
+  }
+
+  function pushRecordingIntoAiKnowledge(lead, rec) {
+    const kb = window.SimpleCRMSalesKB;
+    if (!kb || typeof kb.addCustomDoc !== "function") return null;
+
+    const salonInfo = [
+      lead && lead.salonName ? `Tiệm: ${lead.salonName}` : "",
+      lead && lead.ownerName ? `Chủ: ${lead.ownerName}` : "",
+      lead && lead._formattedPhone ? `SĐT: ${lead._formattedPhone}` : "",
+      lead && lead.stateCode ? `Bang: ${lead.stateCode}` : "",
+      lead && lead.dealPackage ? `Gói chốt: ${lead.dealPackage} ($${lead.dealValue || 0})` : ""
+    ].filter(Boolean).join(" | ");
+
+    const recentNotes = lead && Array.isArray(lead.callLogs) && lead.callLogs.length > 0
+      ? lead.callLogs.slice(0, 4).map((g) => `- ${g.note}`).join("\n")
+      : "";
+
+    const docTitle = `🎧 [Ghi âm chốt mẫu] ${rec.title || (lead && lead.salonName) || "Cuộc gọi thực chiến"}`;
+    const docContent = [
+      `TÌNH HUỐNG CUỘC GỌI THỰC CHIẾN (${rec.rep || "Sale"}): ${rec.title || ""}`,
+      salonInfo ? `THÔNG TIN KHÁCH HÀNG: ${salonInfo}` : "",
+      `LINK GHI ÂM RINGCENTRAL / VOIP: ${rec.url}`,
+      rec.note ? `BÀI HỌC & LỜI THOẠI CHỐT ĐẮT GIÁ:\n${rec.note}` : "",
+      recentNotes ? `BỐI CẢNH LỊCH SỬ CUỘC GỌI:\n${recentNotes}` : ""
+    ].filter(Boolean).join("\n\n");
+
+    const added = kb.addCustomDoc({
+      title: docTitle,
+      content: docContent,
+      fileType: "audio_recording",
+      fileName: rec.url
+    });
+
+    if (window.SimpleCRMAISupport && typeof window.SimpleCRMAISupport.refreshKnowledgeUI === "function") {
+      window.SimpleCRMAISupport.refreshKnowledgeUI();
+    }
+    return added;
+  }
+
+  function renderDrawerRecordingsSection(lead) {
+    const countEl = document.getElementById("drawerRecCountBadge");
+    const listEl = document.getElementById("drawerRecordingsList");
+    if (!listEl) return;
+
+    const recs = (lead && Array.isArray(lead.callRecordings)) ? lead.callRecordings : [];
+    if (countEl) countEl.textContent = `${recs.length} file`;
+
+    if (recs.length === 0) {
+      listEl.innerHTML = `
+        <div class="rec-empty-hint">
+          Chưa có link ghi âm nào cho khách này. Dán link ghi âm từ <strong>RingCentral / Google Drive</strong> của các cuộc gọi chốt hay để đào tạo Sale mới &amp; nạp cho AI học!
+        </div>
+      `;
+      return;
+    }
+
+    listEl.innerHTML = recs.map((rc) => {
+      const audioPlayer = isDirectAudioUrl(rc.url)
+        ? `<audio controls preload="none" src="${esc(rc.url)}" class="rec-audio-player"></audio>`
+        : "";
+      const aiTag = rc.pushedToAi
+        ? `<span class="rec-ai-synced-pill">🤖 Đã nạp AI Support</span>`
+        : `<button type="button" class="btn-rec-mini is-ai" data-rec-act="push-ai" data-rec-id="${esc(rc.id)}">🤖 Nạp vào AI Support</button>`;
+
+      return `
+        <div class="rec-item-card">
+          <div class="rec-item-top">
+            <div>
+              <strong class="rec-item-title">🎧 ${esc(rc.title || "Ghi âm cuộc gọi thực chiến")}</strong>
+              <div class="rec-item-meta">👤 ${esc(rc.rep || "Sale")} • ${esc(formatDateTimeShort(rc.at))}</div>
+            </div>
+            <div class="rec-item-actions">
+              <a href="${esc(rc.url)}" target="_blank" rel="noopener noreferrer" class="btn-rec-mini is-play">▶️ Mở nghe ↗</a>
+              ${aiTag}
+              <button type="button" class="btn-rec-mini is-del" data-rec-act="delete" data-rec-id="${esc(rc.id)}" title="Xóa link ghi âm này">🗑️</button>
+            </div>
+          </div>
+          ${rc.note ? `<div class="rec-item-note">${esc(rc.note)}</div>` : ""}
+          ${audioPlayer}
+        </div>
+      `;
+    }).join("");
+  }
+
+  function collectAllRecordingsAcrossCrm() {
+    if (!bridge) return [];
+    const allLeads = bridge.getAllLeads() || [];
+    const out = [];
+    for (let i = 0; i < allLeads.length; i++) {
+      const l = allLeads[i];
+      if (Array.isArray(l.callRecordings) && l.callRecordings.length > 0) {
+        for (const rc of l.callRecordings) {
+          if (rc && rc.url) {
+            out.push({ lead: l, rec: rc });
+          }
+        }
+      }
+    }
+    out.sort((a, b) => String(b.rec.at || "").localeCompare(String(a.rec.at || "")));
+    return out;
+  }
+
+  function openRecordingsTrainingHub() {
+    const modal = document.getElementById("recordingsHubModalBackdrop");
+    if (!modal) return;
+    renderRecordingsTrainingHub("");
+    modal.hidden = false;
+  }
+
+  function closeRecordingsTrainingHub() {
+    const modal = document.getElementById("recordingsHubModalBackdrop");
+    if (modal) modal.hidden = true;
+  }
+
+  function renderRecordingsTrainingHub(query) {
+    const listEl = document.getElementById("recordingsHubList");
+    const countBadge = document.getElementById("recordingsHubTotalBadge");
+    if (!listEl) return;
+
+    const all = collectAllRecordingsAcrossCrm();
+    if (countBadge) countBadge.textContent = `${all.length} cuộc gọi mẫu`;
+
+    const q = (query || "").trim().toLowerCase();
+    const filtered = q
+      ? all.filter(({ lead, rec }) => {
+          const hay = `${rec.title || ""} ${rec.note || ""} ${rec.rep || ""} ${lead.salonName || ""} ${lead.ownerName || ""} ${lead.phone || ""}`.toLowerCase();
+          return hay.includes(q);
+        })
+      : all;
+
+    if (filtered.length === 0) {
+      listEl.innerHTML = `
+        <div class="empty-state" style="padding:32px 18px;">
+          <div class="empty-icon">🎧</div>
+          <h3>${q ? "Không tìm thấy file ghi âm khớp từ khóa" : "Chưa có ghi âm cuộc gọi chốt mẫu nào"}</h3>
+          <p>Mở bất kỳ hồ sơ khách hàng nào → mục <strong>"🎧 Ghi âm cuộc gọi RingCentral &amp; Đào tạo Sale"</strong> → dán link ghi âm để xây dựng thư viện đào tạo thực chiến cho đội Sale &amp; AI Support!</p>
+        </div>
+      `;
+      return;
+    }
+
+    listEl.innerHTML = filtered.map(({ lead, rec }) => {
+      const salonLabel = lead.salonName ? `${lead.salonName} (${lead._formattedPhone})` : lead._formattedPhone;
+      const audioHtml = isDirectAudioUrl(rec.url)
+        ? `<audio controls preload="none" src="${esc(rec.url)}" class="rec-audio-player"></audio>`
+        : "";
+      return `
+        <article class="rechub-card">
+          <div class="rechub-top">
+            <div>
+              <div class="rechub-title">🎧 ${esc(rec.title || "Cuộc gọi chốt mẫu")}</div>
+              <div class="rechub-sub">
+                <strong>👩‍💼 Sale: ${esc(rec.rep || "Leon")}</strong>
+                <span>• Khách: ${esc(salonLabel)} (${esc(lead.stateCode || "US")})</span>
+                ${lead.dealValue ? `<span>• 🎉 HĐ: $${Number(lead.dealValue).toLocaleString("en-US")}</span>` : ""}
+                <span>• ${esc(formatDateTimeShort(rec.at))}</span>
+              </div>
+            </div>
+            <div class="rechub-actions">
+              <a href="${esc(rec.url)}" target="_blank" rel="noopener noreferrer" class="btn btn-soft-blue btn-xs">▶️ Nghe Ghi Âm ↗</a>
+              <button type="button" class="btn btn-soft-aqua btn-xs" data-hub-push-ai="${esc(rec.id)}" data-hub-lead="${esc(lead.id)}">
+                ${rec.pushedToAi ? "✓ Đã nạp AI (Nạp lại)" : "🤖 Nạp cho AI học"}
+              </button>
+              <button type="button" class="btn btn-ghost btn-xs" data-hub-open-lead="${esc(lead.id)}">📂 Mở hồ sơ khách</button>
+            </div>
+          </div>
+          ${rec.note ? `<div class="rechub-note">💡 <strong>Bài học / Lời thoại chốt:</strong> ${esc(rec.note)}</div>` : ""}
+          ${audioHtml}
+        </article>
+      `;
+    }).join("");
+  }
+
+  // ==================== EVENT BINDINGS ====================
+  function bindEvents() {
+    // 1. VoIP / RingCentral Modal
+    const btnOpenVoip = document.getElementById("btnOpenVoipSettings");
+    const btnDrawerVoip = document.getElementById("btnDrawerVoipConfig");
+    const btnCloseVoip = document.getElementById("btnCloseVoipModal");
+    const btnSaveVoip = document.getElementById("btnSaveVoipModal");
+    const voipBackdrop = document.getElementById("voipModalBackdrop");
+    const voipList = document.getElementById("voipProvidersList");
+
+    if (btnOpenVoip) btnOpenVoip.addEventListener("click", openVoipModal);
+    if (btnDrawerVoip) btnDrawerVoip.addEventListener("click", openVoipModal);
+    if (btnCloseVoip) btnCloseVoip.addEventListener("click", closeVoipModal);
+    if (voipBackdrop) {
+      voipBackdrop.addEventListener("click", (e) => {
+        if (e.target === voipBackdrop) closeVoipModal();
+      });
+    }
+    if (voipList) {
+      voipList.addEventListener("change", (e) => {
+        const radio = e.target.closest('input[name="voipProviderRadio"]');
+        if (!radio) return;
+        voipList.querySelectorAll(".voip-option-card").forEach((c) => {
+          c.classList.toggle("is-selected", c.dataset.voipCard === radio.value);
+        });
+        const customWrap = document.getElementById("voipCustomUriWrap");
+        if (customWrap) customWrap.hidden = radio.value !== "custom_uri";
+      });
+    }
+    if (btnSaveVoip) {
+      btnSaveVoip.addEventListener("click", () => {
+        const checked = document.querySelector('input[name="voipProviderRadio"]:checked');
+        const prov = checked ? checked.value : "ringcentral_app";
+        const chkCopy = document.getElementById("chkVoipAutoCopy");
+        const customInput = document.getElementById("voipCustomUriInput");
+        const saved = saveVoipSettings({
+          provider: prov,
+          autoCopyPlus1: chkCopy ? chkCopy.checked : true,
+          customUriTemplate: (customInput && customInput.value.trim()) || "callto:{e164}"
+        });
+        closeVoipModal();
+        const meta = getProviderMeta(saved.provider);
+        if (bridge) {
+          bridge.toast(`${meta.badgeIcon} Đã đặt đầu gọi mặc định: ${meta.shortLabel}!`);
+          if (bridge.rerenderTable) bridge.rerenderTable();
+        }
+      });
+    }
+
+    // Drawer Big Call Link uses VoIP engine
+    const drawerCallLink = document.getElementById("drawerCallLink");
+    if (drawerCallLink) {
+      drawerCallLink.addEventListener("click", (e) => {
+        if (!bridge) return;
+        const lid = bridge.getActiveDrawerLeadId();
+        const lead = lid ? bridge.getLeadById(lid) : null;
+        if (lead) triggerVoipCall(lead, e);
+      });
+    }
+
+    // 2. Quick SMS / Zalo Follow-up Templates Modal
+    const btnDrawerSms = document.getElementById("drawerSmsLink");
+    if (btnDrawerSms) {
+      btnDrawerSms.addEventListener("click", (e) => {
+        e.preventDefault();
+        const lid = bridge ? bridge.getActiveDrawerLeadId() : null;
+        openQuickSmsModal(lid);
+      });
+    }
+    const btnHeaderSms = document.getElementById("btnOpenSmsTemplatesHeader");
+    if (btnHeaderSms) {
+      btnHeaderSms.addEventListener("click", () => {
+        const lid = bridge ? bridge.getActiveDrawerLeadId() : null;
+        openQuickSmsModal(lid);
+      });
+    }
+
+    const smsBackdrop = document.getElementById("smsTemplateModalBackdrop");
+    const btnCloseSms = document.getElementById("btnCloseSmsModal");
+    if (btnCloseSms) btnCloseSms.addEventListener("click", closeQuickSmsModal);
+    if (smsBackdrop) {
+      smsBackdrop.addEventListener("click", (e) => {
+        if (e.target === smsBackdrop) closeQuickSmsModal();
+      });
+    }
+
+    const smsTabs = document.getElementById("smsSituationTabs");
+    if (smsTabs) {
+      smsTabs.addEventListener("click", (e) => {
+        const delBtn = e.target.closest("[data-del-smstpl]");
+        if (delBtn) {
+          e.stopPropagation();
+          const delId = delBtn.dataset.delSmstpl;
+          customTemplates = customTemplates.filter((t) => t.id !== delId);
+          saveCustomSmsTemplatesLocal();
+          if (smsModalState.selectedTplId === delId) {
+            smsModalState.selectedTplId = "tpl_missed_busy";
+          }
+          renderQuickSmsModal();
+          if (bridge) bridge.toast("🗑️ Đã xóa mẫu tin nhắn tự tạo.");
+          return;
+        }
+        if (e.target.closest("#btnSmsNewCustomTab")) {
+          smsModalState.creatingCustom = true;
+          renderQuickSmsModal();
+          return;
+        }
+        const tabBtn = e.target.closest("[data-sms-tpl]");
+        if (tabBtn) {
+          smsModalState.creatingCustom = false;
+          smsModalState.selectedTplId = tabBtn.dataset.smsTpl;
+          renderQuickSmsModal();
+        }
+      });
+    }
+
+    const btnVi = document.getElementById("btnSmsLangVi");
+    const btnEn = document.getElementById("btnSmsLangEn");
+    if (btnVi) {
+      btnVi.addEventListener("click", () => {
+        smsModalState.lang = "vi";
+        renderQuickSmsModal();
+      });
+    }
+    if (btnEn) {
+      btnEn.addEventListener("click", () => {
+        smsModalState.lang = "en";
+        renderQuickSmsModal();
+      });
+    }
+
+    const chkSmsLog = document.getElementById("chkSmsAutoLog");
+    if (chkSmsLog) {
+      chkSmsLog.addEventListener("change", () => {
+        smsModalState.autoLog = chkSmsLog.checked;
+      });
+    }
+
+    const folderSelect = document.getElementById("smsMediaFolderSelect");
+    if (folderSelect) {
+      folderSelect.addEventListener("change", () => {
+        smsModalState.mediaFolderFilter = folderSelect.value || "ALL";
+        renderSmsMediaStrip();
+      });
+    }
+
+    const btnOpenGalleryFromSms = document.getElementById("btnSmsOpenFullGallery");
+    if (btnOpenGalleryFromSms) {
+      btnOpenGalleryFromSms.addEventListener("click", () => {
+        if (bridge && bridge.openGallery) bridge.openGallery();
+      });
+    }
+
+    const stripEl = document.getElementById("smsMediaThumbsStrip");
+    if (stripEl) {
+      stripEl.addEventListener("click", (e) => {
+        const thumb = e.target.closest("[data-pick-sms-img]");
+        if (!thumb) return;
+        const imgId = thumb.dataset.pickSmsImg;
+        smsModalState.attachedMediaId = (smsModalState.attachedMediaId === imgId) ? "" : imgId;
+        renderSmsMediaStrip();
+      });
+    }
+
+    const selImgBar = document.getElementById("smsSelectedImageBar");
+    if (selImgBar) {
+      selImgBar.addEventListener("click", (e) => {
+        if (e.target.closest("#btnClearSmsSelectedImg")) {
+          smsModalState.attachedMediaId = "";
+          renderSmsMediaStrip();
+        }
+      });
+    }
+
+    const btnCopySmsText = document.getElementById("btnSmsCopyTextNow");
+    if (btnCopySmsText) {
+      btnCopySmsText.addEventListener("click", async () => {
+        const ta = document.getElementById("smsPreviewTextarea");
+        const text = (ta && ta.value || "").trim();
+        if (!text) return;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+        }
+        await recordSmsLogIfEnabled("Đã copy tin nhắn SMS/Zalo");
+        if (bridge) bridge.toast("📋 Đã copy nội dung tin nhắn vào Clipboard!");
+      });
+    }
+
+    const btnCopySmsImg = document.getElementById("btnSmsCopySelectedImage");
+    if (btnCopySmsImg) {
+      btnCopySmsImg.addEventListener("click", async () => {
+        if (!bridge || !smsModalState.attachedMediaId) return;
+        const items = bridge.getMediaItems ? bridge.getMediaItems() : [];
+        const item = items.find((x) => x.id === smsModalState.attachedMediaId);
+        if (item && bridge.copyMediaImage) {
+          await bridge.copyMediaImage(item);
+        }
+      });
+    }
+
+    const btnLaunchSms = document.getElementById("btnLaunchNativeSms");
+    if (btnLaunchSms) {
+      btnLaunchSms.addEventListener("click", async () => {
+        if (!bridge || !smsModalState.leadId) return;
+        const lead = bridge.getLeadById(smsModalState.leadId);
+        if (!lead) return;
+        const ta = document.getElementById("smsPreviewTextarea");
+        const text = (ta && ta.value || "").trim();
+        if (text && navigator.clipboard && navigator.clipboard.writeText) {
+          try { await navigator.clipboard.writeText(text); } catch (_) {}
+        }
+        await recordSmsLogIfEnabled("Đã bấm gửi SMS");
+        const cfg = getVoipSettings();
+        if (cfg.provider === "ringcentral_web") {
+          window.open("https://app.ringcentral.com/", "SimpleCRMRingCentralWeb", "noopener");
+          bridge.toast("🌐 Đã copy tin nhắn & mở RingCentral Web để dán gửi SMS!");
+          return;
+        }
+        window.location.href = buildVoipSmsHref(lead.phone, text);
+      });
+    }
+
+    // Save custom SMS template
+    const btnCancelCustomSms = document.getElementById("btnCancelCustomSms");
+    const btnSaveCustomSms = document.getElementById("btnSaveCustomSms");
+    if (btnCancelCustomSms) {
+      btnCancelCustomSms.addEventListener("click", () => {
+        smsModalState.creatingCustom = false;
+        renderQuickSmsModal();
+      });
+    }
+    if (btnSaveCustomSms) {
+      btnSaveCustomSms.addEventListener("click", () => {
+        const titleIn = document.getElementById("customSmsTitleInput");
+        const viIn = document.getElementById("customSmsViInput");
+        const enIn = document.getElementById("customSmsEnInput");
+        const title = (titleIn && titleIn.value || "").trim();
+        const vi = (viIn && viIn.value || "").trim();
+        const en = (enIn && enIn.value || "").trim();
+        if (!title || (!vi && !en)) {
+          if (bridge) bridge.toast("⚠️ Vui lòng nhập Tên mẫu & Nội dung tin nhắn!");
+          return;
+        }
+        const newTpl = {
+          id: "tpl_custom_" + Date.now(),
+          icon: "✨",
+          shortTab: title,
+          title,
+          vi: vi || en,
+          en: en || vi,
+          isCustom: true
+        };
+        customTemplates.push(newTpl);
+        saveCustomSmsTemplatesLocal();
+        if (titleIn) titleIn.value = "";
+        if (viIn) viIn.value = "";
+        if (enIn) enIn.value = "";
+        smsModalState.creatingCustom = false;
+        smsModalState.selectedTplId = newTpl.id;
+        renderQuickSmsModal();
+        if (bridge) bridge.toast(`✅ Đã lưu mẫu tin nhắn mới "${title}"!`);
+      });
+    }
+
+    // 3. Voice-to-Text Events
+    const btnDictate = document.getElementById("btnVoiceDictate");
+    const btnLangToggle = document.getElementById("btnVoiceLangToggle");
+    const chkVoiceAuto = document.getElementById("chkVoiceAutoSaveLog");
+    const btnRecNoteVoice = document.getElementById("btnRecSummaryVoice");
+
+    if (btnDictate) {
+      btnDictate.addEventListener("click", () => startVoiceDictation("drawerNoteInput"));
+    }
+    if (btnRecNoteVoice) {
+      btnRecNoteVoice.addEventListener("click", () => startVoiceDictation("recNoteInput"));
+    }
+    if (btnLangToggle) {
+      btnLangToggle.addEventListener("click", () => {
+        const next = getVoiceLang() === "vi-VN" ? "en-US" : "vi-VN";
+        setVoiceLang(next);
+        if (bridge) {
+          bridge.toast(next === "en-US"
+            ? "🇺🇸 Đã chuyển nhận diện giọng nói sang Tiếng Anh (en-US)"
+            : "🇻🇳 Đã chuyển nhận diện giọng nói sang Tiếng Việt (vi-VN)");
+        }
+      });
+    }
+    if (chkVoiceAuto) {
+      chkVoiceAuto.addEventListener("change", () => {
+        localStorage.setItem(LS_VOICE_AUTOSAVE, chkVoiceAuto.checked ? "1" : "0");
+      });
+    }
+
+    // 4. AI Next-Best-Action Events
+    const btnRunNba = document.getElementById("btnRunLeadNba");
+    if (btnRunNba) {
+      btnRunNba.addEventListener("click", runLeadNextBestAction);
+    }
+    const nbaSlot = document.getElementById("drawerNbaResultBox");
+    if (nbaSlot) {
+      nbaSlot.addEventListener("click", async (e) => {
+        const actBtn = e.target.closest("[data-nba-act]");
+        if (!actBtn || !bridge) return;
+        const lid = bridge.getActiveDrawerLeadId();
+        const cached = lid ? nbaCacheByLeadId.get(lid) : null;
+        if (!cached) return;
+
+        const act = actBtn.dataset.nbaAct;
+        if (act === "copy-script") {
+          if (navigator.clipboard) await navigator.clipboard.writeText(cached.openingScript);
+          bridge.toast("📋 Đã copy lời mở đầu gợi ý từ AI!");
+        } else if (act === "copy-sms") {
+          if (navigator.clipboard) await navigator.clipboard.writeText(cached.smsText);
+          bridge.toast("📋 Đã copy tin nhắn SMS cá nhân hóa từ AI!");
+        } else if (act === "open-sms-modal") {
+          openQuickSmsModal(lid, { prefillBody: cached.smsText });
+        } else if (act === "open-email-modal" && bridge.openMailWithDraft) {
+          bridge.openMailWithDraft({
+            leadId: lid,
+            subject: cached.emailSubject,
+            bodyText: cached.emailBody
+          });
+        }
+      });
+    }
+
+    // 5. Call Recordings (RingCentral / Training / AI Support)
+    const btnToggleRecForm = document.getElementById("btnToggleAddRecForm");
+    const recForm = document.getElementById("drawerAddRecForm");
+    const btnCancelRec = document.getElementById("btnCancelRecForm");
+
+    if (btnToggleRecForm && recForm) {
+      btnToggleRecForm.addEventListener("click", () => {
+        recForm.hidden = !recForm.hidden;
+        if (!recForm.hidden) {
+          const urlIn = document.getElementById("recUrlInput");
+          if (urlIn) setTimeout(() => urlIn.focus(), 40);
+        }
+      });
+    }
+    if (btnCancelRec && recForm) {
+      btnCancelRec.addEventListener("click", () => {
+        recForm.hidden = true;
+      });
+    }
+    if (recForm) {
+      recForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        if (!bridge) return;
+        const lid = bridge.getActiveDrawerLeadId();
+        const lead = lid ? bridge.getLeadById(lid) : null;
+        if (!lead) return;
+
+        const urlIn = document.getElementById("recUrlInput");
+        const titleIn = document.getElementById("recTitleInput");
+        const noteIn = document.getElementById("recNoteInput");
+        const chkPushAi = document.getElementById("chkRecPushToAi");
+
+        const rawUrl = (urlIn && urlIn.value || "").trim();
+        if (!rawUrl) {
+          bridge.toast("⚠️ Vui lòng dán đường link file ghi âm (RingCentral / Google Drive / MP3)!");
+          if (urlIn) urlIn.focus();
+          return;
+        }
+        const safeUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`;
+        const titleVal = (titleIn && titleIn.value || "").trim() || `Cuộc gọi chốt ${lead.salonName || lead._formattedPhone}`;
+        const noteVal = (noteIn && noteIn.value || "").trim();
+        const shouldPushAi = chkPushAi ? chkPushAi.checked : true;
+
+        const recEntry = {
+          id: `rec_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          url: safeUrl,
+          title: titleVal,
+          note: noteVal,
+          rep: bridge.getRepName(),
+          at: new Date().toISOString(),
+          pushedToAi: Boolean(shouldPushAi)
+        };
+
+        if (!Array.isArray(lead.callRecordings)) lead.callRecordings = [];
+        lead.callRecordings.unshift(recEntry);
+        await bridge.saveLead(lead);
+
+        if (shouldPushAi) {
+          pushRecordingIntoAiKnowledge(lead, recEntry);
+        }
+
+        if (urlIn) urlIn.value = "";
+        if (titleIn) titleIn.value = "";
+        if (noteIn) noteIn.value = "";
+        recForm.hidden = true;
+
+        renderDrawerRecordingsSection(lead);
+        updateRecordingsHeaderCount();
+        bridge.toast(shouldPushAi
+          ? "🎧 Đã lưu link ghi âm & nạp vào Kho Tài Liệu AI Support để đào tạo Sale!"
+          : "🎧 Đã lưu link ghi âm cuộc gọi vào hồ sơ khách hàng!");
+      });
+    }
+
+    const drawerRecList = document.getElementById("drawerRecordingsList");
+    if (drawerRecList) {
+      drawerRecList.addEventListener("click", async (e) => {
+        const btn = e.target.closest("[data-rec-act]");
+        if (!btn || !bridge) return;
+        const lid = bridge.getActiveDrawerLeadId();
+        const lead = lid ? bridge.getLeadById(lid) : null;
+        if (!lead || !Array.isArray(lead.callRecordings)) return;
+
+        const recId = btn.dataset.recId;
+        const act = btn.dataset.recAct;
+        const target = lead.callRecordings.find((r) => r.id === recId);
+        if (!target) return;
+
+        if (act === "push-ai") {
+          pushRecordingIntoAiKnowledge(lead, target);
+          target.pushedToAi = true;
+          await bridge.saveLead(lead);
+          renderDrawerRecordingsSection(lead);
+          bridge.toast("🤖 Đã nạp bài học cuộc gọi này vào Tài liệu AI Support!");
+        } else if (act === "delete") {
+          if (!window.confirm(`Xóa link ghi âm "${target.title}" khỏi hồ sơ khách này?`)) return;
+          lead.callRecordings = lead.callRecordings.filter((r) => r.id !== recId);
+          await bridge.saveLead(lead);
+          renderDrawerRecordingsSection(lead);
+          updateRecordingsHeaderCount();
+          bridge.toast("🗑️ Đã xóa link ghi âm khỏi hồ sơ.");
+        }
+      });
+    }
+
+    // Recordings Training Hub Modal
+    const btnOpenHubHdr = document.getElementById("btnOpenRecordingsHubHeader");
+    const btnOpenHubDrawer = document.getElementById("btnOpenRecordingsHubDrawer");
+    const btnCloseHub = document.getElementById("btnCloseRecordingsHub");
+    const hubBackdrop = document.getElementById("recordingsHubModalBackdrop");
+    const hubSearch = document.getElementById("recordingsHubSearchInput");
+    const hubList = document.getElementById("recordingsHubList");
+
+    if (btnOpenHubHdr) btnOpenHubHdr.addEventListener("click", openRecordingsTrainingHub);
+    if (btnOpenHubDrawer) btnOpenHubDrawer.addEventListener("click", openRecordingsTrainingHub);
+    if (btnCloseHub) btnCloseHub.addEventListener("click", closeRecordingsTrainingHub);
+    if (hubBackdrop) {
+      hubBackdrop.addEventListener("click", (e) => {
+        if (e.target === hubBackdrop) closeRecordingsTrainingHub();
+      });
+    }
+    if (hubSearch) {
+      hubSearch.addEventListener("input", () => renderRecordingsTrainingHub(hubSearch.value));
+    }
+    if (hubList) {
+      hubList.addEventListener("click", async (e) => {
+        const openLeadBtn = e.target.closest("[data-hub-open-lead]");
+        if (openLeadBtn && bridge) {
+          closeRecordingsTrainingHub();
+          bridge.openCallDrawer(openLeadBtn.dataset.hubOpenLead);
+          return;
+        }
+        const pushAiBtn = e.target.closest("[data-hub-push-ai]");
+        if (pushAiBtn && bridge) {
+          const lead = bridge.getLeadById(pushAiBtn.dataset.hubLead);
+          const rec = lead && Array.isArray(lead.callRecordings)
+            ? lead.callRecordings.find((r) => r.id === pushAiBtn.dataset.hubPushAi)
+            : null;
+          if (lead && rec) {
+            pushRecordingIntoAiKnowledge(lead, rec);
+            rec.pushedToAi = true;
+            await bridge.saveLead(lead);
+            renderRecordingsTrainingHub(hubSearch ? hubSearch.value : "");
+            bridge.toast("🤖 Đã nạp cuộc gọi mẫu vào bộ nhớ huấn luyện AI Support!");
+          }
+        }
+      });
+    }
+  }
+
+  function updateRecordingsHeaderCount() {
+    const pill = document.getElementById("recordingsHeaderCount");
+    if (!pill) return;
+    pill.textContent = String(collectAllRecordingsAcrossCrm().length);
+  }
+
+  function onDrawerRendered(lead) {
+    stopVoiceDictation(false);
+    refreshVoipBadgesUI();
+    refreshVoiceUiState();
+    renderDrawerNbaSection(lead);
+    renderDrawerRecordingsSection(lead);
+  }
+
+  function onDrawerClosed() {
+    stopVoiceDictation(false);
+  }
+
+  function closeAnyOpenModal() {
+    const ids = ["smsTemplateModalBackdrop", "voipModalBackdrop", "recordingsHubModalBackdrop"];
+    for (const id of ids) {
+      const m = document.getElementById(id);
+      if (m && !m.hidden) {
+        m.hidden = true;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function init(crmBridge) {
+    bridge = crmBridge;
+    loadCustomSmsTemplates();
+    detectSmsTemplatesBackend();
+    bindEvents();
+    refreshVoipBadgesUI();
+    refreshVoiceUiState();
+    updateRecordingsHeaderCount();
+  }
+
+  window.SimpleCRMSalesPowerTools = {
+    init,
+    getVoipSettings,
+    buildVoipCallHref,
+    buildVoipSmsHref,
+    triggerVoipCall,
+    openVoipModal,
+    openQuickSmsModal,
+    openRecordingsTrainingHub,
+    onDrawerRendered,
+    onDrawerClosed,
+    onRepChanged: () => {
+      refreshVoipBadgesUI();
+      updateRecordingsHeaderCount();
+    },
+    onLeadsUpdated: () => {
+      updateRecordingsHeaderCount();
+    },
+    invalidateLeadNba: (leadId) => {
+      if (leadId) nbaCacheByLeadId.delete(leadId);
+    },
+    closeAnyOpenModal
+  };
+})();
