@@ -9291,6 +9291,125 @@ html, body {
   gap: 8px;
 }
 
+.sms-autosave-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 11px;
+  border-radius: 999px;
+  background: #DCFCE7;
+  border: 1px solid #86EFAC;
+  color: #166534;
+  font-size: 12.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.sms-autosave-pill.is-saving {
+  background: #FEF3C7;
+  border-color: #FCD34D;
+  color: #92400E;
+}
+
+.sms-tpl-edit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 5px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  opacity: 0.78;
+  transition: background 0.14s, opacity 0.14s;
+}
+.sms-tpl-edit:hover {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.sms-edit-tpl-btn {
+  padding: 6px 13px;
+  border-radius: 999px;
+  border: 1.5px solid #93C5FD;
+  background: #EFF6FF;
+  color: #1D4ED8;
+  font-size: 13.2px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.sms-edit-tpl-btn:hover {
+  background: #DBEAFE;
+  border-color: #3B82F6;
+}
+
+.sms-toolbar-checks {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.sms-edit-box-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #E2E8F0;
+}
+.sms-edit-box-top strong {
+  display: block;
+  font-size: 15px;
+  color: #0F172A;
+}
+.sms-edit-sub {
+  font-size: 12.8px;
+  color: #64748B;
+  font-weight: 600;
+}
+
+.sms-vars-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.sms-vars-lbl {
+  font-size: 12.8px;
+  font-weight: 800;
+  color: #475569;
+  margin-right: 2px;
+}
+.sms-var-chip {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  border: 1px solid #93C5FD;
+  color: #0369A1;
+  font-size: 12.2px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.sms-var-chip:hover {
+  background: #E0F2FE;
+  border-color: #0284C7;
+}
+
+.sms-edit-actions-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 4px;
+}
+.sms-btn-danger {
+  color: #DC2626 !important;
+  border-color: #FECACA !important;
+}
+.sms-btn-danger:hover {
+  background: #FEF2F2 !important;
+}
+
 @media (min-width: 920px) {
   .call-drawer.open ~ .ai-support-fab,
   .call-drawer.open ~ #aiSupportFab {

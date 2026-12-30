@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=20261230sale6" />
+  <link rel="stylesheet" href="css/styles.css?v=20261231sms2" />
 </head>
 <body>
   <!-- Màn hình khởi tạo IndexedDB lần đầu -->
@@ -2155,55 +2155,89 @@
     </div>
   </div>
 
-  <!-- MODAL 2: BỘ MẪU TIN NHẮN SMS / ZALO 1-CHẠM KÈM ẢNH TỪ KHO ẢNH -->
+  <!-- MODAL 2: BỘ MẪU TIN NHẮN SMS / ZALO 1-CHẠM KÈM ẢNH TỪ KHO ẢNH (SỬA MẪU & TỰ ĐỘNG LƯU) -->
   <div id="smsTemplateModalBackdrop" class="modal-backdrop" hidden>
     <div class="modal-card modal-lg sms-tpl-modal-card" role="dialog" aria-modal="true" aria-labelledby="smsModalTitle">
       <div class="modal-header">
         <div>
-          <h2 id="smsModalTitle">💬 Bộ Mẫu Tin Nhắn SMS / Zalo 1-Chạm (Kèm Kho Ảnh)</h2>
-          <p class="modal-sub" id="smsModalLeadSubtitle">Tự động điền Tên tiệm + Tên chủ tiệm theo từng tình huống thực tế.</p>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <h2 id="smsModalTitle">💬 Bộ Mẫu Tin Nhắn SMS / Zalo 1-Chạm</h2>
+            <span id="smsAutoSaveHeaderPill" class="sms-autosave-pill">✓ Tự động lưu mẫu</span>
+          </div>
+          <p class="modal-sub" id="smsModalLeadSubtitle">Tự động điền Tên tiệm + Tên chủ tiệm • Sửa mẫu nào cũng tự động lưu ngay lập tức.</p>
         </div>
         <button type="button" class="drawer-close" id="btnCloseSmsModal">✕</button>
       </div>
 
       <div class="modal-body sms-modal-body">
-        <!-- Dải chọn nhanh tình huống -->
+        <!-- Dải chọn nhanh tình huống (Bấm ✏️ trên mẫu để sửa lại bất cứ lúc nào) -->
         <div id="smsSituationTabs" class="sms-situation-tabs"></div>
 
-        <!-- Khung tạo mẫu tin nhắn riêng -->
+        <!-- Khung Chỉnh Sửa Mẫu Gốc / Mẫu Mới (Tự động lưu theo thời gian thực khi gõ) -->
         <div id="smsCustomCreateBox" class="sms-custom-create-box" hidden>
+          <div class="sms-edit-box-top">
+            <div>
+              <strong id="smsEditBoxHeading">✏️ Chỉnh sửa mẫu tin nhắn (Tự động lưu khi gõ)</strong>
+              <span class="sms-edit-sub">Mọi thay đổi về Tên mẫu, bản Tiếng Việt và Tiếng Anh đều được tự động lưu ngay lập tức.</span>
+            </div>
+            <span id="smsEditorLiveStatus" class="sms-autosave-pill is-saved">✓ Đã lưu tự động</span>
+          </div>
+
           <div class="form-field">
-            <label for="customSmsTitleInput">Tên tình huống mẫu mới</label>
+            <label for="customSmsTitleInput">Tên mẫu tình huống</label>
             <input type="text" id="customSmsTitleInput" placeholder="VD: Gửi mẫu Website Nail mới / Xin giới thiệu bạn bè..." />
           </div>
-          <div class="sms-vars-hint">
-            Biến tự điền: <code>{{ownerCall}}</code> (Tên chủ Việt), <code>{{ownerEn}}</code> (Tên chủ Anh), <code>{{salonCall}}</code> (Tên tiệm), <code>{{stateCode}}</code> (Bang), <code>{{repName}}</code> (Tên Sale), <code>{{dealAmount}}</code>
+
+          <div class="sms-vars-bar">
+            <span class="sms-vars-lbl">Chèn nhanh biến tự điền:</span>
+            <button type="button" class="sms-var-chip" data-insert-smsvar="{{ownerCall}}">+ Tên chủ (Việt)</button>
+            <button type="button" class="sms-var-chip" data-insert-smsvar="{{ownerEn}}">+ Tên chủ (Anh)</button>
+            <button type="button" class="sms-var-chip" data-insert-smsvar="{{salonCall}}">+ Tên tiệm</button>
+            <button type="button" class="sms-var-chip" data-insert-smsvar="{{stateCode}}">+ Tiểu bang</button>
+            <button type="button" class="sms-var-chip" data-insert-smsvar="{{repName}}">+ Tên Sale</button>
+            <button type="button" class="sms-var-chip" data-insert-smsvar="{{dealAmount}}">+ Giá gói</button>
+            <button type="button" class="sms-var-chip" data-insert-smsvar="{{callbackTime}}">+ Giờ hẹn</button>
+          </div>
+
+          <div class="form-field">
+            <label for="customSmsViInput">🇻🇳 Nội dung mẫu Tiếng Việt</label>
+            <textarea id="customSmsViInput" rows="4" placeholder="Chào {{ownerCall}}, em {{repName}} bên Simple Marketing US gửi {{salonCall}}..."></textarea>
           </div>
           <div class="form-field">
-            <label for="customSmsViInput">🇻🇳 Nội dung Tiếng Việt</label>
-            <textarea id="customSmsViInput" rows="3" placeholder="Chào {{ownerCall}}, em {{repName}} bên Simple Marketing US gửi {{salonCall}}..."></textarea>
+            <label for="customSmsEnInput">🇺🇸 Nội dung mẫu Tiếng Anh (English)</label>
+            <textarea id="customSmsEnInput" rows="4" placeholder="Hi {{ownerEn}}, this is {{repName}} from Simple Marketing US for {{salonEn}}..."></textarea>
           </div>
-          <div class="form-field">
-            <label for="customSmsEnInput">🇺🇸 Nội dung Tiếng Anh (Tùy chọn)</label>
-            <textarea id="customSmsEnInput" rows="3" placeholder="Hi {{ownerEn}}, this is {{repName}} from Simple Marketing US for {{salonEn}}..."></textarea>
-          </div>
-          <div style="display:flex;justify-content:flex-end;gap:8px;">
-            <button type="button" class="btn btn-ghost btn-xs" id="btnCancelCustomSms">Hủy</button>
-            <button type="button" class="btn btn-primary-save btn-xs" id="btnSaveCustomSms">💾 Lưu Mẫu Tin Nhắn</button>
+          <div class="sms-edit-actions-row">
+            <div>
+              <button type="button" class="btn btn-ghost btn-xs sms-btn-danger" id="btnDeleteEditingSmsTpl" hidden>🗑️ Xóa mẫu này</button>
+              <button type="button" class="btn btn-ghost btn-xs" id="btnResetBuiltinSmsTpl" hidden>↺ Khôi phục mặc định gốc</button>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <button type="button" class="btn btn-primary-save btn-xs" id="btnSaveCustomSms">✓ Xong • Quay lại gửi SMS</button>
+            </div>
           </div>
         </div>
 
-        <!-- Khung xem trước & sửa nhanh tin nhắn + chọn ảnh từ Kho Ảnh -->
+        <!-- Khung xem trước & sửa trực tiếp tin nhắn + chọn ảnh từ Kho Ảnh -->
         <div id="smsComposeMainBox" class="sms-compose-main">
           <div class="sms-lang-toolbar">
             <div class="sms-lang-pills">
               <button type="button" class="sms-lang-btn active" id="btnSmsLangVi">🇻🇳 Mẫu Tiếng Việt</button>
               <button type="button" class="sms-lang-btn" id="btnSmsLangEn">🇺🇸 Mẫu Tiếng Anh</button>
+              <button type="button" class="sms-edit-tpl-btn" id="btnEditActiveSmsTpl" title="Mở trình sửa Tên mẫu & Nội dung gốc Tiếng Việt / Tiếng Anh của mẫu đang chọn">
+                ✏️ Sửa mẫu &amp; Tên mẫu
+              </button>
             </div>
-            <label class="sms-autolog-chk">
-              <input type="checkbox" id="chkSmsAutoLog" checked />
-              <span>📝 Tự lưu vào Lịch sử gọi khi Copy / Gửi</span>
-            </label>
+            <div class="sms-toolbar-checks">
+              <label class="sms-autolog-chk" title="Khi bật, bạn gõ sửa trực tiếp vào ô nội dung bên dưới cũng sẽ tự động lưu cập nhật luôn vào mẫu này">
+                <input type="checkbox" id="chkSmsAutoSaveDirect" checked />
+                <span>💾 Sửa ô dưới tự lưu vào mẫu</span>
+              </label>
+              <label class="sms-autolog-chk">
+                <input type="checkbox" id="chkSmsAutoLog" checked />
+                <span>📝 Ghi lịch sử gọi khi Copy/Gửi</span>
+              </label>
+            </div>
           </div>
 
           <textarea id="smsPreviewTextarea" class="sms-preview-textarea" rows="5"></textarea>
@@ -2265,18 +2299,18 @@
   <!-- Scripts -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=20261230sale6"></script>
-  <script src="js/mail-config.js?v=20261230sale6"></script>
+  <script src="js/firebase-config.js?v=20261231sms2"></script>
+  <script src="js/mail-config.js?v=20261231sms2"></script>
   <script src="js/xlsx.full.min.js"></script>
-  <script src="js/us-area-codes.js?v=20261230sale6"></script>
+  <script src="js/us-area-codes.js?v=20261231sms2"></script>
   <script src="js/seed-phones.js"></script>
-  <script src="js/db.js?v=20261230sale6"></script>
-  <script src="js/push-reminder.js?v=20261230sale6"></script>
-  <script src="js/sales-knowledge.js?v=20261230sale6"></script>
-  <script src="js/ai-support.js?v=20261230sale6"></script>
-  <script src="js/fulfillment-bridge.js?v=20261230sale6"></script>
-  <script src="js/sales-report.js?v=20261230sale6"></script>
-  <script src="js/sales-power-tools.js?v=20261230sale6"></script>
-  <script src="js/app.js?v=20261230sale6"></script>
+  <script src="js/db.js?v=20261231sms2"></script>
+  <script src="js/push-reminder.js?v=20261231sms2"></script>
+  <script src="js/sales-knowledge.js?v=20261231sms2"></script>
+  <script src="js/ai-support.js?v=20261231sms2"></script>
+  <script src="js/fulfillment-bridge.js?v=20261231sms2"></script>
+  <script src="js/sales-report.js?v=20261231sms2"></script>
+  <script src="js/sales-power-tools.js?v=20261231sms2"></script>
+  <script src="js/app.js?v=20261231sms2"></script>
 </body>
 </html>

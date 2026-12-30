@@ -12,7 +12,9 @@
   const LS_VOIP_GLOBAL = "simplecrm_voip_pref_v1";
   const LS_VOICE_LANG = "simplecrm_voice_lang_v1";
   const LS_VOICE_AUTOSAVE = "simplecrm_voice_autosave_v1";
-  const LS_CUSTOM_SMS_TPLS = "simplecrm_sale_sms_templates_v1";
+  const LS_CUSTOM_SMS_TPLS_LEGACY = "simplecrm_sale_sms_templates_v1";
+  const LS_ALL_SMS_TPLS = "simplecrm_sale_sms_all_templates_v2";
+  const LS_DIRECT_AUTOSAVE_PREF = "simplecrm_sale_sms_direct_autosave_v1";
 
   const VOIP_PROVIDERS = [
     {
@@ -116,11 +118,22 @@
     attachedMediaId: "",
     mediaFolderFilter: "ALL",
     autoLog: true,
-    creatingCustom: false
+    directAutoSaveTpl: true,
+    editingTemplate: false,
+    lastFocusedEditorId: "customSmsViInput"
   };
 
-  let customTemplates = [];
+  let allSmsTemplates = [];
+  let deletedSmsTplIds = {};
   let smsServerUrl = "";
+  let smsAutoSaveTimer = null;
+  let smsHeartbeatTimer = null;
+  let smsHasDirtyServerPush = false;
+  let smsLastSavedTimeText = "";
+  const smsLeadDrafts = new Map();
+  const smsTabChannel = typeof BroadcastChannel !== "undefined"
+    ? new BroadcastChannel("simplecrm_sale_sms_tpls_v2")
+    : null;
   const nbaCacheByLeadId = new Map();
 
   // Voice-to-Text state
@@ -332,53 +345,292 @@
     if (modal) modal.hidden = true;
   }
 
-  // ==================== 2. BỘ MẪU TIN NHẮN SMS / ZALO 1-CHẠM + KHO ẢNH ====================
+  // ==================== 2. BỘ MẪU TIN NHẮN SMS / ZALO 1-CHẠM (SỬA MỌI MẪU & TỰ ĐỘNG LƯU) ====================
+  function cloneBuiltinTemplates() {
+    return BUILTIN_SMS_TEMPLATES.map((t) => Object.assign({}, t, {
+      isCustom: false,
+      isEditedBuiltin: false,
+      updatedAt: "2026-01-01T00:00:00.000Z"
+    }));
+  }
+
+  function nowTimeHMS() {
+    const d = new Date();
+    return `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+  }
+
+  function updateSmsAutoSaveBadges(stateMode, customLabel) {
+    const hdrPill = document.getElementById("smsAutoSaveHeaderPill");
+    const edtPill = document.getElementById("smsEditorLiveStatus");
+    const txt = customLabel || (
+      stateMode === "saving"
+        ? "⏳ Đang tự động lưu..."
+        : (smsLastSavedTimeText ? `✓ Đã tự động lưu • ${smsLastSavedTimeText}` : "✓ Tự động lưu mẫu")
+    );
+    for (const pill of [hdrPill, edtPill]) {
+      if (!pill) continue;
+      pill.textContent = txt;
+      pill.classList.toggle("is-saving", stateMode === "saving");
+      pill.classList.toggle("is-saved", stateMode !== "saving");
+    }
+  }
+
+  function mergeSmsTemplateStore(existingList, incomingList, incomingDeletedMap) {
+    const delMap = Object.assign({}, deletedSmsTplIds, incomingDeletedMap || {});
+    const builtinMap = new Map(BUILTIN_SMS_TEMPLATES.map((b) => [b.id, b]));
+    const byId = new Map();
+
+    for (const b of cloneBuiltinTemplates()) {
+      byId.set(b.id, b);
+    }
+
+    const applyList = (arr) => {
+      if (!Array.isArray(arr)) return;
+      for (const item of arr) {
+        if (!item || !item.id) continue;
+        const isBuiltin = builtinMap.has(item.id);
+        if (!isBuiltin && delMap[item.id]) {
+          const delAt = String(delMap[item.id] || "");
+          const itemAt = String(item.updatedAt || "");
+          if (!delAt || itemAt <= delAt) continue;
+          delete delMap[item.id];
+        }
+        const prev = byId.get(item.id);
+        if (!prev) {
+          byId.set(item.id, Object.assign({
+            icon: "✨",
+            shortTab: item.title || "Mẫu mới",
+            title: item.title || item.shortTab || "Mẫu mới",
+            vi: item.vi || "",
+            en: item.en || "",
+            isCustom: !isBuiltin,
+            updatedAt: item.updatedAt || "2026-01-02T00:00:00.000Z"
+          }, item, { isCustom: !isBuiltin }));
+        } else {
+          const pTime = String(prev.updatedAt || "");
+          const nTime = String(item.updatedAt || "2026-01-02T00:00:00.000Z");
+          if (nTime >= pTime) {
+            const origBuiltin = builtinMap.get(item.id);
+            const isEdited = origBuiltin
+              ? (item.vi !== origBuiltin.vi || item.en !== origBuiltin.en || (item.shortTab || item.title) !== origBuiltin.shortTab)
+              : false;
+            byId.set(item.id, Object.assign({}, prev, item, {
+              isCustom: !isBuiltin,
+              isEditedBuiltin: Boolean(isBuiltin && (item.isEditedBuiltin || isEdited)),
+              updatedAt: nTime
+            }));
+          }
+        }
+      }
+    };
+
+    applyList(existingList);
+    applyList(incomingList);
+
+    deletedSmsTplIds = delMap;
+    const ordered = [];
+    for (const b of BUILTIN_SMS_TEMPLATES) {
+      if (byId.has(b.id)) ordered.push(byId.get(b.id));
+    }
+    for (const [id, tpl] of byId.entries()) {
+      if (!builtinMap.has(id) && !deletedSmsTplIds[id]) {
+        ordered.push(tpl);
+      }
+    }
+    return ordered;
+  }
+
   function loadCustomSmsTemplates() {
     try {
-      const raw = localStorage.getItem(LS_CUSTOM_SMS_TPLS);
-      if (raw) {
-        const arr = JSON.parse(raw);
-        if (Array.isArray(arr)) customTemplates = arr;
+      const prefDirect = localStorage.getItem(LS_DIRECT_AUTOSAVE_PREF);
+      smsModalState.directAutoSaveTpl = prefDirect === null ? true : prefDirect === "1";
+    } catch (_) {}
+
+    let loadedV2 = null;
+    let loadedDel = {};
+    try {
+      const rawV2 = localStorage.getItem(LS_ALL_SMS_TPLS);
+      if (rawV2) {
+        const parsed = JSON.parse(rawV2);
+        if (parsed && Array.isArray(parsed.templates)) {
+          loadedV2 = parsed.templates;
+          loadedDel = parsed.deletedIds || {};
+        } else if (Array.isArray(parsed)) {
+          loadedV2 = parsed;
+        }
       }
+    } catch (_) {}
+
+    let legacyList = [];
+    try {
+      const rawLegacy = localStorage.getItem(LS_CUSTOM_SMS_TPLS_LEGACY);
+      if (rawLegacy) {
+        const arr = JSON.parse(rawLegacy);
+        if (Array.isArray(arr)) legacyList = arr;
+      }
+    } catch (_) {}
+
+    deletedSmsTplIds = loadedDel;
+    allSmsTemplates = mergeSmsTemplateStore(loadedV2 || [], legacyList, loadedDel);
+    persistSmsTemplatesLocalOnly();
+  }
+
+  function persistSmsTemplatesLocalOnly() {
+    try {
+      localStorage.setItem(LS_ALL_SMS_TPLS, JSON.stringify({
+        updatedAt: new Date().toISOString(),
+        templates: allSmsTemplates,
+        deletedIds: deletedSmsTplIds
+      }));
     } catch (_) {}
   }
 
-  function saveCustomSmsTemplatesLocal() {
-    try {
-      localStorage.setItem(LS_CUSTOM_SMS_TPLS, JSON.stringify(customTemplates));
-    } catch (_) {}
-    if (smsServerUrl) {
-      fetch(smsServerUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ templates: customTemplates })
-      }).catch(() => {});
+  function pushSmsTemplatesToServerAsync() {
+    if (!smsServerUrl) {
+      smsHasDirtyServerPush = true;
+      return;
+    }
+    smsHasDirtyServerPush = false;
+    fetch(smsServerUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        templates: allSmsTemplates,
+        deletedIds: deletedSmsTplIds
+      })
+    }).catch(() => {
+      smsHasDirtyServerPush = true;
+    });
+  }
+
+  function commitSmsTemplatesSave(notifyTabs) {
+    persistSmsTemplatesLocalOnly();
+    smsLastSavedTimeText = nowTimeHMS();
+    updateSmsAutoSaveBadges("saved");
+    pushSmsTemplatesToServerAsync();
+    if (notifyTabs !== false && smsTabChannel) {
+      try {
+        smsTabChannel.postMessage({
+          type: "SMS_TEMPLATES_UPDATED",
+          templates: allSmsTemplates,
+          deletedIds: deletedSmsTplIds
+        });
+      } catch (_) {}
+    }
+  }
+
+  function scheduleSmsTemplateAutoSave(immediate) {
+    if (smsAutoSaveTimer) {
+      clearTimeout(smsAutoSaveTimer);
+      smsAutoSaveTimer = null;
+    }
+    if (immediate) {
+      commitSmsTemplatesSave(true);
+      return;
+    }
+    updateSmsAutoSaveBadges("saving");
+    smsAutoSaveTimer = setTimeout(() => {
+      smsAutoSaveTimer = null;
+      commitSmsTemplatesSave(true);
+    }, 350);
+  }
+
+  function flushPendingSmsAutoSaveNow() {
+    if (smsAutoSaveTimer) {
+      clearTimeout(smsAutoSaveTimer);
+      smsAutoSaveTimer = null;
+      commitSmsTemplatesSave(true);
+    } else if (smsHasDirtyServerPush && smsServerUrl) {
+      pushSmsTemplatesToServerAsync();
     }
   }
 
   async function detectSmsTemplatesBackend() {
     if (window.location.protocol === "file:" || (window.location.hostname || "").endsWith("github.io")) return;
-    try {
-      const res = await fetch("api.php?action=sale_sms_templates", { cache: "no-store" });
-      if (res.ok && (res.headers.get("content-type") || "").includes("application/json")) {
-        const data = await res.json();
-        if (data && data.ok) {
-          smsServerUrl = "api.php?action=sale_sms_templates";
-          if (Array.isArray(data.templates) && data.templates.length > 0) {
-            const byId = new Map(customTemplates.map((t) => [t.id, t]));
-            for (const rt of data.templates) {
-              if (rt && rt.id) byId.set(rt.id, rt);
+    const candidates = ["api.php?action=sale_sms_templates", "/api/sale-sms-templates"];
+    for (const url of candidates) {
+      try {
+        const res = await fetch(url, { cache: "no-store" });
+        if (res.ok && (res.headers.get("content-type") || "").includes("application/json")) {
+          const data = await res.json();
+          if (data && data.ok) {
+            smsServerUrl = url;
+            if (Array.isArray(data.templates) && data.templates.length > 0) {
+              allSmsTemplates = mergeSmsTemplateStore(allSmsTemplates, data.templates, data.deletedIds || {});
+              persistSmsTemplatesLocalOnly();
+              const modal = document.getElementById("smsTemplateModalBackdrop");
+              if (modal && !modal.hidden && !smsModalState.editingTemplate) {
+                renderQuickSmsModal();
+              }
+            } else {
+              // Đẩy bộ mẫu hiện có lên Server lần đầu để đồng bộ các máy khác
+              pushSmsTemplatesToServerAsync();
             }
-            customTemplates = Array.from(byId.values());
-            localStorage.setItem(LS_CUSTOM_SMS_TPLS, JSON.stringify(customTemplates));
+            return;
           }
         }
-      }
-    } catch (_) {}
+      } catch (_) {}
+    }
   }
 
   function getAllSmsTemplates() {
-    return [...BUILTIN_SMS_TEMPLATES, ...customTemplates];
+    if (!allSmsTemplates || allSmsTemplates.length === 0) {
+      loadCustomSmsTemplates();
+    }
+    return allSmsTemplates;
+  }
+
+  function reverseInterpolateEditedPreview(editedText, lead, lang) {
+    let out = String(editedText || "");
+    const rep = bridge ? bridge.getRepName() : "";
+    const ownerRaw = (lead && lead.ownerName || "").trim();
+    const salonRaw = (lead && lead.salonName || "").replace(/\s*\[MẪU\]/i, "").trim();
+    const stateCode = (lead && lead.stateCode && lead.stateCode !== "Khác") ? lead.stateCode : "";
+
+    const replaceExact = (needle, token) => {
+      if (!needle || needle.length < 2) return;
+      const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      out = out.replace(new RegExp(escaped, "g"), token);
+    };
+
+    if (lang === "en") {
+      if (salonRaw) replaceExact(salonRaw, "{{salonEn}}");
+      else replaceExact("your salon", "{{salonEn}}");
+
+      if (ownerRaw) {
+        const ownerEn = ownerRaw.replace(/^(anh|chi|chị|co|cô|chu|chú|bac|bác|mr\.?|ms\.?|mrs\.?)\s+/i, "").trim().split(/\s+/)[0];
+        if (ownerEn && ownerEn.toLowerCase() !== "there") replaceExact(ownerEn, "{{ownerEn}}");
+      } else {
+        out = out.replace(/\bHi there\b/g, "Hi {{ownerEn}}");
+      }
+    } else {
+      if (salonRaw) {
+        replaceExact(`tiệm ${salonRaw}`, "{{salonCall}}");
+        replaceExact(salonRaw, "{{salonName}}");
+      } else {
+        replaceExact("tiệm Nail của mình", "{{salonCall}}");
+      }
+
+      if (ownerRaw) {
+        replaceExact(ownerRaw, "{{ownerCall}}");
+      } else {
+        replaceExact("anh/chị", "{{ownerCall}}");
+      }
+
+      if (stateCode) {
+        replaceExact(`khu ${stateCode}`, "khu {{stateCode}}");
+      } else {
+        replaceExact("khu Mỹ", "khu {{stateCode}}");
+      }
+    }
+
+    if (rep && rep.length >= 2) {
+      replaceExact(`em là ${rep}`, "em là {{repName}}");
+      replaceExact(`em ${rep}`, "em {{repName}}");
+      replaceExact(`is ${rep} from`, "is {{repName}} from");
+      replaceExact(`— ${rep}`, "— {{repName}}");
+    }
+    return out;
   }
 
   function interpolateSmsBody(rawText, lead) {
@@ -445,8 +697,12 @@
     const lead = targetId ? bridge.getLeadById(targetId) : null;
 
     smsModalState.leadId = lead ? lead.id : null;
-    smsModalState.creatingCustom = false;
-    smsModalState.selectedTplId = o.templateId || pickDefaultTemplateForLead(lead);
+    smsModalState.editingTemplate = Boolean(o.editMode);
+    const allTpls = getAllSmsTemplates();
+    const desiredId = o.templateId || pickDefaultTemplateForLead(lead);
+    smsModalState.selectedTplId = allTpls.some((t) => t.id === desiredId)
+      ? desiredId
+      : (allTpls[0] ? allTpls[0].id : "tpl_missed_busy");
 
     const mediaItems = bridge.getMediaItems ? bridge.getMediaItems() : [];
     if (!smsModalState.attachedMediaId && mediaItems.length > 0) {
@@ -458,8 +714,99 @@
   }
 
   function closeQuickSmsModal() {
+    flushPendingSmsAutoSaveNow();
+    smsModalState.editingTemplate = false;
     const modal = document.getElementById("smsTemplateModalBackdrop");
     if (modal) modal.hidden = true;
+  }
+
+  function openEditorForActiveSmsTemplate() {
+    const allTpls = getAllSmsTemplates();
+    const activeTpl = allTpls.find((t) => t.id === smsModalState.selectedTplId) || allTpls[0];
+    if (!activeTpl) return;
+
+    smsModalState.selectedTplId = activeTpl.id;
+    smsModalState.editingTemplate = true;
+    renderQuickSmsModal();
+
+    const titleIn = document.getElementById("customSmsTitleInput");
+    const viIn = document.getElementById("customSmsViInput");
+    const enIn = document.getElementById("customSmsEnInput");
+    if (titleIn) titleIn.value = activeTpl.shortTab || activeTpl.title || "";
+    if (viIn) viIn.value = activeTpl.vi || "";
+    if (enIn) enIn.value = activeTpl.en || "";
+
+    const heading = document.getElementById("smsEditBoxHeading");
+    if (heading) {
+      heading.textContent = activeTpl.isCustom
+        ? `✏️ Đang sửa mẫu riêng: "${activeTpl.shortTab || activeTpl.title}" (Tự động lưu)`
+        : `✏️ Đang sửa mẫu gốc: "${activeTpl.shortTab || activeTpl.title}" (Tự động lưu)`;
+    }
+
+    const btnDel = document.getElementById("btnDeleteEditingSmsTpl");
+    const btnReset = document.getElementById("btnResetBuiltinSmsTpl");
+    if (btnDel) btnDel.hidden = !activeTpl.isCustom;
+    if (btnReset) {
+      const orig = BUILTIN_SMS_TEMPLATES.find((b) => b.id === activeTpl.id);
+      btnReset.hidden = Boolean(activeTpl.isCustom || !orig);
+    }
+  }
+
+  function createAndOpenNewCustomSmsTemplate() {
+    flushPendingSmsAutoSaveNow();
+    const customCount = getAllSmsTemplates().filter((t) => t.isCustom).length + 1;
+    const defaultName = `Mẫu riêng #${customCount}`;
+    const nowIso = new Date().toISOString();
+    const newTpl = {
+      id: "tpl_custom_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5),
+      icon: "✨",
+      shortTab: defaultName,
+      title: defaultName,
+      vi: "Chào {{ownerCall}}, em {{repName}} bên Simple Marketing US nhắn cho {{salonCall}} nè! ",
+      en: "Hi {{ownerEn}}, this is {{repName}} from Simple Marketing US following up for {{salonEn}}! ",
+      isCustom: true,
+      updatedAt: nowIso
+    };
+    allSmsTemplates.push(newTpl);
+    smsModalState.selectedTplId = newTpl.id;
+    commitSmsTemplatesSave(true);
+    openEditorForActiveSmsTemplate();
+    const titleIn = document.getElementById("customSmsTitleInput");
+    if (titleIn) {
+      setTimeout(() => {
+        titleIn.focus();
+        titleIn.select();
+      }, 30);
+    }
+    if (bridge) {
+      bridge.toast(`✨ Đã tạo "${defaultName}" — bạn sửa tên & nội dung, hệ thống sẽ tự động lưu ngay!`);
+    }
+  }
+
+  function renderSmsSituationTabsOnly() {
+    const tabsEl = document.getElementById("smsSituationTabs");
+    if (!tabsEl) return;
+    const allTpls = getAllSmsTemplates();
+    const activeTpl = allTpls.find((t) => t.id === smsModalState.selectedTplId) || allTpls[0];
+
+    tabsEl.innerHTML = allTpls.map((t) => {
+      const isAct = activeTpl && t.id === activeTpl.id;
+      const editSpan = `<span class="sms-tpl-edit" data-edit-smstpl="${esc(t.id)}" title="Sửa mẫu này (Tự động lưu)">✏️</span>`;
+      const delSpan = t.isCustom
+        ? `<span class="sms-tpl-del" data-del-smstpl="${esc(t.id)}" title="Xóa mẫu tự tạo này">✕</span>`
+        : "";
+      return `
+        <button type="button" class="sms-sit-tab ${isAct ? "active" : ""}" data-sms-tpl="${esc(t.id)}">
+          <span class="sms-sit-label">${esc(t.icon || "💬")} ${esc(t.shortTab || t.title)}</span>
+          ${editSpan}
+          ${delSpan}
+        </button>
+      `;
+    }).join("") + `
+      <button type="button" class="sms-sit-tab sms-sit-add" id="btnSmsNewCustomTab" title="Tạo mẫu tin nhắn mới (Tự động lưu)">
+        ➕ Tạo mẫu mới
+      </button>
+    `;
   }
 
   function renderQuickSmsModal(overrideDraftText) {
@@ -467,6 +814,9 @@
     const lead = smsModalState.leadId ? bridge.getLeadById(smsModalState.leadId) : null;
     const allTpls = getAllSmsTemplates();
     const activeTpl = allTpls.find((t) => t.id === smsModalState.selectedTplId) || allTpls[0];
+    if (activeTpl && smsModalState.selectedTplId !== activeTpl.id) {
+      smsModalState.selectedTplId = activeTpl.id;
+    }
 
     const subEl = document.getElementById("smsModalLeadSubtitle");
     if (subEl) {
@@ -479,30 +829,12 @@
         ].filter(Boolean);
         subEl.textContent = parts.join(" • ");
       } else {
-        subEl.textContent = "Chế độ xem & quản lý mẫu tin nhắn nhanh cho đội Sale";
+        subEl.textContent = "Chế độ quản lý & chỉnh sửa mẫu tin nhắn nhanh (Mọi chỉnh sửa đều tự động lưu)";
       }
     }
 
-    // Tabs tình huống
-    const tabsEl = document.getElementById("smsSituationTabs");
-    if (tabsEl) {
-      tabsEl.innerHTML = allTpls.map((t) => {
-        const isAct = activeTpl && t.id === activeTpl.id && !smsModalState.creatingCustom;
-        const delSpan = t.isCustom
-          ? `<span class="sms-tpl-del" data-del-smstpl="${esc(t.id)}" title="Xóa mẫu tự tạo này">✕</span>`
-          : "";
-        return `
-          <button type="button" class="sms-sit-tab ${isAct ? "active" : ""}" data-sms-tpl="${esc(t.id)}">
-            <span>${esc(t.icon || "💬")} ${esc(t.shortTab || t.title)}</span>
-            ${delSpan}
-          </button>
-        `;
-      }).join("") + `
-        <button type="button" class="sms-sit-tab sms-sit-add ${smsModalState.creatingCustom ? "active" : ""}" id="btnSmsNewCustomTab">
-          ➕ Tạo mẫu riêng
-        </button>
-      `;
-    }
+    renderSmsSituationTabsOnly();
+    updateSmsAutoSaveBadges("saved");
 
     // Language toggle state
     const btnVi = document.getElementById("btnSmsLangVi");
@@ -513,15 +845,18 @@
     const customForm = document.getElementById("smsCustomCreateBox");
     const composeBox = document.getElementById("smsComposeMainBox");
     if (customForm && composeBox) {
-      customForm.hidden = !smsModalState.creatingCustom;
-      composeBox.hidden = smsModalState.creatingCustom;
+      customForm.hidden = !smsModalState.editingTemplate;
+      composeBox.hidden = smsModalState.editingTemplate;
     }
 
-    if (!smsModalState.creatingCustom) {
+    if (!smsModalState.editingTemplate) {
       const textarea = document.getElementById("smsPreviewTextarea");
       if (textarea) {
+        const draftKey = `${smsModalState.leadId || "NO_LEAD"}__${activeTpl ? activeTpl.id : ""}__${smsModalState.lang}`;
         if (overrideDraftText) {
           textarea.value = overrideDraftText;
+        } else if (!smsModalState.directAutoSaveTpl && smsLeadDrafts.has(draftKey)) {
+          textarea.value = smsLeadDrafts.get(draftKey);
         } else if (activeTpl) {
           const rawBody = smsModalState.lang === "en" ? (activeTpl.en || activeTpl.vi) : (activeTpl.vi || activeTpl.en);
           textarea.value = interpolateSmsBody(rawBody, lead);
@@ -531,6 +866,9 @@
 
     const chkAutoLog = document.getElementById("chkSmsAutoLog");
     if (chkAutoLog) chkAutoLog.checked = Boolean(smsModalState.autoLog);
+
+    const chkDirectSave = document.getElementById("chkSmsAutoSaveDirect");
+    if (chkDirectSave) chkDirectSave.checked = Boolean(smsModalState.directAutoSaveTpl);
 
     // Nút mở App gửi SMS / RingCentral
     const btnLaunchSmsApp = document.getElementById("btnLaunchNativeSms");
@@ -1131,26 +1469,51 @@
         if (delBtn) {
           e.stopPropagation();
           const delId = delBtn.dataset.delSmstpl;
-          customTemplates = customTemplates.filter((t) => t.id !== delId);
-          saveCustomSmsTemplatesLocal();
+          const target = allSmsTemplates.find((t) => t.id === delId);
+          if (target && !window.confirm(`Xóa mẫu tin nhắn "${target.shortTab || target.title}"?`)) return;
+          deletedSmsTplIds[delId] = new Date().toISOString();
+          allSmsTemplates = allSmsTemplates.filter((t) => t.id !== delId);
+          commitSmsTemplatesSave(true);
           if (smsModalState.selectedTplId === delId) {
-            smsModalState.selectedTplId = "tpl_missed_busy";
+            smsModalState.selectedTplId = allSmsTemplates[0] ? allSmsTemplates[0].id : "tpl_missed_busy";
+            smsModalState.editingTemplate = false;
           }
           renderQuickSmsModal();
-          if (bridge) bridge.toast("🗑️ Đã xóa mẫu tin nhắn tự tạo.");
+          if (bridge) bridge.toast("🗑️ Đã xóa mẫu tin nhắn.");
+          return;
+        }
+        const editIcon = e.target.closest("[data-edit-smstpl]");
+        if (editIcon) {
+          e.stopPropagation();
+          flushPendingSmsAutoSaveNow();
+          smsModalState.selectedTplId = editIcon.dataset.editSmstpl;
+          openEditorForActiveSmsTemplate();
           return;
         }
         if (e.target.closest("#btnSmsNewCustomTab")) {
-          smsModalState.creatingCustom = true;
-          renderQuickSmsModal();
+          createAndOpenNewCustomSmsTemplate();
           return;
         }
         const tabBtn = e.target.closest("[data-sms-tpl]");
         if (tabBtn) {
-          smsModalState.creatingCustom = false;
-          smsModalState.selectedTplId = tabBtn.dataset.smsTpl;
-          renderQuickSmsModal();
+          flushPendingSmsAutoSaveNow();
+          const nextId = tabBtn.dataset.smsTpl;
+          const wasEditing = smsModalState.editingTemplate;
+          smsModalState.selectedTplId = nextId;
+          if (wasEditing) {
+            openEditorForActiveSmsTemplate();
+          } else {
+            renderQuickSmsModal();
+          }
         }
+      });
+    }
+
+    const btnEditActiveTpl = document.getElementById("btnEditActiveSmsTpl");
+    if (btnEditActiveTpl) {
+      btnEditActiveTpl.addEventListener("click", () => {
+        flushPendingSmsAutoSaveNow();
+        openEditorForActiveSmsTemplate();
       });
     }
 
@@ -1158,12 +1521,14 @@
     const btnEn = document.getElementById("btnSmsLangEn");
     if (btnVi) {
       btnVi.addEventListener("click", () => {
+        flushPendingSmsAutoSaveNow();
         smsModalState.lang = "vi";
         renderQuickSmsModal();
       });
     }
     if (btnEn) {
       btnEn.addEventListener("click", () => {
+        flushPendingSmsAutoSaveNow();
         smsModalState.lang = "en";
         renderQuickSmsModal();
       });
@@ -1173,6 +1538,43 @@
     if (chkSmsLog) {
       chkSmsLog.addEventListener("change", () => {
         smsModalState.autoLog = chkSmsLog.checked;
+      });
+    }
+
+    const chkDirectSave = document.getElementById("chkSmsAutoSaveDirect");
+    if (chkDirectSave) {
+      chkDirectSave.addEventListener("change", () => {
+        smsModalState.directAutoSaveTpl = chkDirectSave.checked;
+        try {
+          localStorage.setItem(LS_DIRECT_AUTOSAVE_PREF, chkDirectSave.checked ? "1" : "0");
+        } catch (_) {}
+      });
+    }
+
+    // Gõ trực tiếp vào ô nội dung #smsPreviewTextarea -> Tự động lưu thẳng vào mẫu đang chọn!
+    const previewTa = document.getElementById("smsPreviewTextarea");
+    if (previewTa) {
+      previewTa.addEventListener("input", () => {
+        const activeTpl = allSmsTemplates.find((t) => t.id === smsModalState.selectedTplId);
+        if (!activeTpl) return;
+        const lead = (smsModalState.leadId && bridge) ? bridge.getLeadById(smsModalState.leadId) : null;
+        const draftKey = `${smsModalState.leadId || "NO_LEAD"}__${activeTpl.id}__${smsModalState.lang}`;
+        smsLeadDrafts.set(draftKey, previewTa.value);
+
+        if (smsModalState.directAutoSaveTpl) {
+          const templatedText = reverseInterpolateEditedPreview(previewTa.value, lead, smsModalState.lang);
+          if (smsModalState.lang === "en") {
+            activeTpl.en = templatedText;
+          } else {
+            activeTpl.vi = templatedText;
+          }
+          if (!activeTpl.isCustom) activeTpl.isEditedBuiltin = true;
+          activeTpl.updatedAt = new Date().toISOString();
+          scheduleSmsTemplateAutoSave(false);
+        }
+      });
+      previewTa.addEventListener("blur", () => {
+        flushPendingSmsAutoSaveNow();
       });
     }
 
@@ -1260,45 +1662,101 @@
       });
     }
 
-    // Save custom SMS template
-    const btnCancelCustomSms = document.getElementById("btnCancelCustomSms");
-    const btnSaveCustomSms = document.getElementById("btnSaveCustomSms");
-    if (btnCancelCustomSms) {
-      btnCancelCustomSms.addEventListener("click", () => {
-        smsModalState.creatingCustom = false;
-        renderQuickSmsModal();
+    // Live Auto-Save Editor cho mọi Mẫu SMS (cả Mẫu mới & 5 Mẫu gốc)
+    const titleIn = document.getElementById("customSmsTitleInput");
+    const viIn = document.getElementById("customSmsViInput");
+    const enIn = document.getElementById("customSmsEnInput");
+
+    const syncActiveTemplateFromEditorInputs = (immediate) => {
+      const activeTpl = allSmsTemplates.find((t) => t.id === smsModalState.selectedTplId);
+      if (!activeTpl) return;
+      const nextTitle = (titleIn && titleIn.value || "").trim() || activeTpl.shortTab || "Mẫu tin nhắn";
+      const nextVi = viIn ? viIn.value : activeTpl.vi;
+      const nextEn = enIn ? enIn.value : activeTpl.en;
+
+      activeTpl.shortTab = nextTitle;
+      activeTpl.title = nextTitle;
+      activeTpl.vi = nextVi;
+      activeTpl.en = nextEn || nextVi;
+      if (!activeTpl.isCustom) activeTpl.isEditedBuiltin = true;
+      activeTpl.updatedAt = new Date().toISOString();
+
+      renderSmsSituationTabsOnly();
+      scheduleSmsTemplateAutoSave(Boolean(immediate));
+    };
+
+    for (const editorField of [titleIn, viIn, enIn]) {
+      if (!editorField) continue;
+      if (editorField === viIn || editorField === enIn) {
+        editorField.addEventListener("focus", () => {
+          smsModalState.lastFocusedEditorId = editorField.id;
+        });
+      }
+      editorField.addEventListener("input", () => syncActiveTemplateFromEditorInputs(false));
+      editorField.addEventListener("blur", () => flushPendingSmsAutoSaveNow());
+    }
+
+    // Chèn nhanh biến {{ownerCall}}, {{salonCall}}... vào vị trí con trỏ
+    const customBox = document.getElementById("smsCustomCreateBox");
+    if (customBox) {
+      customBox.addEventListener("click", (e) => {
+        const chip = e.target.closest("[data-insert-smsvar]");
+        if (!chip) return;
+        const token = chip.dataset.insertSmsvar || "";
+        const targetField = document.getElementById(smsModalState.lastFocusedEditorId) || viIn;
+        if (!targetField) return;
+        const start = targetField.selectionStart ?? targetField.value.length;
+        const end = targetField.selectionEnd ?? targetField.value.length;
+        targetField.value = targetField.value.slice(0, start) + token + targetField.value.slice(end);
+        targetField.focus();
+        const cursor = start + token.length;
+        targetField.setSelectionRange(cursor, cursor);
+        syncActiveTemplateFromEditorInputs(false);
       });
     }
+
+    const btnDeleteEditing = document.getElementById("btnDeleteEditingSmsTpl");
+    if (btnDeleteEditing) {
+      btnDeleteEditing.addEventListener("click", () => {
+        const activeTpl = allSmsTemplates.find((t) => t.id === smsModalState.selectedTplId);
+        if (!activeTpl || !activeTpl.isCustom) return;
+        if (!window.confirm(`Xóa mẫu tin nhắn "${activeTpl.shortTab || activeTpl.title}"?`)) return;
+        deletedSmsTplIds[activeTpl.id] = new Date().toISOString();
+        allSmsTemplates = allSmsTemplates.filter((t) => t.id !== activeTpl.id);
+        smsModalState.editingTemplate = false;
+        smsModalState.selectedTplId = allSmsTemplates[0] ? allSmsTemplates[0].id : "tpl_missed_busy";
+        commitSmsTemplatesSave(true);
+        renderQuickSmsModal();
+        if (bridge) bridge.toast("🗑️ Đã xóa mẫu tin nhắn.");
+      });
+    }
+
+    const btnResetBuiltin = document.getElementById("btnResetBuiltinSmsTpl");
+    if (btnResetBuiltin) {
+      btnResetBuiltin.addEventListener("click", () => {
+        const activeTpl = allSmsTemplates.find((t) => t.id === smsModalState.selectedTplId);
+        const orig = activeTpl ? BUILTIN_SMS_TEMPLATES.find((b) => b.id === activeTpl.id) : null;
+        if (!activeTpl || !orig) return;
+        if (!window.confirm(`Khôi phục nội dung mặc định ban đầu cho mẫu "${orig.shortTab}"?`)) return;
+        activeTpl.shortTab = orig.shortTab;
+        activeTpl.title = orig.title;
+        activeTpl.vi = orig.vi;
+        activeTpl.en = orig.en;
+        activeTpl.isEditedBuiltin = false;
+        activeTpl.updatedAt = new Date().toISOString();
+        commitSmsTemplatesSave(true);
+        openEditorForActiveSmsTemplate();
+        if (bridge) bridge.toast(`↺ Đã khôi phục mẫu "${orig.shortTab}" về mặc định!`);
+      });
+    }
+
+    const btnSaveCustomSms = document.getElementById("btnSaveCustomSms");
     if (btnSaveCustomSms) {
       btnSaveCustomSms.addEventListener("click", () => {
-        const titleIn = document.getElementById("customSmsTitleInput");
-        const viIn = document.getElementById("customSmsViInput");
-        const enIn = document.getElementById("customSmsEnInput");
-        const title = (titleIn && titleIn.value || "").trim();
-        const vi = (viIn && viIn.value || "").trim();
-        const en = (enIn && enIn.value || "").trim();
-        if (!title || (!vi && !en)) {
-          if (bridge) bridge.toast("⚠️ Vui lòng nhập Tên mẫu & Nội dung tin nhắn!");
-          return;
-        }
-        const newTpl = {
-          id: "tpl_custom_" + Date.now(),
-          icon: "✨",
-          shortTab: title,
-          title,
-          vi: vi || en,
-          en: en || vi,
-          isCustom: true
-        };
-        customTemplates.push(newTpl);
-        saveCustomSmsTemplatesLocal();
-        if (titleIn) titleIn.value = "";
-        if (viIn) viIn.value = "";
-        if (enIn) enIn.value = "";
-        smsModalState.creatingCustom = false;
-        smsModalState.selectedTplId = newTpl.id;
+        syncActiveTemplateFromEditorInputs(true);
+        smsModalState.editingTemplate = false;
         renderQuickSmsModal();
-        if (bridge) bridge.toast(`✅ Đã lưu mẫu tin nhắn mới "${title}"!`);
+        if (bridge) bridge.toast("✅ Đã lưu mẫu tin nhắn thành công!");
       });
     }
 
@@ -1533,10 +1991,12 @@
   }
 
   function closeAnyOpenModal() {
+    flushPendingSmsAutoSaveNow();
     const ids = ["smsTemplateModalBackdrop", "voipModalBackdrop", "recordingsHubModalBackdrop"];
     for (const id of ids) {
       const m = document.getElementById(id);
       if (m && !m.hidden) {
+        if (id === "smsTemplateModalBackdrop") smsModalState.editingTemplate = false;
         m.hidden = true;
         return true;
       }
@@ -1552,6 +2012,29 @@
     refreshVoipBadgesUI();
     refreshVoiceUiState();
     updateRecordingsHeaderCount();
+
+    if (smsTabChannel) {
+      smsTabChannel.onmessage = (ev) => {
+        const msg = ev.data;
+        if (msg && msg.type === "SMS_TEMPLATES_UPDATED" && Array.isArray(msg.templates)) {
+          allSmsTemplates = mergeSmsTemplateStore(allSmsTemplates, msg.templates, msg.deletedIds || {});
+          persistSmsTemplatesLocalOnly();
+          const modal = document.getElementById("smsTemplateModalBackdrop");
+          if (modal && !modal.hidden && !smsModalState.editingTemplate) {
+            renderQuickSmsModal();
+          }
+        }
+      };
+    }
+
+    if (!smsHeartbeatTimer) {
+      smsHeartbeatTimer = setInterval(() => {
+        flushPendingSmsAutoSaveNow();
+      }, 10000);
+    }
+    window.addEventListener("beforeunload", () => {
+      flushPendingSmsAutoSaveNow();
+    });
   }
 
   window.SimpleCRMSalesPowerTools = {
