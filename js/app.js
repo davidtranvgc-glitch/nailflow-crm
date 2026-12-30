@@ -299,6 +299,9 @@
     if (!lead.region) lead.region = area.regionName;
     if (lead.email === undefined) lead.email = "";
     if (lead.assignedTo === undefined) lead.assignedTo = "";
+    if ((lead.status === "hot" || lead.status === "warm") && window.SimpleCRMSlaEngine) {
+      window.SimpleCRMSlaEngine.ensureLeadLastCaredAt(lead);
+    }
 
     const latestLog = lead.callLogs && lead.callLogs.length > 0 ? lead.callLogs[0].note : "";
     const tagsStr = Array.isArray(lead.tags) ? lead.tags.join(" ") : "";
@@ -929,6 +932,12 @@
         }
       }
 
+      if ((tab === "warm" || tab === "hot") && (l.status === "warm" || l.status === "hot") && window.SimpleCRMSlaEngine) {
+        l._slaInfo = window.SimpleCRMSlaEngine.getLeadSlaInfo(l, now.getTime());
+      } else {
+        l._slaInfo = null;
+      }
+
       matched.push(l);
     }
 
@@ -937,8 +946,20 @@
     }
 
     const sortMode = state.sortBy;
+    const isSlaTargetTab = tab === "warm" || tab === "hot";
     const followStagePriority = { hot: 6, warm: 5, callback: 4, low: 3, raw: 2, won: 1, lost: 0 };
     matched.sort((a, b) => {
+      // Ở 2 tab Tiềm Năng Vừa & Rất Tiềm Năng: Tự động đẩy các thẻ quá hạn SLA lên đầu danh sách
+      if (isSlaTargetTab) {
+        const aSlaOver = a._slaInfo && a._slaInfo.isOverdue ? 1 : 0;
+        const bSlaOver = b._slaInfo && b._slaInfo.isOverdue ? 1 : 0;
+        if (aSlaOver !== bSlaOver) return bSlaOver - aSlaOver;
+        if (aSlaOver === 1 && bSlaOver === 1) {
+          const overDiff = (b._slaInfo.overdueMs || 0) - (a._slaInfo.overdueMs || 0);
+          if (overDiff !== 0) return overDiff;
+        }
+      }
+
       const aDue = a._followUpStatus && a._followUpStatus.isDueTodayOrOverdue ? 1 : 0;
       const bDue = b._followUpStatus && b._followUpStatus.isDueTodayOrOverdue ? 1 : 0;
       if (aDue !== bDue) return bDue - aDue;
@@ -1066,6 +1087,20 @@
       if (state.activeDrawerLeadId === l.id) trClasses.push("is-active-drawer");
       if (fStatus.type === "today") trClasses.push("is-due-today");
       if (fStatus.type === "overdue") trClasses.push("is-overdue");
+
+      let slaRowBannerHtml = "";
+      if ((state.activeTab === "warm" || state.activeTab === "hot") && (l.status === "warm" || l.status === "hot") && window.SimpleCRMSlaEngine) {
+        const slaInfo = window.SimpleCRMSlaEngine.getLeadSlaInfo(l, now.getTime());
+        if (slaInfo) {
+          if (slaInfo.isOverdue) {
+            trClasses.push("is-sla-overdue");
+          }
+          const quickDoneTrigger = slaInfo.isOverdue
+            ? `<button type="button" class="btn-sla-row-fix" data-action="open-sla-care" data-id="${escapeHtml(l.id)}" title="Mở ghi nhận tương tác nhanh & bấm Đã làm để xóa báo đỏ">✅ Đã làm / Xử lý</button>`
+            : "";
+          slaRowBannerHtml = `<div class="sla-row-banner"><span class="sla-countdown-badge ${slaInfo.stateClass}" data-sla-badge="${escapeHtml(l.id)}">${escapeHtml(slaInfo.label)}</span>${quickDoneTrigger}</div>`;
+        }
+      }
 
       const sttDisplay = l.isDemo
         ? `<div class="stt-num">#MẪU</div><span class="demo-mini-badge">DEMO</span>`
@@ -1216,6 +1251,7 @@
           </td>
           <td>
             <div class="notes-cell">
+              ${slaRowBannerHtml}
               ${dealBanner}
               <div class="notes-meta-row">${metaBadges}</div>
               ${notePreview}
@@ -1451,6 +1487,9 @@
     }
 
     lead.status = newStage;
+    if (newStage === "hot" || newStage === "warm") {
+      lead.lastCaredAt = Date.now();
+    }
     if (!lead.assignedTo && newStage !== "raw") {
       lead.assignedTo = repName;
     }
@@ -1491,6 +1530,9 @@
 
     if (window.NailPushReminder) {
       window.NailPushReminder.scanScheduledCallbacks();
+    }
+    if (window.SimpleCRMSlaEngine) {
+      window.SimpleCRMSlaEngine.onLeadsChanged();
     }
 
     const fAfter = lead.followUpAt && newStage !== "won" && newStage !== "lost"
@@ -1598,6 +1640,9 @@
       applyFiltersAndRender();
       if (state.activeDrawerLeadId === lead.id) {
         renderDrawerContent();
+      }
+      if (window.SimpleCRMSlaEngine) {
+        window.SimpleCRMSlaEngine.onLeadsChanged();
       }
       showSimpleToast(`↩ Đã hoàn tác! Khách đã quay lại ${oldCfg.shortName}.`);
     });
@@ -2613,6 +2658,9 @@
           const nowIso = new Date().toISOString();
           const repName = window.NailCRMDB.getRepName();
           if (!lead.email) lead.email = toVal.split(/[,;]/)[0].trim();
+          if (lead.status === "hot" || lead.status === "warm") {
+            lead.lastCaredAt = Date.now();
+          }
           lead.updatedAt = nowIso;
           lead.updatedBy = repName;
           const attNote = state.mailAttachments.length > 0
@@ -2632,6 +2680,7 @@
           refreshDashboardAndTabs();
           renderTablePage();
           if (state.activeDrawerLeadId === lead.id) renderDrawerContent();
+          if (window.SimpleCRMSlaEngine) window.SimpleCRMSlaEngine.onLeadsChanged();
         }
 
         showSimpleToast(`✉️ Đã gửi Email thành công tới ${toVal}!`);
@@ -2952,6 +3001,9 @@
     if (window.SimpleCRMSalesPowerTools) {
       window.SimpleCRMSalesPowerTools.onDrawerRendered(lead);
     }
+    if (window.SimpleCRMSlaEngine) {
+      window.SimpleCRMSlaEngine.renderDrawerSlaSection(lead);
+    }
   }
 
   async function saveDrawerFieldAuto() {
@@ -3099,6 +3151,9 @@
     lead.followUpAt = followVal;
     lead.callCount = (Number(lead.callCount) || 0) + 1;
     lead.lastCalledAt = nowIso;
+    if (lead.status === "hot" || lead.status === "warm") {
+      lead.lastCaredAt = Date.now();
+    }
     lead.updatedAt = nowIso;
     lead.updatedBy = repName;
 
@@ -3124,6 +3179,9 @@
     refreshDashboardAndTabs();
     applyFiltersAndRender();
     renderDrawerContent();
+    if (window.SimpleCRMSlaEngine) {
+      window.SimpleCRMSlaEngine.onLeadsChanged();
+    }
     showSimpleToast(`✓ Đã lưu lịch sử cuộc gọi #${lead.callCount} cho ${lead._formattedPhone}`);
   }
 
@@ -3255,6 +3313,9 @@
 
     if (window.NailPushReminder) {
       window.NailPushReminder.scanScheduledCallbacks();
+    }
+    if (window.SimpleCRMSlaEngine) {
+      window.SimpleCRMSlaEngine.onLeadsChanged();
     }
   }
 
@@ -4337,7 +4398,7 @@
         if (window.SimpleCRMSalesPowerTools) {
           window.SimpleCRMSalesPowerTools.openQuickSmsModal(actionEl.dataset.id);
         }
-      } else if (action === "open-drawer") {
+      } else if (action === "open-drawer" || action === "open-sla-care") {
         openCallDrawer(actionEl.dataset.id);
       } else if (action === "open-invoice") {
         openInvoiceGeneratorModal(actionEl.dataset.id);
@@ -5857,6 +5918,9 @@
               stageTo: lead.status,
               isSystemOnly: Boolean(isSystemOnly)
             });
+            if (!isSystemOnly && (lead.status === "hot" || lead.status === "warm")) {
+              lead.lastCaredAt = Date.now();
+            }
             lead.updatedAt = nowIso;
             lead.updatedBy = repName;
             enrichLeadRuntime(lead);
@@ -5864,6 +5928,9 @@
             renderTablePage();
             if (state.activeDrawerLeadId === lead.id) {
               renderDrawerContent();
+            }
+            if (window.SimpleCRMSlaEngine) {
+              window.SimpleCRMSlaEngine.onLeadsChanged();
             }
           },
           openMailWithDraft: async (draft) => {
@@ -5880,6 +5947,37 @@
               el.mailEditorContent.innerHTML = `<div style="font-family:Segoe UI,Arial,sans-serif;font-size:14.5px;color:#111827;line-height:1.6;">${linesHtml}</div>`;
             }
             showSimpleToast("✉️ Đã đưa mẫu Email cá nhân hóa sang Mail Hostinger!");
+          }
+        });
+      }
+
+      // Khởi tạo Động cơ Kiểm soát Thời hạn Chăm sóc SLA (24h Hot / 48h Warm) & Push Thông báo nổi 30 phút/lần
+      if (window.SimpleCRMSlaEngine) {
+        window.SimpleCRMSlaEngine.init({
+          getAllLeads: () => state.allLeads,
+          getLeadById: (id) => state.leadMap.get(id) || null,
+          getActiveDrawerLeadId: () => state.activeDrawerLeadId,
+          getRepName: () => window.NailCRMDB.getRepName(),
+          toast: (msg) => showSimpleToast(msg),
+          openLeadDetail: (leadId) => {
+            const target = state.leadMap.get(leadId);
+            if (!target) return;
+            if (state.activeTab !== target.status && (target.status === "hot" || target.status === "warm")) {
+              state.activeTab = target.status;
+              state.currentPage = 1;
+              applyFiltersAndRender();
+            }
+            openCallDrawer(target.id);
+          },
+          persistUpdatedLead: async (lead) => {
+            if (!lead) return;
+            enrichLeadRuntime(lead);
+            await window.NailCRMDB.putLead(lead);
+            refreshDashboardAndTabs([lead.status, "follow"]);
+            applyFiltersAndRender();
+            if (state.activeDrawerLeadId === lead.id) {
+              renderDrawerContent();
+            }
           }
         });
       }

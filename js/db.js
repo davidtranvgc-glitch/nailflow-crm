@@ -152,6 +152,13 @@
     if (recMap.size > 0) {
       merged.callRecordings = Array.from(recMap.values()).sort((a, b) => String(b.at || "").localeCompare(String(a.at || "")));
     }
+    const pCare = Number(primary.lastCaredAt) || (primary.lastCaredAt ? Date.parse(primary.lastCaredAt) || 0 : 0);
+    const sCare = Number(secondary.lastCaredAt) || (secondary.lastCaredAt ? Date.parse(secondary.lastCaredAt) || 0 : 0);
+    if (pCare > 0) {
+      merged.lastCaredAt = pCare;
+    } else if (sCare > 0) {
+      merged.lastCaredAt = sCare;
+    }
     return merged;
   }
 
@@ -160,7 +167,7 @@
     const scalarKeys = [
       "status", "assignedTo", "salonName", "ownerName", "email",
       "followUpAt", "region", "stateCode", "dealValue", "dealPackage",
-      "wonAt", "paymentStatus", "callCount", "lastCalledAt", "updatedAt"
+      "wonAt", "paymentStatus", "callCount", "lastCalledAt", "lastCaredAt", "updatedAt"
     ];
     for (const k of scalarKeys) {
       if (String(a[k] ?? "") !== String(b[k] ?? "")) return true;
@@ -207,6 +214,13 @@
     }
     if (recMap.size > 0) {
       applied.callRecordings = Array.from(recMap.values()).sort((x, y) => String(y.at || "").localeCompare(String(x.at || "")));
+    }
+    const rCare = Number(remoteLead.lastCaredAt) || (remoteLead.lastCaredAt ? Date.parse(remoteLead.lastCaredAt) || 0 : 0);
+    const lCare = Number(localLead.lastCaredAt) || (localLead.lastCaredAt ? Date.parse(localLead.lastCaredAt) || 0 : 0);
+    if (rCare > 0) {
+      applied.lastCaredAt = rCare;
+    } else if (lCare > 0) {
+      applied.lastCaredAt = lCare;
     }
     if ((applied.status || "raw") !== "won") {
       applied.wonAt = "";
@@ -626,6 +640,7 @@
       followUpAt: ex.followUpAt || "",
       callCount: Number(ex.callCount) || 0,
       lastCalledAt: ex.lastCalledAt || "",
+      lastCaredAt: Number(ex.lastCaredAt) || (ex.lastCaredAt ? Date.parse(ex.lastCaredAt) || 0 : 0),
       updatedAt: ex.updatedAt || "",
       updatedBy: ex.updatedBy || "",
       wonAt: ex.wonAt || "",

@@ -9556,3 +9556,526 @@ html, body {
     flex-shrink: 0;
   }
 }
+
+/* ==========================================================================
+   SLA CARE COUNTDOWN (24H HOT / 48H WARM) & 30-MINUTE REPEATING PUSH PANEL
+   ========================================================================== */
+
+/* 1. Nhãn đếm ngược SLA trên thẻ/dòng khách hàng (Chỉ ở 2 tab Tiềm năng vừa & Rất tiềm năng) */
+.sla-row-banner {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.sla-countdown-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3.5px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.sla-countdown-badge.is-ok {
+  background: #ECFEFF;
+  border: 1.5px solid #A5F3FC;
+  color: #0E7490;
+}
+
+/* Dưới 3 tiếng còn lại -> Đổi sang màu Vàng Cam */
+.sla-countdown-badge.is-warn {
+  background: linear-gradient(135deg, #FEF3C7 0%, #FFEDD5 100%);
+  border: 1.5px solid #F59E0B;
+  color: #B45309;
+  box-shadow: 0 2px 8px rgba(245, 158, 11, 0.18);
+}
+
+/* Quá hạn -> Nhãn Màu Đỏ nổi bật */
+.sla-countdown-badge.is-overdue {
+  background: linear-gradient(135deg, #FEE2E2 0%, #FFE4E6 100%);
+  border: 1.5px solid #DC2626;
+  color: #B91C1C;
+  box-shadow: 0 2px 10px rgba(220, 38, 38, 0.22);
+}
+
+.btn-sla-row-fix {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #059669;
+  border: 1px solid #047857;
+  color: #FFFFFF;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.btn-sla-row-fix:hover {
+  background: #047857;
+  transform: translateY(-1px);
+}
+
+/* Đổi viền thẻ/dòng quá hạn sang Màu Đỏ nổi bật trên tab Warm & Hot */
+.crm-table tbody tr.is-sla-overdue {
+  background: linear-gradient(90deg, #FFF1F2 0%, #FFF5F5 45%, #FFFFFF 100%) !important;
+  outline: 2.5px solid #EF4444;
+  outline-offset: -2.5px;
+  box-shadow: inset 6px 0 0 #DC2626, 0 4px 14px rgba(220, 38, 38, 0.1);
+}
+.crm-table tbody tr.is-sla-overdue:hover {
+  background: linear-gradient(90deg, #FFE4E6 0%, #FFF1F2 55%, #FFF8F8 100%) !important;
+}
+
+/* Huy hiệu nhỏ cảnh báo số khách quá hạn SLA trên 2 ô Tab Pipeline Warm & Hot */
+.pipe-sla-overdue-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #DC2626;
+  color: #FFFFFF;
+  font-size: 11.5px;
+  font-weight: 800;
+  margin-left: 6px;
+  box-shadow: 0 2px 8px rgba(220, 38, 38, 0.32);
+  animation: slaPulseGlow 1.8s infinite;
+}
+.pipe-tab.has-sla-overdue {
+  border-color: #FCA5A5 !important;
+}
+
+@keyframes slaPulseGlow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.38); }
+  65% { box-shadow: 0 0 0 6px rgba(220, 38, 38, 0); }
+}
+
+/* 2. Khối SLA & Xác nhận "✅ Đã làm" ngay trên thẻ chi tiết khách hàng (#callDrawer) */
+.drawer-sla-section {
+  background: linear-gradient(135deg, #F0FDFA 0%, #F0F9FF 100%) !important;
+  border: 1.5px solid #99F6E4 !important;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.drawer-sla-section.is-warn {
+  background: linear-gradient(135deg, #FFFBEB 0%, #FFF7ED 100%) !important;
+  border-color: #F59E0B !important;
+}
+.drawer-sla-section.is-overdue {
+  background: linear-gradient(135deg, #FFF1F2 0%, #FEF2F2 100%) !important;
+  border: 2px solid #EF4444 !important;
+  box-shadow: 0 6px 18px rgba(220, 38, 38, 0.12);
+}
+.drawer-sla-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.drawer-sla-title {
+  font-size: 14.5px;
+  font-weight: 900;
+  color: #0F172A;
+}
+.drawer-sla-touch-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* 3. Bảng Thông Báo Nổi Gom Nhóm SLA Quá Hạn (Lặp lại 30 phút/lần) */
+.sla-push-panel {
+  position: fixed;
+  right: 22px;
+  bottom: 76px;
+  z-index: 1200;
+  width: min(690px, calc(100vw - 28px));
+  max-height: calc(100vh - 108px);
+  display: flex;
+  flex-direction: column;
+}
+.sla-push-panel[hidden] {
+  display: none !important;
+}
+.sla-push-panel.sla-pop-anim {
+  animation: slaPanelPopIn 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes slaPanelPopIn {
+  0% {
+    opacity: 0;
+    transform: translateY(22px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.sla-push-card {
+  background: #FFFFFF;
+  border: 2.5px solid #EF4444;
+  border-radius: 22px;
+  box-shadow: 0 24px 60px rgba(185, 28, 28, 0.24), 0 0 0 5px rgba(239, 68, 68, 0.12);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 108px);
+}
+
+.sla-push-header {
+  background: linear-gradient(135deg, #FEF2F2 0%, #FFF1F2 55%, #FFF7ED 100%);
+  border-bottom: 1.5px solid #FECACA;
+  padding: 14px 18px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.sla-push-title-group {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+.sla-push-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.sla-pulse-alert {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #FEE2E2;
+  font-size: 17px;
+  animation: slaPulseGlow 1.5s infinite;
+}
+.sla-push-title {
+  margin: 0;
+  font-size: 17.5px;
+  font-weight: 900;
+  color: #991B1B;
+}
+.sla-test-mode-pill {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #FEF3C7;
+  border: 1px solid #F59E0B;
+  color: #92400E;
+  font-size: 11.5px;
+  font-weight: 900;
+}
+.sla-push-sub {
+  margin-top: 4px;
+  font-size: 13.2px;
+  font-weight: 700;
+  color: #7F1D1D;
+  line-height: 1.4;
+}
+
+.sla-push-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+.btn-sla-snooze {
+  padding: 7px 13px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  border: 1.5px solid #FCA5A5;
+  color: #991B1B;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+.btn-sla-snooze:hover {
+  background: #FEE2E2;
+  border-color: #EF4444;
+}
+.btn-sla-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid #FECACA;
+  background: #FFFFFF;
+  color: #991B1B;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.btn-sla-close:hover {
+  background: #FEE2E2;
+}
+
+.sla-push-list {
+  padding: 12px 15px 15px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  max-height: 58vh;
+  background: #FFFDFD;
+}
+
+.sla-overdue-item {
+  background: #FFFFFF;
+  border: 1.5px solid #FECACA;
+  border-left: 5px solid #DC2626;
+  border-radius: 16px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
+}
+.sla-overdue-item.item-warm {
+  border-left-color: #F43F5E;
+}
+
+.sla-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.sla-item-badges {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.sla-stage-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 800;
+}
+.sla-stage-pill.is-hot {
+  background: #FFEDD5;
+  border: 1px solid #FDBA74;
+  color: #C2410C;
+}
+.sla-stage-pill.is-warm {
+  background: #FFE4E6;
+  border: 1px solid #FDA4AF;
+  color: #BE123C;
+}
+
+.sla-open-lead-link {
+  background: transparent;
+  border: none;
+  color: #1D4ED8;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 8px;
+}
+.sla-open-lead-link:hover {
+  background: #EFF6FF;
+}
+.sla-preview-hint {
+  font-size: 12px;
+  font-weight: 700;
+  color: #92400E;
+  background: #FEF3C7;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.sla-item-identity {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.sla-item-main-info {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.sla-item-salon {
+  font-size: 15.8px;
+  font-weight: 900;
+  color: #0F172A;
+}
+.sla-item-phone {
+  font-size: 15.2px;
+  font-weight: 800;
+  color: #1D39CF;
+  font-variant-numeric: tabular-nums;
+}
+.sla-item-sub {
+  font-size: 13.2px;
+  font-weight: 700;
+  color: #475569;
+}
+
+.sla-item-touch-btns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.sla-mini-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 800;
+  text-decoration: none;
+  cursor: pointer;
+  border: 1.5px solid transparent;
+  transition: all 0.14s ease;
+}
+.sla-mini-action.is-call {
+  background: linear-gradient(135deg, #059669 0%, #10B981 100%);
+  color: #FFFFFF;
+  box-shadow: 0 3px 8px rgba(16, 185, 129, 0.25);
+}
+.sla-mini-action.is-call:hover {
+  filter: brightness(1.06);
+}
+.sla-mini-action.is-copy {
+  background: #F1F5F9;
+  border-color: #CBD5E1;
+  color: #1E293B;
+}
+.sla-mini-action.is-copy:hover {
+  background: #E2E8F0;
+}
+.sla-mini-action.is-copy.is-copied {
+  background: #DCFCE7;
+  border-color: #86EFAC;
+  color: #166534;
+}
+.sla-mini-action.is-sms {
+  background: #EFF6FF;
+  border-color: #BFDBFE;
+  color: #1D4ED8;
+}
+.sla-mini-action.is-sms:hover {
+  background: #DBEAFE;
+}
+
+.sla-chips-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sla-quick-chip {
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: #F8FAFC;
+  border: 1.5px solid #CBD5E1;
+  color: #334155;
+  font-size: 12.8px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.sla-quick-chip:hover {
+  border-color: #38BDF8;
+  background: #F0F9FF;
+}
+.sla-quick-chip.active {
+  background: #EFF6FF;
+  border-color: #2563EB;
+  color: #1D4ED8;
+  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.15);
+}
+
+.sla-note-done-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.sla-quick-note-input {
+  flex: 1 1 220px;
+  min-width: 0;
+  padding: 8px 12px;
+  border-radius: 11px;
+  border: 1.5px solid #CBD5E1;
+  background: #F8FAFC;
+  font-size: 13.8px;
+  font-weight: 600;
+  color: #0F172A;
+}
+.sla-quick-note-input:focus {
+  outline: none;
+  background: #FFFFFF;
+  border-color: #2563EB;
+}
+
+.btn-sla-confirm-done {
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: none;
+  background: linear-gradient(135deg, #059669 0%, #10B981 100%);
+  color: #FFFFFF;
+  font-size: 13.8px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(5, 150, 105, 0.28);
+  transition: all 0.15s ease;
+}
+.btn-sla-confirm-done:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+.btn-sla-confirm-done:disabled {
+  background: #E2E8F0;
+  color: #94A3B8;
+  box-shadow: none;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* Nút nhắc thu gọn góc màn hình khi đang tạm ẩn 30 phút */
+.sla-snoozed-mini-pill {
+  position: fixed;
+  right: 22px;
+  bottom: 76px;
+  z-index: 1190;
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #DC2626 0%, #E11D48 100%);
+  border: 2px solid #FECACA;
+  color: #FFFFFF;
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 10px 26px rgba(220, 38, 38, 0.34);
+  animation: slaPulseGlow 2s infinite;
+}
+.sla-snoozed-mini-pill[hidden] {
+  display: none !important;
+}
