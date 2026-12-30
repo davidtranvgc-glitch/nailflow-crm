@@ -9430,7 +9430,8 @@ html, body {
 #btnRepName.header-pill-hidden,
 #btnOpenVoipSettings.header-pill-hidden,
 #btnOpenRecordingsHubHeader.header-pill-hidden,
-#btnOpenShareModal.header-pill-hidden {
+#btnOpenShareModal.header-pill-hidden,
+#btnOpenPushModal.header-pill-hidden {
   display: none !important;
 }
 

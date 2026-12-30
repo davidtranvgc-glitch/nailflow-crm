@@ -2059,6 +2059,15 @@
         openVoipModal();
       });
     }
+    const proxyPush = document.getElementById("btnProxyPushSettings");
+    if (proxyPush) {
+      proxyPush.addEventListener("click", () => {
+        const closeDataBtn = document.getElementById("btnCloseDataTools");
+        if (closeDataBtn) closeDataBtn.click();
+        const pushBtn = document.getElementById("btnOpenPushModal");
+        if (pushBtn) pushBtn.click();
+      });
+    }
   }
 
   window.SimpleCRMSalesPowerTools = {

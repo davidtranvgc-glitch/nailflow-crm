@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=20261231sla1" />
+  <link rel="stylesheet" href="css/styles.css?v=20261231order1" />
 </head>
 <body>
   <!-- Màn hình khởi tạo IndexedDB lần đầu -->
@@ -100,19 +100,21 @@
   </header>
 
   <div class="crm-workspace-shell">
-    <!-- THANH CÔNG CỤ TÁC VỤ BÊN TRÁI TRẢI DỌC XUỐNG -->
+    <!-- THANH CÔNG CỤ TÁC VỤ BÊN TRÁI TRẢI DỌC XUỐNG (SẮP XẾP THEO THỨ TỰ ƯU TIÊN) -->
     <aside class="left-task-sidebar" aria-label="Thanh công cụ tác vụ">
       <div class="header-actions">
-        <button type="button" class="btn btn-sales-report-header" id="btnOpenSalesReportHeader" title="Mở Báo Cáo Sale Chi Tiết & Biểu Đồ Phân Tích Theo Thời Gian">
-          📊 <span>Báo Cáo Sale</span>
+        <button type="button" class="btn btn-ghost" id="btnOpenAddLead" title="Thêm mới 1 số điện thoại khách hàng">
+          <span>+ Thêm SĐT</span>
         </button>
 
-        <button type="button" class="btn btn-soft-emerald" id="btnOpenFulfillmentHeader" title="Mở sang ứng dụng Simple CRM Vận Hành & CSKH (Đồng bộ 2 chiều tự động khách đã chốt)">
-          🚀 <span>CRM Vận Hành</span>
+        <button type="button" class="btn btn-soft-blue" id="btnOpenSmsTemplatesHeader" title="Mở Bộ Mẫu Tin Nhắn SMS / Zalo 1-Chạm tự điền Tên tiệm & Chủ tiệm kèm Kho Ảnh">
+          💬 <span>Mẫu SMS 1-Chạm</span>
         </button>
 
-        <button type="button" class="btn btn-invoice-header" id="btnOpenInvoiceHeader" title="Mở công cụ Simple Marketing US - Tạo Invoice Chuẩn Mỹ (PDF & Ảnh)">
-          🧾 <span>Tạo Invoice</span>
+        <button type="button" class="btn btn-push-toggle header-pill-hidden" id="btnOpenPushModal" title="Cài đặt & Bật Thông báo đẩy nhắc giờ gọi lại khách hàng">
+          <span class="bell-icon" id="pushBellIcon">🔔</span>
+          <span id="pushBtnLabel">Thông báo đẩy</span>
+          <span class="push-status-dot" id="pushStatusDot"></span>
         </button>
 
         <button type="button" class="btn btn-hostinger-header" id="btnOpenMailHeader" title="Mở trình soạn & gửi Email công ty info@simplemarketingus.com (Hostinger)">
@@ -124,8 +126,22 @@
           <span class="gallery-count-pill" id="galleryHeaderCount">0</span>
         </button>
 
-        <button type="button" class="btn btn-soft-blue" id="btnOpenSmsTemplatesHeader" title="Mở Bộ Mẫu Tin Nhắn SMS / Zalo 1-Chạm tự điền Tên tiệm & Chủ tiệm kèm Kho Ảnh">
-          💬 <span>Mẫu SMS 1-Chạm</span>
+        <button type="button" class="btn btn-sales-report-header" id="btnOpenSalesReportHeader" title="Mở Báo Cáo Sale Chi Tiết & Biểu Đồ Phân Tích Theo Thời Gian">
+          📊 <span>Báo Cáo Sale</span>
+        </button>
+
+        <button type="button" class="btn btn-invoice-header" id="btnOpenInvoiceHeader" title="Mở công cụ Simple Marketing US - Tạo Invoice Chuẩn Mỹ (PDF & Ảnh)">
+          🧾 <span>Tạo Invoice</span>
+        </button>
+
+        <div class="left-task-divider" aria-hidden="true"></div>
+
+        <button type="button" class="btn btn-soft-emerald" id="btnOpenFulfillmentHeader" title="Mở sang ứng dụng Simple CRM Vận Hành & CSKH (Đồng bộ 2 chiều tự động khách đã chốt)">
+          🚀 <span>CRM Vận Hành</span>
+        </button>
+
+        <button type="button" class="btn btn-team-manage" id="btnOpenTeamModal" title="Thêm nhân viên Sale mới, xem hiệu suất & chia data hàng loạt">
+          👥 <span>Đội Sale</span>
         </button>
 
         <button type="button" class="btn btn-soft-aqua header-pill-hidden" id="btnOpenRecordingsHubHeader" title="Kho Ghi Âm Cuộc Gọi Chốt Mẫu (RingCentral / VoIP) — Đào tạo Sale mới & Huấn luyện AI">
@@ -133,25 +149,10 @@
           <span class="gallery-count-pill" style="background:rgba(13,148,136,0.18);color:#0F766E;" id="recordingsHeaderCount">0</span>
         </button>
 
-        <button type="button" class="btn btn-team-manage" id="btnOpenTeamModal" title="Thêm nhân viên Sale mới, xem hiệu suất & chia data hàng loạt">
-          👥 <span>Đội Sale</span>
-        </button>
-
-        <button type="button" class="btn btn-push-toggle" id="btnOpenPushModal" title="Cài đặt & Bật Thông báo đẩy nhắc giờ gọi lại khách hàng">
-          <span class="bell-icon" id="pushBellIcon">🔔</span>
-          <span id="pushBtnLabel">Thông báo đẩy</span>
-          <span class="push-status-dot" id="pushStatusDot"></span>
-        </button>
-
         <button type="button" class="btn btn-share-online header-pill-hidden" id="btnOpenShareModal" title="Chia sẻ đường link Online cho người khác cùng truy cập & làm việc đồng bộ">
           🌐 <span>Chia Sẻ Link Online</span>
         </button>
 
-        <div class="left-task-divider" aria-hidden="true"></div>
-
-        <button type="button" class="btn btn-ghost" id="btnOpenAddLead" title="Thêm mới 1 số điện thoại khách hàng">
-          <span>+ Thêm SĐT</span>
-        </button>
         <button type="button" class="btn btn-icon" id="btnOpenDataTools" title="Cài đặt hệ thống, Import / Export & Quản lý dữ liệu">
           ⚙️ <span>Cài đặt</span>
         </button>
@@ -1307,6 +1308,7 @@
             <button type="button" class="btn btn-soft-emerald btn-xs" id="btnProxyManualSync">🔄 Đồng bộ ngay</button>
             <button type="button" class="btn btn-soft-blue btn-xs" id="btnProxyRepName">👤 Đổi tên Sale</button>
             <button type="button" class="btn btn-ghost btn-xs" id="btnProxyVoipSettings">☎️ Chọn Đầu gọi VoIP</button>
+            <button type="button" class="btn btn-ghost btn-xs" id="btnProxyPushSettings">🔔 Cài đặt Thông báo</button>
             <button type="button" class="btn btn-danger-soft btn-xs" id="btnTestSlaOverduePush" title="Kiểm thử ngay giao diện thông báo nổi SLA quá hạn (Hot 24h / Warm 48h), âm báo và Web Push mà không cần chờ đủ 24 tiếng">⚡ Test thử Push Quá Hạn</button>
           </div>
         </div>
@@ -2327,19 +2329,19 @@
   <!-- Scripts -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=20261231sla1"></script>
-  <script src="js/mail-config.js?v=20261231sla1"></script>
+  <script src="js/firebase-config.js?v=20261231order1"></script>
+  <script src="js/mail-config.js?v=20261231order1"></script>
   <script src="js/xlsx.full.min.js"></script>
-  <script src="js/us-area-codes.js?v=20261231sla1"></script>
+  <script src="js/us-area-codes.js?v=20261231order1"></script>
   <script src="js/seed-phones.js"></script>
-  <script src="js/db.js?v=20261231sla1"></script>
-  <script src="js/push-reminder.js?v=20261231sla1"></script>
-  <script src="js/sales-knowledge.js?v=20261231sla1"></script>
-  <script src="js/ai-support.js?v=20261231sla1"></script>
-  <script src="js/fulfillment-bridge.js?v=20261231sla1"></script>
-  <script src="js/sales-report.js?v=20261231sla1"></script>
-  <script src="js/sales-power-tools.js?v=20261231sla1"></script>
-  <script src="js/sla-care-engine.js?v=20261231sla1"></script>
-  <script src="js/app.js?v=20261231sla1"></script>
+  <script src="js/db.js?v=20261231order1"></script>
+  <script src="js/push-reminder.js?v=20261231order1"></script>
+  <script src="js/sales-knowledge.js?v=20261231order1"></script>
+  <script src="js/ai-support.js?v=20261231order1"></script>
+  <script src="js/fulfillment-bridge.js?v=20261231order1"></script>
+  <script src="js/sales-report.js?v=20261231order1"></script>
+  <script src="js/sales-power-tools.js?v=20261231order1"></script>
+  <script src="js/sla-care-engine.js?v=20261231order1"></script>
+  <script src="js/app.js?v=20261231order1"></script>
 </body>
 </html>
