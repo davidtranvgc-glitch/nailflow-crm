@@ -8168,3 +8168,432 @@ html, body {
     justify-items: center;
   }
 }
+
+/* ==========================================================================
+   WIDE LANDSCAPE CLOSED WON MODAL (BẢNG NGANG HÌNH CHỮ NHẬT RỘNG TO RÕ)
+   ========================================================================== */
+.modal-backdrop {
+  z-index: 1100;
+}
+
+#wonModalBackdrop.won-modal-backdrop {
+  padding: 14px 20px;
+  z-index: 1250 !important;
+}
+
+#wonModalBackdrop .modal-card.modal-won-wide {
+  width: min(1240px, 96vw) !important;
+  max-width: 1240px !important;
+  max-height: 94vh !important;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden !important;
+  border-radius: 22px;
+  border: 2px solid #6EE7B7;
+  box-shadow: 0 28px 72px rgba(6, 78, 59, 0.24);
+  background: #FFFFFF;
+}
+
+#wonModalBackdrop .won-header-wide {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  text-align: left;
+  padding: 14px 26px;
+  background: linear-gradient(90deg, #ECFDF5 0%, #F0FDFA 55%, #EFF8FF 100%);
+  border-bottom: 1.5px solid #A7F3D0;
+}
+
+#wonModalBackdrop .won-header-left {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  min-width: 0;
+}
+
+#wonModalBackdrop .won-header-wide .won-badge-icon {
+  margin: 0;
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  font-size: 27px;
+  background: #FFFFFF;
+  border: 2px solid #6EE7B7;
+  box-shadow: 0 6px 16px rgba(16, 185, 129, 0.16);
+  flex-shrink: 0;
+}
+
+#wonModalBackdrop .won-header-titles h2 {
+  margin: 0 0 2px;
+  font-size: 22.5px;
+  font-weight: 900;
+  color: #065F46;
+  line-height: 1.2;
+}
+
+#wonModalBackdrop .won-header-titles p {
+  margin: 0;
+  font-size: 14.8px;
+  font-weight: 600;
+  color: #047857;
+}
+
+#wonModalBackdrop .won-header-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+#wonModalBackdrop .won-sync-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  border: 1.5px solid #A7F3D0;
+  color: #065F46;
+  font-size: 13.8px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+#wonModalBackdrop .won-close-top {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  font-size: 17px;
+  background: #FFFFFF;
+  border: 1.5px solid #CBD5E1;
+  color: #334155;
+}
+#wonModalBackdrop .won-close-top:hover {
+  background: #FEE2E2;
+  border-color: #FCA5A5;
+  color: #B91C1C;
+}
+
+#wonModalBackdrop .won-form-wide {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0 !important;
+  gap: 0 !important;
+}
+
+#wonModalBackdrop .won-landscape-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px 26px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+  gap: 22px;
+  align-items: stretch;
+}
+
+#wonModalBackdrop .won-panel {
+  background: #F8FBFF;
+  border: 1.5px solid #D8ECFC;
+  border-radius: 18px;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  min-width: 0;
+}
+
+#wonModalBackdrop .won-panel-deal {
+  background: #F3FCF8;
+  border-color: #A7F3D0;
+}
+
+#wonModalBackdrop .won-panel-heading {
+  font-size: 15.5px;
+  font-weight: 900;
+  color: #1D39CF;
+  padding-bottom: 9px;
+  border-bottom: 1.5px dashed #CBE4FA;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#wonModalBackdrop .won-panel-heading-deal {
+  color: #065F46;
+  border-bottom-color: #A7F3D0;
+}
+
+#wonModalBackdrop .won-row-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: end;
+}
+
+#wonModalBackdrop .form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+#wonModalBackdrop .form-field label {
+  font-size: 15px !important;
+  font-weight: 800 !important;
+  color: #132C5C;
+  line-height: 1.3;
+}
+
+#wonModalBackdrop .form-field input,
+#wonModalBackdrop .form-field select,
+#wonModalBackdrop .form-field textarea {
+  font-size: 16px !important;
+  font-weight: 600;
+  padding: 10px 14px;
+  min-height: 46px;
+  border-radius: 13px;
+  border: 1.5px solid #C8E2F8;
+  background: #FFFFFF;
+  color: #0F2557;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+#wonModalBackdrop .form-field textarea {
+  min-height: 74px;
+  resize: vertical;
+  line-height: 1.45;
+}
+
+#wonModalBackdrop .won-note-field {
+  flex: 1;
+}
+#wonModalBackdrop .won-note-field textarea {
+  flex: 1;
+}
+
+/* Hộp nhập tiền USD to rõ, tách hẳn ký hiệu $ USD không bao giờ đè chữ */
+#wonModalBackdrop .won-currency-box {
+  display: flex;
+  align-items: stretch;
+  background: #FFFFFF;
+  border: 2px solid #34D399;
+  border-radius: 14px;
+  overflow: hidden;
+  min-height: 52px;
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.08);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+#wonModalBackdrop .won-currency-box:focus-within {
+  border-color: #059669;
+  box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.18);
+}
+
+#wonModalBackdrop .won-currency-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 18px;
+  background: #DCFCE7;
+  border-right: 1.5px solid #86EFAC;
+  color: #065F46;
+  font-size: 17px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  flex-shrink: 0;
+  user-select: none;
+}
+
+#wonModalBackdrop .won-currency-box input#wonValueInput {
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  padding: 0 16px !important;
+  min-height: 48px !important;
+  font-size: 22px !important;
+  font-weight: 900 !important;
+  color: #064E3B !important;
+  background: transparent !important;
+}
+
+/* Dải nút chọn nhanh mức giá USD (6 cột đều đẹp) */
+#wonModalBackdrop .quick-price-chips {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 5px;
+}
+
+#wonModalBackdrop .price-chip {
+  padding: 8px 8px;
+  border-radius: 11px;
+  border: 1.5px solid #86EFAC;
+  background: #FFFFFF;
+  color: #065F46;
+  font-size: 15px;
+  font-weight: 800;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+#wonModalBackdrop .price-chip:hover {
+  background: #D1FAE5;
+  border-color: #10B981;
+  transform: translateY(-1px);
+}
+
+#wonModalBackdrop .price-chip.is-selected {
+  background: linear-gradient(135deg, #10B981, #059669);
+  border-color: #047857;
+  color: #FFFFFF;
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.28);
+}
+
+/* Lưới chọn nhanh Gói dịch vụ 2 cột ngang rộng to rõ */
+#wonModalBackdrop .quick-pkg-chips {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  margin-top: 5px;
+}
+
+#wonModalBackdrop .pkg-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 11px 14px;
+  border-radius: 13px;
+  border: 1.5px solid #86EFAC;
+  background: #FFFFFF;
+  color: #065F46;
+  font-size: 14.6px;
+  font-weight: 800;
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+#wonModalBackdrop .pkg-chip:hover {
+  background: #DCFCE7;
+  border-color: #10B981;
+  transform: translateY(-1px);
+}
+
+#wonModalBackdrop .pkg-chip-name {
+  min-width: 0;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#wonModalBackdrop .pkg-chip-price {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #ECFDF5;
+  border: 1px solid #A7F3D0;
+  color: #047857;
+  font-size: 13.8px;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+
+#wonModalBackdrop .pkg-chip.is-selected {
+  background: linear-gradient(135deg, #059669, #047857);
+  border-color: #065F46;
+  color: #FFFFFF;
+  box-shadow: 0 6px 16px rgba(5, 150, 105, 0.25);
+}
+
+#wonModalBackdrop .pkg-chip.is-selected .pkg-chip-price {
+  background: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.45);
+  color: #FFFFFF;
+}
+
+/* Thanh nút xác nhận cố định bên dưới 1 hàng gọn đẹp không bao giờ bị che khuất */
+#wonModalBackdrop .won-actions-wide {
+  flex-shrink: 0;
+  margin: 0 !important;
+  padding: 13px 26px !important;
+  background: #F8FAFC;
+  border-top: 1.5px solid #DCE8F5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: nowrap;
+}
+
+#wonModalBackdrop .won-footer-hint {
+  font-size: 14.2px;
+  color: #475569;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#wonModalBackdrop .won-footer-hint strong {
+  color: #065F46;
+}
+
+#wonModalBackdrop .won-footer-btns {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+#wonModalBackdrop .won-btn-cancel {
+  min-height: 46px;
+  padding: 0 20px;
+  font-size: 15.5px;
+  font-weight: 800;
+  border-radius: 13px;
+}
+
+#wonModalBackdrop .won-btn-lg {
+  min-height: 48px;
+  padding: 0 24px;
+  font-size: 16px;
+  font-weight: 900;
+  border-radius: 13px;
+}
+
+@media (max-width: 960px) {
+  #wonModalBackdrop .won-landscape-body {
+    grid-template-columns: 1fr;
+    padding: 16px;
+    gap: 16px;
+  }
+  #wonModalBackdrop .won-sync-pill {
+    display: none;
+  }
+  #wonModalBackdrop .quick-price-chips {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  #wonModalBackdrop .quick-pkg-chips {
+    grid-template-columns: 1fr;
+  }
+  #wonModalBackdrop .won-actions-wide {
+    padding: 12px 16px !important;
+  }
+  #wonModalBackdrop .won-footer-hint {
+    display: none;
+  }
+  #wonModalBackdrop .won-footer-btns {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}

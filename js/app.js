@@ -1572,6 +1572,17 @@
   }
 
   // ==================== CLOSED WON CELEBRATION MODAL ====================
+  function syncWonChipHighlights() {
+    const curVal = String(el.wonValueInput ? el.wonValueInput.value : "").trim();
+    const curPkg = String(el.wonPackageInput ? el.wonPackageInput.value : "").trim();
+    document.querySelectorAll("#wonModalBackdrop .price-chip").forEach((chip) => {
+      chip.classList.toggle("is-selected", curVal !== "" && chip.dataset.price === curVal);
+    });
+    document.querySelectorAll("#wonModalBackdrop .pkg-chip").forEach((chip) => {
+      chip.classList.toggle("is-selected", curPkg !== "" && chip.dataset.pkg === curPkg);
+    });
+  }
+
   function openClosedWonModal(lead, opts) {
     state.pendingWonContext = { leadId: lead.id, prevStage: lead.status, opts: opts || {} };
 
@@ -1588,6 +1599,7 @@
       ? el.drawerNoteInput.value.trim()
       : "";
     el.wonNoteInput.value = drawerNote;
+    syncWonChipHighlights();
 
     el.wonModalBackdrop.hidden = false;
     setTimeout(() => el.wonValueInput.focus(), 60);
@@ -4450,8 +4462,20 @@
       state.openInvoiceAfterWon = false;
       cancelClosedWonModal();
     });
+    const btnCloseWonTop = document.getElementById("btnCloseWonTop");
+    if (btnCloseWonTop) {
+      btnCloseWonTop.addEventListener("click", () => {
+        state.openInvoiceAfterWon = false;
+        cancelClosedWonModal();
+      });
+    }
+    el.wonValueInput.addEventListener("input", syncWonChipHighlights);
+    el.wonPackageInput.addEventListener("input", syncWonChipHighlights);
     document.querySelectorAll(".price-chip").forEach((chip) => {
-      chip.addEventListener("click", () => { el.wonValueInput.value = chip.dataset.price; });
+      chip.addEventListener("click", () => {
+        el.wonValueInput.value = chip.dataset.price;
+        syncWonChipHighlights();
+      });
     });
     document.querySelectorAll(".pkg-chip").forEach((chip) => {
       chip.addEventListener("click", () => {
@@ -4459,6 +4483,7 @@
         if (chip.dataset.price) {
           el.wonValueInput.value = chip.dataset.price;
         }
+        syncWonChipHighlights();
       });
     });
 

@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=20261230e" />
+  <link rel="stylesheet" href="css/styles.css?v=20261230h" />
 </head>
 <body>
   <!-- Màn hình khởi tạo IndexedDB lần đầu -->
@@ -826,87 +826,125 @@
     </div>
   </div>
 
-  <!-- MODAL CHÚC MỪNG CHỐT ĐƠN THÀNH CÔNG (CLOSED WON 🎉) -->
-  <div id="wonModalBackdrop" class="modal-backdrop" hidden>
-    <div class="modal-card modal-won" role="dialog" aria-modal="true" aria-labelledby="wonModalTitle">
-      <div class="confetti-strip" aria-hidden="true">
-        <span>✨</span><span>🎉</span><span>💎</span><span>💅</span><span>🌟</span><span>🥳</span>
+  <!-- MODAL CHÚC MỪNG CHỐT ĐƠN THÀNH CÔNG (CLOSED WON 🎉 — BẢNG NGANG RỘNG TO RÕ) -->
+  <div id="wonModalBackdrop" class="modal-backdrop won-modal-backdrop" hidden>
+    <div class="modal-card modal-won modal-won-wide" role="dialog" aria-modal="true" aria-labelledby="wonModalTitle">
+      <div class="won-header won-header-wide">
+        <div class="won-header-left">
+          <div class="won-badge-icon">🎉</div>
+          <div class="won-header-titles">
+            <h2 id="wonModalTitle">Chúc Mừng Chốt Đơn Thành Công!</h2>
+            <p id="wonModalSubtitle">Tuyệt vời! Hãy lưu lại Giá trị hợp đồng &amp; Gói dịch vụ đã chốt cho khách hàng này.</p>
+          </div>
+        </div>
+        <div class="won-header-right">
+          <span class="won-sync-pill" aria-hidden="true">✨ Closed Won • Tự động bàn giao Vận Hành</span>
+          <button type="button" class="drawer-close won-close-top" id="btnCloseWonTop" title="Đóng bảng">✕</button>
+        </div>
       </div>
-      <div class="won-header">
-        <div class="won-badge-icon">🎉</div>
-        <h2 id="wonModalTitle">Chúc Mừng Chốt Đơn Thành Công!</h2>
-        <p id="wonModalSubtitle">Tuyệt vời! Hãy lưu lại Giá trị hợp đồng &amp; Gói dịch vụ đã chốt cho khách hàng này.</p>
-      </div>
 
-      <form id="wonForm" class="modal-form">
-        <div class="form-row-2">
-          <div class="form-field">
-            <label for="wonSalonInput">Tên tiệm Nail</label>
-            <input type="text" id="wonSalonInput" placeholder="VD: Royal Nails & Spa" />
+      <form id="wonForm" class="modal-form won-form-wide">
+        <div class="won-landscape-body">
+          <!-- CỘT TRÁI: THÔNG TIN TIỆM NAIL & BÀN GIAO VẬN HÀNH -->
+          <div class="won-panel won-panel-customer">
+            <div class="won-panel-heading">🏪 Thông Tin Tiệm Nail &amp; Bàn Giao Vận Hành</div>
+
+            <div class="form-row-2 won-row-2">
+              <div class="form-field">
+                <label for="wonSalonInput">Tên tiệm Nail</label>
+                <input type="text" id="wonSalonInput" placeholder="VD: Royal Nails &amp; Spa" />
+              </div>
+              <div class="form-field">
+                <label for="wonOwnerInput">Tên chủ tiệm</label>
+                <input type="text" id="wonOwnerInput" placeholder="VD: Chị Mai / Anh Phúc" />
+              </div>
+            </div>
+
+            <div class="form-field">
+              <label for="wonEmailInput">✉️ Email khách hàng (nhận hợp đồng / hóa đơn)</label>
+              <input type="email" id="wonEmailInput" placeholder="VD: royalnails.owner@gmail.com" />
+            </div>
+
+            <div class="form-row-2 won-row-2">
+              <div class="form-field">
+                <label for="wonPaymentStatusSelect">💳 Trạng thái thanh toán</label>
+                <select id="wonPaymentStatusSelect">
+                  <option value="Đã thanh toán">✓ Đã thanh toán</option>
+                  <option value="Chờ thanh toán">⏳ Chờ thanh toán</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="wonMapsUrlInput">📍 Link Google Maps tiệm</label>
+                <input type="url" id="wonMapsUrlInput" placeholder="https://maps.google.com/... (tùy chọn)" />
+              </div>
+            </div>
+
+            <div class="form-field won-note-field">
+              <label for="wonNoteInput">📝 Ghi chú bàn giao Vận Hành (tự gộp lịch sử gọi &amp; thẻ khách)</label>
+              <textarea id="wonNoteInput" rows="2" placeholder="VD: Khách chuyển Zelle, hẹn thứ 3 triển khai..."></textarea>
+            </div>
           </div>
-          <div class="form-field">
-            <label for="wonOwnerInput">Tên chủ tiệm</label>
-            <input type="text" id="wonOwnerInput" placeholder="VD: Chị Mai / Anh Phúc" />
+
+          <!-- CỘT PHẢI: GIÁ TRỊ HỢP ĐỒNG & GÓI DỊCH VỤ ĐÃ CHỐT -->
+          <div class="won-panel won-panel-deal">
+            <div class="won-panel-heading won-panel-heading-deal">💎 Giá Trị Hợp Đồng &amp; Gói Dịch Vụ Đã Chốt</div>
+
+            <div class="form-field">
+              <label for="wonValueInput">💰 Giá trị hợp đồng (USD)</label>
+              <div class="won-currency-box">
+                <span class="won-currency-tag">$ USD</span>
+                <input type="number" id="wonValueInput" min="0" step="1" placeholder="Nhập giá trị (VD: 749)" required />
+              </div>
+              <div class="quick-price-chips">
+                <button type="button" class="price-chip" data-price="149">$149</button>
+                <button type="button" class="price-chip" data-price="279">$279</button>
+                <button type="button" class="price-chip" data-price="397">$397</button>
+                <button type="button" class="price-chip" data-price="499">$499</button>
+                <button type="button" class="price-chip" data-price="749">$749</button>
+                <button type="button" class="price-chip" data-price="1399">$1,399</button>
+              </div>
+            </div>
+
+            <div class="form-field">
+              <label for="wonPackageInput">📦 Gói dịch vụ / Sản phẩm đã chốt (Simple Marketing US)</label>
+              <input type="text" id="wonPackageInput" placeholder="Chọn nhanh gói dịch vụ bên dưới hoặc tự nhập..." required />
+              <div class="quick-pkg-chips">
+                <button type="button" class="pkg-chip" data-pkg="Nail Salon Solution - 3 Months Package" data-price="397">
+                  <span class="pkg-chip-name">Gói 3 Tháng</span>
+                  <span class="pkg-chip-price">$397</span>
+                </button>
+                <button type="button" class="pkg-chip" data-pkg="Nail Salon Solution - 6 Months Package" data-price="749">
+                  <span class="pkg-chip-name">Gói 6 Tháng + Ello POS</span>
+                  <span class="pkg-chip-price">$749</span>
+                </button>
+                <button type="button" class="pkg-chip" data-pkg="Nail Salon Solution - 12 Months Package" data-price="1399">
+                  <span class="pkg-chip-name">Gói 12 Tháng + Ello POS</span>
+                  <span class="pkg-chip-price">$1,399</span>
+                </button>
+                <button type="button" class="pkg-chip" data-pkg="Google Business Review Growth - 50 Reviews" data-price="149">
+                  <span class="pkg-chip-name">50 Google Reviews</span>
+                  <span class="pkg-chip-price">$149</span>
+                </button>
+                <button type="button" class="pkg-chip" data-pkg="Google Business Review Growth - 100 Reviews" data-price="279">
+                  <span class="pkg-chip-name">100 Google Reviews</span>
+                  <span class="pkg-chip-price">$279</span>
+                </button>
+                <button type="button" class="pkg-chip" data-pkg="Custom Website Design & Local SEO Setup" data-price="499">
+                  <span class="pkg-chip-name">Website &amp; Local SEO</span>
+                  <span class="pkg-chip-price">$499</span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 
-        <div class="form-field">
-          <label for="wonEmailInput">✉️ Email khách hàng (nhận hợp đồng / hóa đơn)</label>
-          <input type="email" id="wonEmailInput" placeholder="VD: royalnails.owner@gmail.com" />
-        </div>
-
-        <div class="form-field">
-          <label for="wonValueInput">💰 Giá trị hợp đồng (USD)</label>
-          <div class="currency-input-wrap">
-            <span class="currency-prefix">$</span>
-            <input type="number" id="wonValueInput" min="0" step="1" placeholder="VD: 749" required />
+        <div class="modal-actions won-actions-wide">
+          <div class="won-footer-hint">🚀 Tự động lưu vào <strong>Trang 6</strong> &amp; chuyển sang <strong>Cột 1 CRM Nội Bộ</strong></div>
+          <div class="won-footer-btns">
+            <button type="button" class="btn btn-ghost won-btn-cancel" id="btnCancelWon">Hủy bỏ</button>
+            <button type="button" class="btn btn-won-invoice won-btn-lg" id="btnWonAndInvoice">🧾 Chốt &amp; Tạo Invoice</button>
+            <button type="submit" class="btn btn-won-confirm won-btn-lg">🎉 Xác Nhận Chốt Đơn</button>
           </div>
-          <div class="quick-price-chips">
-            <button type="button" class="price-chip" data-price="149">$149</button>
-            <button type="button" class="price-chip" data-price="279">$279</button>
-            <button type="button" class="price-chip" data-price="397">$397</button>
-            <button type="button" class="price-chip" data-price="499">$499</button>
-            <button type="button" class="price-chip" data-price="749">$749</button>
-            <button type="button" class="price-chip" data-price="1399">$1,399</button>
-          </div>
-        </div>
-
-        <div class="form-field">
-          <label for="wonPackageInput">📦 Gói dịch vụ / Sản phẩm đã chốt (Simple Marketing US)</label>
-          <input type="text" id="wonPackageInput" placeholder="Chọn gói dịch vụ bên dưới hoặc tự nhập..." required />
-          <div class="quick-pkg-chips">
-            <button type="button" class="pkg-chip" data-pkg="Nail Salon Solution - 3 Months Package" data-price="397">Gói 3 Tháng ($397)</button>
-            <button type="button" class="pkg-chip" data-pkg="Nail Salon Solution - 6 Months Package" data-price="749">Gói 6 Tháng + Ello POS ($749)</button>
-            <button type="button" class="pkg-chip" data-pkg="Nail Salon Solution - 12 Months Package" data-price="1399">Gói 12 Tháng + Ello POS ($1,399)</button>
-            <button type="button" class="pkg-chip" data-pkg="Google Business Review Growth - 50 Reviews" data-price="149">50 Google Reviews ($149)</button>
-            <button type="button" class="pkg-chip" data-pkg="Google Business Review Growth - 100 Reviews" data-price="279">100 Google Reviews ($279)</button>
-            <button type="button" class="pkg-chip" data-pkg="Custom Website Design & Local SEO Setup" data-price="499">Website &amp; Local SEO ($499)</button>
-          </div>
-        </div>
-
-        <div class="form-row-2">
-          <div class="form-field">
-            <label for="wonPaymentStatusSelect">💳 Trạng thái thanh toán (Bàn giao Vận Hành)</label>
-            <select id="wonPaymentStatusSelect">
-              <option value="Đã thanh toán">✓ Đã thanh toán</option>
-              <option value="Chờ thanh toán">⏳ Chờ thanh toán</option>
-            </select>
-          </div>
-          <div class="form-field">
-            <label for="wonMapsUrlInput">📍 Link Google Maps tiệm (Tùy chọn)</label>
-            <input type="url" id="wonMapsUrlInput" placeholder="https://maps.google.com/..." />
-          </div>
-        </div>
-
-        <div class="form-field">
-          <label for="wonNoteInput">📝 Ghi chú bàn giao Vận Hành (Tự gộp kèm lịch sử gọi &amp; thẻ tính cách khách)</label>
-          <textarea id="wonNoteInput" rows="2" placeholder="VD: Khách chuyển Zelle, hẹn thứ 3 triển khai..."></textarea>
-        </div>
-
-        <div class="modal-actions">
-          <button type="button" class="btn btn-ghost" id="btnCancelWon">Hủy bỏ</button>
-          <button type="button" class="btn btn-won-invoice" id="btnWonAndInvoice">🧾 Chốt &amp; Tạo Invoice</button>
-          <button type="submit" class="btn btn-won-confirm">🎉 Xác Nhận Chốt Đơn</button>
         </div>
       </form>
     </div>
@@ -2004,16 +2042,16 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
   <script src="js/firebase-config.js"></script>
-  <script src="js/mail-config.js?v=20261230e"></script>
+  <script src="js/mail-config.js?v=20261230h"></script>
   <script src="js/xlsx.full.min.js"></script>
   <script src="js/us-area-codes.js"></script>
   <script src="js/seed-phones.js"></script>
-  <script src="js/db.js?v=20261230e"></script>
+  <script src="js/db.js?v=20261230h"></script>
   <script src="js/push-reminder.js"></script>
-  <script src="js/sales-knowledge.js?v=20261230e"></script>
-  <script src="js/ai-support.js?v=20261230e"></script>
-  <script src="js/fulfillment-bridge.js?v=20261230e"></script>
-  <script src="js/sales-report.js?v=20261230e"></script>
-  <script src="js/app.js?v=20261230e"></script>
+  <script src="js/sales-knowledge.js?v=20261230h"></script>
+  <script src="js/ai-support.js?v=20261230h"></script>
+  <script src="js/fulfillment-bridge.js?v=20261230h"></script>
+  <script src="js/sales-report.js?v=20261230h"></script>
+  <script src="js/app.js?v=20261230h"></script>
 </body>
 </html>
