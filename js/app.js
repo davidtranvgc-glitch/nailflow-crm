@@ -4970,7 +4970,10 @@
     });
 
     // Import Modal
-    el.btnOpenImport.addEventListener("click", () => { el.importModalBackdrop.hidden = false; });
+    el.btnOpenImport.addEventListener("click", () => {
+      if (el.dataToolsModalBackdrop) el.dataToolsModalBackdrop.hidden = true;
+      el.importModalBackdrop.hidden = false;
+    });
     const closeImport = () => { el.importModalBackdrop.hidden = true; };
     el.btnCloseImport.addEventListener("click", closeImport);
     el.btnCancelImport.addEventListener("click", closeImport);
@@ -5001,7 +5004,10 @@
     el.btnConfirmImport.addEventListener("click", executeImportConfirmed);
 
     // Export Modal
-    el.btnOpenExport.addEventListener("click", openExportModal);
+    el.btnOpenExport.addEventListener("click", () => {
+      if (el.dataToolsModalBackdrop) el.dataToolsModalBackdrop.hidden = true;
+      openExportModal();
+    });
     el.btnCloseExport.addEventListener("click", () => { el.exportModalBackdrop.hidden = true; });
     el.btnCancelExport.addEventListener("click", () => { el.exportModalBackdrop.hidden = true; });
     el.btnDoExportCSV.addEventListener("click", exportToCSV);

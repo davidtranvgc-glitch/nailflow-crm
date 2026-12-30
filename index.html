@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=20261231leftbar1" />
+  <link rel="stylesheet" href="css/styles.css?v=20261231leftbar2" />
 </head>
 <body>
   <!-- Màn hình khởi tạo IndexedDB lần đầu -->
@@ -128,7 +128,7 @@
           💬 <span>Mẫu SMS 1-Chạm</span>
         </button>
 
-        <button type="button" class="btn btn-soft-aqua" id="btnOpenRecordingsHubHeader" title="Kho Ghi Âm Cuộc Gọi Chốt Mẫu (RingCentral / VoIP) — Đào tạo Sale mới & Huấn luyện AI">
+        <button type="button" class="btn btn-soft-aqua header-pill-hidden" id="btnOpenRecordingsHubHeader" title="Kho Ghi Âm Cuộc Gọi Chốt Mẫu (RingCentral / VoIP) — Đào tạo Sale mới & Huấn luyện AI">
           🎧 <span>Ghi Âm Mẫu</span>
           <span class="gallery-count-pill" style="background:rgba(13,148,136,0.18);color:#0F766E;" id="recordingsHeaderCount">0</span>
         </button>
@@ -143,7 +143,7 @@
           <span class="push-status-dot" id="pushStatusDot"></span>
         </button>
 
-        <button type="button" class="btn btn-share-online" id="btnOpenShareModal" title="Chia sẻ đường link Online cho người khác cùng truy cập & làm việc đồng bộ">
+        <button type="button" class="btn btn-share-online header-pill-hidden" id="btnOpenShareModal" title="Chia sẻ đường link Online cho người khác cùng truy cập & làm việc đồng bộ">
           🌐 <span>Chia Sẻ Link Online</span>
         </button>
 
@@ -152,13 +152,7 @@
         <button type="button" class="btn btn-ghost" id="btnOpenAddLead" title="Thêm mới 1 số điện thoại khách hàng">
           <span>+ Thêm SĐT</span>
         </button>
-        <button type="button" class="btn btn-soft-blue" id="btnOpenImport" title="Nhập thêm file CSV hoặc Excel (.xlsx, .xls, .csv)">
-          <span>📥 Import</span>
-        </button>
-        <button type="button" class="btn btn-soft-emerald" id="btnOpenExport" title="Xuất sao lưu toàn bộ dữ liệu ra Excel (.xlsx) hoặc CSV">
-          <span>📤 Export</span>
-        </button>
-        <button type="button" class="btn btn-icon" id="btnOpenDataTools" title="Quản lý dữ liệu & Cài đặt hệ thống">
+        <button type="button" class="btn btn-icon" id="btnOpenDataTools" title="Cài đặt hệ thống, Import / Export & Quản lý dữ liệu">
           ⚙️ <span>Cài đặt</span>
         </button>
       </div>
@@ -1283,12 +1277,27 @@
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="dataToolsTitle">
       <div class="modal-header">
         <div>
-          <h2 id="dataToolsTitle">⚙️ Quản Lý Kho Dữ Liệu CRM</h2>
-          <p class="modal-sub">Dữ liệu được lưu bền vững trong IndexedDB và đồng bộ trực tuyến khi bật chế độ Online.</p>
+          <h2 id="dataToolsTitle">⚙️ Cài Đặt &amp; Quản Lý Kho Dữ Liệu CRM</h2>
+          <p class="modal-sub">Nhập / xuất danh sách SĐT (Import / Export), tùy chỉnh hệ thống và quản lý bản sao lưu hàng ngày.</p>
         </div>
         <button type="button" class="drawer-close" id="btnCloseDataTools">✕</button>
       </div>
       <div class="modal-body data-tools-list">
+        <div class="tool-item" style="flex-wrap:wrap;gap:12px;">
+          <div>
+            <strong>📂 Nhập &amp; Xuất Dữ Liệu Khách Hàng (Import / Export)</strong>
+            <p>Nhập thêm danh sách số điện thoại mới từ file Excel / CSV hoặc xuất sao lưu toàn bộ dữ liệu ra máy tính.</p>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            <button type="button" class="btn btn-soft-blue" id="btnOpenImport" title="Nhập thêm file CSV hoặc Excel (.xlsx, .xls, .csv)">
+              <span>📥 Import</span>
+            </button>
+            <button type="button" class="btn btn-soft-emerald" id="btnOpenExport" title="Xuất sao lưu toàn bộ dữ liệu ra Excel (.xlsx) hoặc CSV">
+              <span>📤 Export</span>
+            </button>
+          </div>
+        </div>
+
         <div class="tool-item" style="flex-wrap:wrap;gap:10px;">
           <div>
             <strong>⚡ Tiện ích chạy ngầm (Đồng bộ Realtime • Auto-save 10s • Sale • Đầu gọi VoIP)</strong>
@@ -2317,18 +2326,18 @@
   <!-- Scripts -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=20261231leftbar1"></script>
-  <script src="js/mail-config.js?v=20261231leftbar1"></script>
+  <script src="js/firebase-config.js?v=20261231leftbar2"></script>
+  <script src="js/mail-config.js?v=20261231leftbar2"></script>
   <script src="js/xlsx.full.min.js"></script>
-  <script src="js/us-area-codes.js?v=20261231leftbar1"></script>
+  <script src="js/us-area-codes.js?v=20261231leftbar2"></script>
   <script src="js/seed-phones.js"></script>
-  <script src="js/db.js?v=20261231leftbar1"></script>
-  <script src="js/push-reminder.js?v=20261231leftbar1"></script>
-  <script src="js/sales-knowledge.js?v=20261231leftbar1"></script>
-  <script src="js/ai-support.js?v=20261231leftbar1"></script>
-  <script src="js/fulfillment-bridge.js?v=20261231leftbar1"></script>
-  <script src="js/sales-report.js?v=20261231leftbar1"></script>
-  <script src="js/sales-power-tools.js?v=20261231leftbar1"></script>
-  <script src="js/app.js?v=20261231leftbar1"></script>
+  <script src="js/db.js?v=20261231leftbar2"></script>
+  <script src="js/push-reminder.js?v=20261231leftbar2"></script>
+  <script src="js/sales-knowledge.js?v=20261231leftbar2"></script>
+  <script src="js/ai-support.js?v=20261231leftbar2"></script>
+  <script src="js/fulfillment-bridge.js?v=20261231leftbar2"></script>
+  <script src="js/sales-report.js?v=20261231leftbar2"></script>
+  <script src="js/sales-power-tools.js?v=20261231leftbar2"></script>
+  <script src="js/app.js?v=20261231leftbar2"></script>
 </body>
 </html>

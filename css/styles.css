@@ -9424,10 +9424,13 @@ html, body {
    - Ẩn hiển thị Đồng bộ, Auto-save 10s, Tên Sale (Leon) & Đầu gọi nhưng giữ 100% tính năng hoạt động
    ========================================================================== */
 .header-pill-hidden,
+.left-task-sidebar .header-actions .btn.header-pill-hidden,
 #btnTopQuickSyncReload.header-pill-hidden,
 #autoSaveStatusPill.header-pill-hidden,
 #btnRepName.header-pill-hidden,
-#btnOpenVoipSettings.header-pill-hidden {
+#btnOpenVoipSettings.header-pill-hidden,
+#btnOpenRecordingsHubHeader.header-pill-hidden,
+#btnOpenShareModal.header-pill-hidden {
   display: none !important;
 }
 
