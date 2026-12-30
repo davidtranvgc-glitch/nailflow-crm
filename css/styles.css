@@ -8181,9 +8181,10 @@ html, body {
   z-index: 1250 !important;
 }
 
+#wonModalBackdrop .modal-card.modal-won,
 #wonModalBackdrop .modal-card.modal-won-wide {
-  width: min(1240px, 96vw) !important;
-  max-width: 1240px !important;
+  width: min(1260px, 96vw) !important;
+  max-width: 1260px !important;
   max-height: 94vh !important;
   display: flex;
   flex-direction: column;
@@ -8192,6 +8193,10 @@ html, body {
   border: 2px solid #6EE7B7;
   box-shadow: 0 28px 72px rgba(6, 78, 59, 0.24);
   background: #FFFFFF;
+}
+
+#wonModalBackdrop .confetti-strip {
+  display: none !important;
 }
 
 #wonModalBackdrop .won-header-wide {
@@ -8571,7 +8576,7 @@ html, body {
   border-radius: 13px;
 }
 
-@media (max-width: 960px) {
+@media (max-width: 720px) {
   #wonModalBackdrop .won-landscape-body {
     grid-template-columns: 1fr;
     padding: 16px;

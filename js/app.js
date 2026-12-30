@@ -1595,6 +1595,11 @@
     el.wonValueInput.value = lead.dealValue > 0 ? String(lead.dealValue) : "";
     el.wonPackageInput.value = lead.dealPackage || "";
 
+    const paySelectEl = document.getElementById("wonPaymentStatusSelect");
+    if (paySelectEl) paySelectEl.value = lead.paymentStatus || "Đã thanh toán";
+    const mapsInputEl = document.getElementById("wonMapsUrlInput");
+    if (mapsInputEl) mapsInputEl.value = lead.googleMapsUrl || "";
+
     const drawerNote = state.activeDrawerLeadId === lead.id && el.drawerNoteInput
       ? el.drawerNoteInput.value.trim()
       : "";

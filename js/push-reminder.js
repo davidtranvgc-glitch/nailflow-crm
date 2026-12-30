@@ -283,14 +283,14 @@
     }
     playReminderChime();
     const fakeLead = sampleLead || {
-      id: "DEMO_01",
-      orderIndex: 1,
-      phone: "7145550101",
-      _formattedPhone: "(714) 555-0101",
-      salonName: "Luxury Bolsa Nails & Spa",
-      ownerName: "Chị Hương (Tracy)",
-      email: "tracy.bolsanails@gmail.com",
-      callLogs: [{ note: "Đây là thông báo đẩy kiểm thử — Hệ thống nhắc lịch gọi lại đang hoạt động tốt!" }]
+      id: "__SYS_NOTIFY_CHECK__",
+      orderIndex: 0,
+      phone: "",
+      _formattedPhone: "Hệ thống Nhắc hẹn",
+      salonName: "Kiểm tra Chuông Thông Báo",
+      ownerName: "Simple CRM",
+      email: "",
+      callLogs: [{ note: "Thông báo đẩy & âm báo nhắc lịch hẹn gọi lại đang hoạt động tốt!" }]
     };
 
     const now = new Date();

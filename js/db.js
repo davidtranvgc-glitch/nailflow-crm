@@ -541,13 +541,17 @@
     if (!l) return false;
     const idStr = String(l.id || "");
     const salonStr = String(l.salonName || "");
-    const phoneStr = String(l.phone || "");
+    const phoneStr = String(l.phone || "").replace(/\D/g, "");
     return Boolean(
       l.isDemo ||
+      l.isSampleData ||
       idStr.startsWith("DEMO_") ||
+      idStr.startsWith("sample_salon_") ||
+      idStr.startsWith("client_seed_") ||
+      idStr.startsWith("CC-LIVE-") ||
       /\[MẪU\]/i.test(salonStr) ||
       /Sync Test/i.test(salonStr) ||
-      /^\d{3}55501(0\d|1[0-2])$/.test(phoneStr)
+      /^\d{3}55501\d{2}$/.test(phoneStr)
     );
   }
 
@@ -1358,11 +1362,11 @@
       await setMeta("migrated_leon_sully_v1", true);
       existing = toInsert;
     } else if (existing && existing.length > 0) {
-      // Tự động quét và xóa vĩnh viễn mọi bản ghi Demo / Ảo còn tồn đọng trong IndexedDB trình duyệt
+      // Tự động quét và xóa vĩnh viễn mọi bản ghi Demo / Ảo còn tồn đọng trong IndexedDB & đẩy lệnh xóa lên Server
       const lingeringDemoIds = existing.filter(isDemoOrVirtualLead).map((d) => d.id);
       if (lingeringDemoIds.length > 0) {
         await deleteLeadsByIdsLocalOnly(lingeringDemoIds);
-        clearDirtyIds(lingeringDemoIds, []);
+        markDirtyIds([], lingeringDemoIds);
         existing = existing.filter((d) => !isDemoOrVirtualLead(d));
       }
       await setMeta("include_demo", false);
