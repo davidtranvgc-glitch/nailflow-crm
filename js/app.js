@@ -657,6 +657,9 @@
     if (window.SimpleCRMSalesReport && typeof window.SimpleCRMSalesReport.refreshIfOpen === "function") {
       window.SimpleCRMSalesReport.refreshIfOpen();
     }
+    if (window.SimpleCRMSalesIntelHub) {
+      window.SimpleCRMSalesIntelHub.onDataChanged();
+    }
   }
 
   function populateDynamicFilterOptions() {
@@ -1142,6 +1145,9 @@
       if (window.SimpleCRMRingCentralAIRecorder) {
         metaBadges += window.SimpleCRMRingCentralAIRecorder.renderLeadScoreBadgeHtml(l);
       }
+      if (window.SimpleCRMSalesIntelHub) {
+        metaBadges += window.SimpleCRMSalesIntelHub.renderRowIntelBadgesHtml(l);
+      }
       metaBadges += `<span class="call-count-mini ${l.callCount > 0 ? "called" : ""}">📞 ${l.callCount} lần</span>`;
 
       if (Array.isArray(l.tags) && l.tags.length > 0) {
@@ -1227,6 +1233,9 @@
                 <button type="button" class="ot-btn ot-sms" data-action="quick-sms" data-id="${escapeHtml(l.id)}" title="Mở Bộ Mẫu Tin Nhắn SMS / Zalo 1-Chạm tự điền Tên tiệm & Chủ tiệm kèm Kho Ảnh">
                   💬 SMS
                 </button>
+                <a href="${l.dnc_or_invalid ? "#" : "rcapp://r/sms?number=%2B1" + escapeHtml(l.phone)}" class="ot-btn ot-rc-sms ${l.dnc_or_invalid ? "is-dnc-btn" : ""}" data-action="rc-sms-direct" data-id="${escapeHtml(l.id)}" title="Nhắn tin SMS trực tiếp cho khách này qua ứng dụng RingCentral (+1${escapeHtml(l.phone)})">
+                  🟠 RC
+                </a>
               </div>
             </div>
           </td>
@@ -1703,6 +1712,9 @@
       : "";
     el.wonNoteInput.value = drawerNote;
     syncWonChipHighlights();
+    if (window.SimpleCRMSalesIntelHub) {
+      window.SimpleCRMSalesIntelHub.prepareWonModalCommissionBox(lead);
+    }
 
     el.wonModalBackdrop.hidden = false;
     setTimeout(() => el.wonValueInput.focus(), 60);
@@ -1757,6 +1769,12 @@
         handoverNote: extraNote
       }
     });
+
+    if (window.SimpleCRMSalesIntelHub) {
+      window.SimpleCRMSalesIntelHub.applyPendingWonCommissionOverride(lead);
+      await window.NailCRMDB.putLead(lead);
+      window.SimpleCRMSalesIntelHub.onDataChanged();
+    }
 
     if (window.NailFulfillmentBridge) {
       window.NailFulfillmentBridge.pushClosedWonDeal(lead, {
@@ -2372,7 +2390,7 @@
           ? `<button type="button" class="btn btn-soft-blue btn-xs" data-reply-email="${escapeHtml(replyAddr)}" data-reply-subj="${escapeHtml(em.subject || "")}">↩ Trả lời</button>`
           : "";
         return `
-          <div class="mailbox-item ${!em.seen && !isSent ? "is-unread" : ""}">
+          <div class="mailbox-item ${!em.seen && !isSent ? "is-unread" : ""}" data-mail-seq="${escapeHtml(String(em.seq || ""))}" data-mail-folder="${escapeHtml(folderName)}">
             <div class="mailbox-item-main">
               <div class="mailbox-subj">${!em.seen && !isSent ? "🔵 " : ""}${escapeHtml(em.subject)}</div>
               <div class="mailbox-meta">
@@ -2617,8 +2635,13 @@
     el.mailSendStatusMsg.textContent = "⏳ Đang kết nối SSL tới smtp.hostinger.com và gửi thư kèm tài liệu đính kèm...";
 
     try {
+      const activeMailLead = state.mailActiveLeadId && state.leadMap.has(state.mailActiveLeadId)
+        ? state.leadMap.get(state.mailActiveLeadId)
+        : null;
       const reqBody = {
         by: window.NailCRMDB.getRepName(),
+        leadId: activeMailLead ? activeMailLead.id : "",
+        salonName: activeMailLead ? (activeMailLead.salonName || activeMailLead._formattedPhone || "") : "",
         to: toVal,
         cc: (el.mailCcInput.value || "").trim(),
         bcc: (el.mailBccInput.value || "").trim(),
@@ -2660,6 +2683,18 @@
         const sentSyncNote = data.savedToSent ? " (Đã lưu bản sao vào mục Sent trên Hostinger)" : "";
         el.mailSendStatusMsg.className = "mail-status-banner";
         el.mailSendStatusMsg.textContent = `✅ Đã gửi Email thành công từ ${data.fromEmail || "info@simplemarketingus.com"} tới ${toVal}!${sentSyncNote}`;
+
+        if (window.SimpleCRMSalesIntelHub && window.SimpleCRMSalesIntelHub.registerSentEmailLocal) {
+          window.SimpleCRMSalesIntelHub.registerSentEmailLocal({
+            serverTracked: Boolean(data.trackId),
+            trackId: data.trackId || "",
+            leadId: reqBody.leadId,
+            salonName: reqBody.salonName,
+            to: toVal,
+            subject: subjectVal,
+            by: reqBody.by
+          });
+        }
 
         // Đồng bộ ngược lại Email & ghi nhận vào Timeline khách hàng trong CRM
         if (state.mailActiveLeadId && state.leadMap.has(state.mailActiveLeadId)) {
@@ -3015,6 +3050,10 @@
     }
     if (window.SimpleCRMRingCentralAIRecorder) {
       window.SimpleCRMRingCentralAIRecorder.renderDrawerAiRecorderSection(lead);
+    }
+    if (window.SimpleCRMSalesIntelHub) {
+      window.SimpleCRMSalesIntelHub.renderDrawerRiskAndEmailBanner(lead);
+      window.SimpleCRMSalesIntelHub.renderDrawerWonCommissionLine(lead);
     }
   }
 
@@ -4415,6 +4454,16 @@
         e.preventDefault();
         if (window.SimpleCRMSalesPowerTools) {
           window.SimpleCRMSalesPowerTools.openQuickSmsModal(actionEl.dataset.id);
+        }
+      } else if (action === "rc-sms-direct") {
+        const targetLead = state.leadMap.get(actionEl.dataset.id);
+        if (targetLead && targetLead.dnc_or_invalid) {
+          e.preventDefault();
+          showSimpleToast("🚫 Số này đã bị KHÓA (Cờ Đỏ DNC / Số hỏng)!");
+          return;
+        }
+        if (targetLead && window.SimpleCRMSalesPowerTools) {
+          window.SimpleCRMSalesPowerTools.launchRingCentralSmsDirect(targetLead, "", e);
         }
       } else if (action === "open-drawer" || action === "open-sla-care") {
         openCallDrawer(actionEl.dataset.id);
@@ -6023,6 +6072,62 @@
             await window.NailCRMDB.putLead(lead);
             refreshDashboardAndTabs([lead.status, "follow"]);
             applyFiltersAndRender();
+            if (state.activeDrawerLeadId === lead.id) {
+              renderDrawerContent();
+            }
+          }
+        });
+      }
+
+      // Khởi tạo Trung tâm Email 2 Chiều & Theo dõi Mở thư, Radar Cứu Đơn AI & Bộ Đếm Hoa Hồng Sửa Tay
+      if (window.SimpleCRMSalesIntelHub) {
+        window.SimpleCRMSalesIntelHub.init({
+          getAllLeads: () => state.allLeads,
+          getLeadById: (id) => state.leadMap.get(id) || null,
+          getActiveDrawerLeadId: () => state.activeDrawerLeadId,
+          getRepName: () => window.NailCRMDB.getRepName(),
+          getSalesTeam: () => getMergedSalesTeam(),
+          toast: (msg) => showSimpleToast(msg),
+          openCallDrawer: (id) => openCallDrawer(id),
+          openHostingerMail: (leadId) => openHostingerMailModal({ leadId }),
+          rerenderTable: () => renderTablePage(),
+          appendQuickLog: async (leadId, noteText, isSystemOnly) => {
+            const lead = state.leadMap.get(leadId);
+            if (!lead || !noteText) return;
+            const nowIso = new Date().toISOString();
+            const repName = window.NailCRMDB.getRepName();
+            if (!Array.isArray(lead.callLogs)) lead.callLogs = [];
+            lead.callLogs.unshift({
+              id: `log_intel_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+              at: nowIso,
+              by: repName,
+              note: noteText,
+              tags: Array.isArray(lead.tags) ? [...lead.tags] : [],
+              stageTo: lead.status,
+              isSystemOnly: Boolean(isSystemOnly)
+            });
+            if (!isSystemOnly && (lead.status === "hot" || lead.status === "warm")) {
+              lead.lastCaredAt = Date.now();
+            }
+            lead.updatedAt = nowIso;
+            lead.updatedBy = repName;
+            enrichLeadRuntime(lead);
+            await window.NailCRMDB.putLead(lead);
+            refreshDashboardAndTabs([lead.status, "follow"]);
+            renderTablePage();
+            if (state.activeDrawerLeadId === lead.id) {
+              renderDrawerContent();
+            }
+            if (window.SimpleCRMSlaEngine) {
+              window.SimpleCRMSlaEngine.onLeadsChanged();
+            }
+          },
+          persistLead: async (lead) => {
+            if (!lead) return;
+            enrichLeadRuntime(lead);
+            await window.NailCRMDB.putLead(lead);
+            refreshDashboardAndTabs([lead.status, "follow"]);
+            renderTablePage();
             if (state.activeDrawerLeadId === lead.id) {
               renderDrawerContent();
             }

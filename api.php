@@ -25,6 +25,8 @@ $smtpFile = $dataDir . DIRECTORY_SEPARATOR . 'smtp-config.local.json';
 $mediaFile = $dataDir . DIRECTORY_SEPARATOR . 'media-library.json';
 $aiCfgFile = $dataDir . DIRECTORY_SEPARATOR . 'ai-config.local.json';
 $aiKbFile = $dataDir . DIRECTORY_SEPARATOR . 'ai-knowledge.json';
+$emailTrackFile = $dataDir . DIRECTORY_SEPARATOR . 'email-tracking.json';
+$commCfgFile = $dataDir . DIRECTORY_SEPARATOR . 'commission-settings.json';
 $dailyBackupDir = $dataDir . DIRECTORY_SEPARATOR . 'daily-backups';
 if (!is_dir($dailyBackupDir)) {
     @mkdir($dailyBackupDir, 0755, true);
@@ -529,6 +531,34 @@ if ($action === 'mail_inbox') {
     @fwrite($fp, "M4 LOGOUT\r\n");
     @fclose($fp);
     echo json_encode(['ok' => true, 'folder' => $fld, 'total' => $exists, 'emails' => $emails], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+if ($action === 'mail_tracking_feed') {
+    $st = file_exists($emailTrackFile) ? (json_decode((string)@file_get_contents($emailTrackFile), true) ?: ['revision' => 1, 'messages' => [], 'events' => []]) : ['revision' => 1, 'messages' => [], 'events' => []];
+    $since = isset($_GET['since']) ? (int)$_GET['since'] : 0;
+    $newEvs = array_values(array_filter($st['events'] ?? [], function ($ev) use ($since) { return (int)($ev['rev'] ?? 0) > $since; }));
+    echo json_encode(['ok' => true, 'revision' => (int)($st['revision'] ?? 1), 'events' => $newEvs, 'messages' => array_slice(array_reverse(array_values($st['messages'] ?? [])), 0, 100)], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+if ($action === 'commission_settings') {
+    $defComm = ['defaultRatePct' => 10, 'monthlyGoalUsd' => 1000, 'repRates' => new stdClass(), 'manualAdjustments' => [], 'updatedAt' => gmdate('c')];
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
+        $saveObj = [
+            'defaultRatePct' => isset($in['defaultRatePct']) ? max(0, min(100, (float)$in['defaultRatePct'])) : 10,
+            'monthlyGoalUsd' => isset($in['monthlyGoalUsd']) ? max(0, (float)$in['monthlyGoalUsd']) : 1000,
+            'repRates' => (!empty($in['repRates']) && is_array($in['repRates'])) ? $in['repRates'] : new stdClass(),
+            'manualAdjustments' => (!empty($in['manualAdjustments']) && is_array($in['manualAdjustments'])) ? array_values($in['manualAdjustments']) : [],
+            'updatedAt' => gmdate('c')
+        ];
+        @file_put_contents($commCfgFile, json_encode($saveObj, JSON_UNESCAPED_UNICODE));
+        echo json_encode(['ok' => true, 'settings' => $saveObj], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    $curComm = file_exists($commCfgFile) ? array_merge($defComm, json_decode((string)@file_get_contents($commCfgFile), true) ?: []) : $defComm;
+    echo json_encode(['ok' => true, 'settings' => $curComm], JSON_UNESCAPED_UNICODE);
     exit;
 }
 

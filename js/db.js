@@ -168,7 +168,9 @@
       "status", "assignedTo", "salonName", "ownerName", "email",
       "followUpAt", "region", "stateCode", "dealValue", "dealPackage",
       "wonAt", "paymentStatus", "callCount", "lastCalledAt", "lastCaredAt",
-      "aiClosingScore", "aiClassification", "dnc_or_invalid", "updatedAt"
+      "aiClosingScore", "aiClassification", "dnc_or_invalid",
+      "customCommissionAmount", "emailOpenCount", "emailClickCount", "lastInboundEmailAt",
+      "updatedAt"
     ];
     for (const k of scalarKeys) {
       if (String(a[k] ?? "") !== String(b[k] ?? "")) return true;

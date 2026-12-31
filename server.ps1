@@ -1815,6 +1815,177 @@ try {
                 continue
             }
 
+            if ($PathOnly -eq "/api/mail-track-open" -and $Method -eq "GET") {
+                $EmailTrackFile = Join-Path $DataDir "email-tracking.json"
+                $tid = ""
+                if ($RawUrl -match '[?&]tid=([a-zA-Z0-9_-]+)') { $tid = $Matches[1] }
+                if ($tid) {
+                    try {
+                        $tSt = @{ revision = 1; messages = @{}; events = @() }
+                        if (Test-Path $EmailTrackFile -PathType Leaf) {
+                            $d = $JsonSer.DeserializeObject([System.IO.File]::ReadAllText($EmailTrackFile, [System.Text.Encoding]::UTF8))
+                            if ($null -ne $d) { $tSt = $d }
+                        }
+                        if ($tSt["messages"].ContainsKey($tid)) {
+                            $mObj = $tSt["messages"][$tid]
+                            $nowIso = (Get-Date).ToUniversalTime().ToString("o")
+                            $mObj["openCount"] = ([int]$mObj["openCount"]) + 1
+                            if (-not $mObj["firstOpenedAt"]) { $mObj["firstOpenedAt"] = $nowIso }
+                            $mObj["lastOpenedAt"] = $nowIso
+                            $nextRev = ([int]$tSt["revision"]) + 1
+                            $tSt["revision"] = $nextRev
+                            $evList = New-Object System.Collections.ArrayList
+                            foreach ($eItem in $tSt["events"]) { [void]$evList.Add($eItem) }
+                            [void]$evList.Add(@{ rev = $nextRev; type = "open"; tid = $tid; leadId = [string]$mObj["leadId"]; salonName = [string]$mObj["salonName"]; to = [string]$mObj["to"]; subject = [string]$mObj["subject"]; openCount = $mObj["openCount"]; at = $nowIso })
+                            $tSt["events"] = [object[]]$evList.ToArray()
+                            [System.IO.File]::WriteAllText($EmailTrackFile, (Convert-ToJsonSafe $tSt), (New-Object System.Text.UTF8Encoding($false)))
+                        }
+                    } catch {}
+                }
+                $gifBytes = [Convert]::FromBase64String("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")
+                Send-Response -Stream $Stream -Code 200 -Text "OK" -Type "image/gif" -Bytes $gifBytes
+                continue
+            }
+
+            if ($PathOnly -eq "/api/mail-tracking-feed") {
+                $EmailTrackFile = Join-Path $DataDir "email-tracking.json"
+                $tSt = @{ revision = 1; messages = @{}; events = @() }
+                if (Test-Path $EmailTrackFile -PathType Leaf) {
+                    try {
+                        $d = $JsonSer.DeserializeObject([System.IO.File]::ReadAllText($EmailTrackFile, [System.Text.Encoding]::UTF8))
+                        if ($null -ne $d) { $tSt = $d }
+                    } catch {}
+                }
+                if ($Method -eq "POST") {
+                    try {
+                        $Payload = $null
+                        if ($ContentLen -gt 0 -and ($FullReq.Length -ge ($HdrEnd + $ContentLen))) {
+                            $BodyBytes = New-Object byte[] $ContentLen
+                            [System.Array]::Copy($FullReq, $HdrEnd, $BodyBytes, 0, $ContentLen)
+                            $Payload = $JsonSer.DeserializeObject([System.Text.Encoding]::UTF8.GetString($BodyBytes))
+                        }
+                        if ($null -ne $Payload -and [string]$Payload["op"] -eq "simulate_event") {
+                            $evType = if ([string]$Payload["eventType"] -eq "click") { "click" } else { "open" }
+                            $tid = if ($Payload.ContainsKey("tid") -and $Payload["tid"]) { [string]$Payload["tid"] } else { "trk_sim_" + [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() }
+                            $nowIso = (Get-Date).ToUniversalTime().ToString("o")
+                            if (-not $tSt["messages"].ContainsKey($tid)) {
+                                $tSt["messages"][$tid] = @{
+                                    trackId    = $tid
+                                    leadId     = [string]$Payload["leadId"]
+                                    salonName  = if ($Payload["salonName"]) { [string]$Payload["salonName"] } else { "Tiệm Nail Khách Hàng" }
+                                    to         = if ($Payload["to"]) { [string]$Payload["to"] } else { "owner@nailsalon.com" }
+                                    subject    = if ($Payload["subject"]) { [string]$Payload["subject"] } else { "Bảng giá & Hóa đơn Simple Marketing US" }
+                                    by         = if ($Payload["by"]) { [string]$Payload["by"] } else { "Leon" }
+                                    sentAt     = $nowIso
+                                    openCount  = 0
+                                    clickCount = 0
+                                }
+                            }
+                            $mObj = $tSt["messages"][$tid]
+                            if ($evType -eq "click") {
+                                $mObj["clickCount"] = ([int]$mObj["clickCount"]) + 1
+                                $mObj["lastClickedAt"] = $nowIso
+                            } else {
+                                $mObj["openCount"] = ([int]$mObj["openCount"]) + 1
+                                $mObj["lastOpenedAt"] = $nowIso
+                            }
+                            $nextRev = ([int]$tSt["revision"]) + 1
+                            $tSt["revision"] = $nextRev
+                            $evList = New-Object System.Collections.ArrayList
+                            foreach ($eItem in $tSt["events"]) { [void]$evList.Add($eItem) }
+                            [void]$evList.Add(@{
+                                rev        = $nextRev
+                                type       = $evType
+                                tid        = $tid
+                                leadId     = [string]$mObj["leadId"]
+                                salonName  = [string]$mObj["salonName"]
+                                to         = [string]$mObj["to"]
+                                subject    = [string]$mObj["subject"]
+                                url        = if ($Payload["url"]) { [string]$Payload["url"] } else { "https://simplemarketingus.com/invoice" }
+                                openCount  = [int]$mObj["openCount"]
+                                clickCount = [int]$mObj["clickCount"]
+                                at         = $nowIso
+                            })
+                            $tSt["events"] = [object[]]$evList.ToArray()
+                            [System.IO.File]::WriteAllText($EmailTrackFile, (Convert-ToJsonSafe $tSt), (New-Object System.Text.UTF8Encoding($false)))
+                        } elseif ($null -ne $Payload -and [string]$Payload["op"] -eq "register_sent") {
+                            $tid = [string]$Payload["trackId"]
+                            if ($tid) {
+                                $tSt["messages"][$tid] = @{
+                                    trackId    = $tid
+                                    leadId     = [string]$Payload["leadId"]
+                                    salonName  = [string]$Payload["salonName"]
+                                    to         = [string]$Payload["to"]
+                                    subject    = [string]$Payload["subject"]
+                                    by         = [string]$Payload["by"]
+                                    sentAt     = (Get-Date).ToUniversalTime().ToString("o")
+                                    openCount  = 0
+                                    clickCount = 0
+                                }
+                                $tSt["revision"] = ([int]$tSt["revision"]) + 1
+                                [System.IO.File]::WriteAllText($EmailTrackFile, (Convert-ToJsonSafe $tSt), (New-Object System.Text.UTF8Encoding($false)))
+                            }
+                        }
+                    } catch {}
+                }
+                $sinceRev = 0
+                if ($RawUrl -match '[?&]since=(\d+)') { $sinceRev = [int]$Matches[1] }
+                $newEvs = @($tSt["events"] | Where-Object { ([int]$_["rev"]) -gt $sinceRev })
+                $msgArr = @($tSt["messages"].Values)
+                [Array]::Reverse($msgArr)
+                $Resp = [System.Text.Encoding]::UTF8.GetBytes((Convert-ToJsonSafe ([ordered]@{
+                    ok       = $true
+                    revision = [int]$tSt["revision"]
+                    events   = $newEvs
+                    messages = $msgArr
+                })))
+                Send-Response -Stream $Stream -Code 200 -Text "OK" -Type "application/json; charset=utf-8" -Bytes $Resp
+                continue
+            }
+
+            if ($PathOnly -eq "/api/commission-settings") {
+                $CommFile = Join-Path $DataDir "commission-settings.json"
+                $defComm = [ordered]@{
+                    defaultRatePct    = 10
+                    monthlyGoalUsd    = 1000
+                    repRates          = @{}
+                    manualAdjustments = @()
+                    updatedAt         = (Get-Date).ToUniversalTime().ToString("o")
+                }
+                if ($Method -eq "POST") {
+                    try {
+                        if ($ContentLen -gt 0 -and ($FullReq.Length -ge ($HdrEnd + $ContentLen))) {
+                            $BodyBytes = New-Object byte[] $ContentLen
+                            [System.Array]::Copy($FullReq, $HdrEnd, $BodyBytes, 0, $ContentLen)
+                            $Payload = $JsonSer.DeserializeObject([System.Text.Encoding]::UTF8.GetString($BodyBytes))
+                            if ($null -ne $Payload) {
+                                $saveObj = [ordered]@{
+                                    defaultRatePct    = if ($Payload.ContainsKey("defaultRatePct")) { [double]$Payload["defaultRatePct"] } else { 10 }
+                                    monthlyGoalUsd    = if ($Payload.ContainsKey("monthlyGoalUsd")) { [double]$Payload["monthlyGoalUsd"] } else { 1000 }
+                                    repRates          = if ($Payload.ContainsKey("repRates") -and $null -ne $Payload["repRates"]) { $Payload["repRates"] } else { @{} }
+                                    manualAdjustments = if ($Payload.ContainsKey("manualAdjustments") -and $null -ne $Payload["manualAdjustments"]) { $Payload["manualAdjustments"] } else { @() }
+                                    updatedAt         = (Get-Date).ToUniversalTime().ToString("o")
+                                }
+                                [System.IO.File]::WriteAllText($CommFile, (Convert-ToJsonSafe $saveObj), (New-Object System.Text.UTF8Encoding($false)))
+                                $Resp = [System.Text.Encoding]::UTF8.GetBytes((Convert-ToJsonSafe ([ordered]@{ ok = $true; settings = $saveObj })))
+                                Send-Response -Stream $Stream -Code 200 -Text "OK" -Type "application/json; charset=utf-8" -Bytes $Resp
+                                continue
+                            }
+                        }
+                    } catch {}
+                }
+                $curComm = $defComm
+                if (Test-Path $CommFile -PathType Leaf) {
+                    try {
+                        $loadedC = $JsonSer.DeserializeObject([System.IO.File]::ReadAllText($CommFile, [System.Text.Encoding]::UTF8))
+                        if ($null -ne $loadedC) { $curComm = $loadedC }
+                    } catch {}
+                }
+                $Resp = [System.Text.Encoding]::UTF8.GetBytes((Convert-ToJsonSafe ([ordered]@{ ok = $true; settings = $curComm })))
+                Send-Response -Stream $Stream -Code 200 -Text "OK" -Type "application/json; charset=utf-8" -Bytes $Resp
+                continue
+            }
+
             if ($PathOnly -eq "/api/sent-history" -and $Method -eq "GET") {
                 $HistObj = @{ ok = $true; items = (Get-SentEmailsLog) }
                 $Resp = [System.Text.Encoding]::UTF8.GetBytes((Convert-ToJsonSafe $HistObj))
