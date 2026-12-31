@@ -1,14 +1,16 @@
 // ==========================================================================
-// Simple CRM Cold Call — 📍 Tìm Theo ZIP (Free Map)
-// - Độc lập 100%, KHÔNG quét / đối chiếu data SĐT cũ trong CRM, KHÔNG hiện form lưu tiệm
-// - Sale nhập mã ZIP Mỹ (5 số) -> Tự động tìm cụm từ "Nail salon in {zipcode}"
-//   và mở ngay trang Google Maps dạng cửa sổ nhỏ (popup gọn cạnh màn hình) + bản đồ trực quan
+// Simple CRM Cold Call — 📍 Tìm Bản Đồ Google Maps (ZIP Code & Tên Tiệm Nail)
+// - Độc lập 100%, KHÔNG quét / đối chiếu data SĐT cũ trong CRM
+// - Nếu nhập Mã ZIP 5 số (VD: 92683) -> Mặc định tự tìm "Nail Salon 92683"
+// - Hỗ trợ tìm kiếm mở rộng theo Tên tiệm Nail / Địa chỉ bất kỳ trên Google Maps
+//   (VD: "Bellagio Nails Westminster", "Venetian Nail Spa Houston TX"...)
+// - Tự động mở trang Google Maps cửa sổ nhỏ cạnh màn hình + hiển thị bản đồ trực quan
 // ==========================================================================
 (function () {
   "use strict";
 
-  const LS_RECENT_ZIPS = "simplecrm_recent_zips_v2";
-  const LS_LAST_ACTIVE_ZIP = "simplecrm_last_active_zip_v2";
+  const LS_RECENT_MAP_SEARCHES = "simplecrm_recent_map_searches_v3";
+  const LS_LAST_MAP_QUERY = "simplecrm_last_map_query_v3";
 
   const STATE_TO_IANA_TZ = {
     AL: "America/Chicago", AK: "America/Anchorage", AZ: "America/Phoenix", AR: "America/Chicago",
@@ -42,11 +44,12 @@
 
   let bridge = null;
   let zipCache = {};
-  let currentZipInfo = null;
+  // currentSearchState: { rawInput, mode: 'zip'|'salon', googleQuery, zip, city, stateName, stateAbbr }
+  let currentSearchState = null;
   let clockTimer = null;
   let mapSkeletonTimer = null;
   let lastPopupAtMs = 0;
-  let lastPopupZip = "";
+  let lastPopupQuery = "";
 
   function esc(str) {
     if (str === null || str === undefined) return "";
@@ -112,37 +115,78 @@
     return "US";
   }
 
-  function loadRecentZips() {
+  // Phân tích thông minh chuỗi tìm kiếm:
+  // - Nếu là Mã ZIP Mỹ (VD: "92683" hoặc "92683-1234") -> Mặc định tìm "Nail Salon " + zip5
+  // - Nếu là Tên tiệm Nail / Địa chỉ (VD: "Luxury Nails Houston", "Royal Nails 92683") -> Tìm trực tiếp theo tên tiệm trên Google Maps
+  function parseMapSearchQuery(rawStr) {
+    const clean = String(rawStr || "").replace(/\s+/g, " ").trim();
+    if (!clean) return null;
+
+    if (/^\d{5}(-\d{4})?$/.test(clean)) {
+      const zip5 = clean.slice(0, 5);
+      return {
+        rawInput: zip5,
+        mode: "zip",
+        zip: zip5,
+        googleQuery: `Nail Salon ${zip5}`,
+        inferredState: ""
+      };
+    }
+
+    // Kiểm tra nếu câu tìm tên tiệm có đính kèm mã ZIP 5 số ở cuối (VD: "Royal Nails 92683")
+    const trailingZipMatch = clean.match(/\b(\d{5})(?:-\d{4})?\s*$/);
+    const embeddedZip = trailingZipMatch ? trailingZipMatch[1] : "";
+
+    // Kiểm tra nếu có viết tắt Tiểu bang Mỹ ở cuối (VD: "Venetian Nail Spa Houston TX" hoặc "Bella Nails, CA")
+    let detectedState = "";
+    const stateTailMatch = clean.match(/(?:,|\s)([A-Za-z]{2})\s*$/);
+    if (stateTailMatch) {
+      const cand = stateTailMatch[1].toUpperCase();
+      if (STATE_TO_IANA_TZ[cand]) detectedState = cand;
+    }
+
+    return {
+      rawInput: clean,
+      mode: "salon",
+      zip: embeddedZip,
+      googleQuery: clean,
+      inferredState: detectedState
+    };
+  }
+
+  function loadRecentSearches() {
     try {
-      const raw = localStorage.getItem(LS_RECENT_ZIPS);
+      const raw = localStorage.getItem(LS_RECENT_MAP_SEARCHES);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) {
           return parsed
-            .filter((item) => item && /^\d{5}$/.test(String(item.zip || "")))
-            .slice(0, 5);
+            .filter((item) => item && String(item.rawInput || "").trim())
+            .slice(0, 6);
         }
       }
     } catch (_) {}
     return [];
   }
 
-  function saveRecentZipEntry(entry) {
-    if (!entry || !/^\d{5}$/.test(entry.zip)) return;
-    const prev = loadRecentZips().filter((x) => x.zip !== entry.zip);
+  function saveRecentSearchEntry(entry) {
+    if (!entry || !entry.rawInput) return;
+    const keyLower = entry.rawInput.toLowerCase();
+    const prev = loadRecentSearches().filter((x) => String(x.rawInput || "").toLowerCase() !== keyLower);
     const next = [
       {
-        zip: entry.zip,
+        rawInput: entry.rawInput,
+        mode: entry.mode || "zip",
         city: entry.city || "",
         stateAbbr: entry.stateAbbr || ""
       },
       ...prev
-    ].slice(0, 5);
+    ].slice(0, 6);
     try {
-      localStorage.setItem(LS_RECENT_ZIPS, JSON.stringify(next));
-      localStorage.setItem(LS_LAST_ACTIVE_ZIP, entry.zip);
+      localStorage.setItem(LS_RECENT_MAP_SEARCHES, JSON.stringify(next));
+      localStorage.setItem(LS_LAST_MAP_QUERY, entry.rawInput);
     } catch (_) {}
-    renderRecentZipsBar();
+    renderRecentSearchesBar();
   }
 
   function getZipStateLocalTimeInfo(stateAbbr, nowDate) {
@@ -209,14 +253,12 @@
     }
   }
 
-  // Mở ngay cửa sổ nhỏ Google Maps với cụm từ tìm kiếm "Nail salon in {zipcode}"
-  // Gọi đồng bộ trực tiếp trong sự kiện Enter / Click của Sale để trình duyệt luôn cho phép bật cửa sổ nhỏ
-  function openGoogleMapsSmallWindow(zip5) {
-    const cleanZip = String(zip5 || "").replace(/\D/g, "").slice(0, 5);
-    if (!/^\d{5}$/.test(cleanZip)) return null;
+  // Mở ngay cửa sổ nhỏ Google Maps với cụm từ tìm kiếm (Mặc định "Nail Salon + zipcode" nếu là ZIP, hoặc tên tiệm trực tiếp)
+  function openGoogleMapsSmallWindow(googleQueryText) {
+    const phrase = String(googleQueryText || "").trim();
+    if (!phrase) return null;
 
-    const searchPhrase = `Nail salon in ${cleanZip}`;
-    const targetUrl = `https://www.google.com/maps/search/${encodeURIComponent(searchPhrase)}`;
+    const targetUrl = `https://www.google.com/maps/search/${encodeURIComponent(phrase)}`;
 
     const popW = 520;
     const popH = 820;
@@ -244,23 +286,24 @@
     return win;
   }
 
-  function renderRecentZipsBar() {
+  function renderRecentSearchesBar() {
     const wrap = document.getElementById("zipRecentChipsWrap");
     if (!wrap) return;
-    const recents = loadRecentZips();
+    const recents = loadRecentSearches();
+    const curRaw = currentSearchState ? String(currentSearchState.rawInput || "").toLowerCase() : "";
+
     if (recents.length === 0) {
-      const starterZips = [
-        { zip: "92683", city: "Westminster", stateAbbr: "CA" },
-        { zip: "77072", city: "Houston", stateAbbr: "TX" },
-        { zip: "30093", city: "Norcross", stateAbbr: "GA" },
-        { zip: "28277", city: "Charlotte", stateAbbr: "NC" },
-        { zip: "32803", city: "Orlando", stateAbbr: "FL" }
+      const starters = [
+        { rawInput: "92683", mode: "zip", city: "Westminster", stateAbbr: "CA" },
+        { rawInput: "77072", mode: "zip", city: "Houston", stateAbbr: "TX" },
+        { rawInput: "30093", mode: "zip", city: "Norcross", stateAbbr: "GA" },
+        { rawInput: "28277", mode: "zip", city: "Charlotte", stateAbbr: "NC" }
       ];
       wrap.innerHTML = `
-        <span class="zip-recent-lbl">⚡ Bấm mở nhanh ZIP:</span>
-        ${starterZips.map((z) => `
-          <button type="button" class="zip-recent-chip ${currentZipInfo && currentZipInfo.zip === z.zip ? "active" : ""}" data-quick-zip="${esc(z.zip)}" title="Tìm 'Nail salon in ${esc(z.zip)}' & mở cửa sổ nhỏ Google Maps">
-            📍 <strong>${esc(z.zip)}</strong> <span>${esc(z.city)}, ${esc(z.stateAbbr)}</span>
+        <span class="zip-recent-lbl">⚡ Bấm mở nhanh:</span>
+        ${starters.map((z) => `
+          <button type="button" class="zip-recent-chip ${curRaw === z.rawInput.toLowerCase() ? "active" : ""}" data-quick-query="${esc(z.rawInput)}" title="Tìm 'Nail Salon ${esc(z.rawInput)}' & mở cửa sổ nhỏ Google Maps">
+            📍 <strong>${esc(z.rawInput)}</strong> <span>${esc(z.city)}, ${esc(z.stateAbbr)}</span>
           </button>
         `).join("")}
       `;
@@ -268,12 +311,17 @@
     }
 
     wrap.innerHTML = `
-      <span class="zip-recent-lbl">🕒 ZIP tìm gần nhất:</span>
-      ${recents.map((z) => {
-        const sub = [z.city, z.stateAbbr].filter(Boolean).join(", ");
+      <span class="zip-recent-lbl">🕒 Tìm gần nhất:</span>
+      ${recents.map((item) => {
+        const isZip = item.mode === "zip" || /^\d{5}$/.test(item.rawInput);
+        const icon = isZip ? "📍" : "💅";
+        const sub = [item.city, item.stateAbbr].filter(Boolean).join(", ");
+        const tip = isZip
+          ? `Tìm mặc định 'Nail Salon ${item.rawInput}' trên Google Maps`
+          : `Tìm tiệm '${item.rawInput}' trên Google Maps`;
         return `
-          <button type="button" class="zip-recent-chip ${currentZipInfo && currentZipInfo.zip === z.zip ? "active" : ""}" data-quick-zip="${esc(z.zip)}" title="Tìm 'Nail salon in ${esc(z.zip)}' & mở cửa sổ nhỏ Google Maps">
-            📍 <strong>${esc(z.zip)}</strong>${sub ? ` <span>${esc(sub)}</span>` : ""}
+          <button type="button" class="zip-recent-chip ${curRaw === String(item.rawInput).toLowerCase() ? "active" : ""}" data-quick-query="${esc(item.rawInput)}" title="${esc(tip)}">
+            ${icon} <strong>${esc(item.rawInput)}</strong>${sub ? ` <span>${esc(sub)}</span>` : ""}
           </button>
         `;
       }).join("")}
@@ -283,57 +331,61 @@
   function renderZipAreaSummaryBar() {
     const bar = document.getElementById("zipAreaInfoBar");
     if (!bar) return;
-    if (!currentZipInfo) {
+    if (!currentSearchState) {
       bar.hidden = true;
       return;
     }
     bar.hidden = false;
 
-    const { zip, city, stateName, stateAbbr } = currentZipInfo;
-    const tInfo = getZipStateLocalTimeInfo(stateAbbr, new Date());
+    const { mode, googleQuery, city, stateName, stateAbbr } = currentSearchState;
+    const placeExtra = [city, stateName ? `${stateName}${stateAbbr ? ` (${stateAbbr})` : ""}` : stateAbbr].filter(Boolean).join(", ");
+    const modeLabel = mode === "zip" ? "Mặc định theo ZIP" : "Tìm theo tên tiệm / địa chỉ";
 
-    const timeBadgeHtml = tInfo.isWithinOpenHours
-      ? `<div class="zip-info-pill is-open-hours">
-           <span class="zip-dot-live"></span>
-           <span>🕒 Giờ địa phương (${esc(stateAbbr)}): <strong>${esc(tInfo.timeText)}</strong> • Đang trong giờ mở cửa tiệm Nail</span>
-         </div>`
-      : `<div class="zip-info-pill is-closed-warn">
-           <span>⚠️ Giờ địa phương (${esc(stateAbbr)}): <strong>${esc(tInfo.timeText)}</strong> • Ngoài giờ mở cửa thông thường (9:00 AM – 7:30 PM)</span>
-         </div>`;
+    let timeBadgeHtml = "";
+    if (stateAbbr && STATE_TO_IANA_TZ[stateAbbr]) {
+      const tInfo = getZipStateLocalTimeInfo(stateAbbr, new Date());
+      timeBadgeHtml = tInfo.isWithinOpenHours
+        ? `<div class="zip-info-pill is-open-hours">
+             <span class="zip-dot-live"></span>
+             <span>🕒 Giờ địa phương (${esc(stateAbbr)}): <strong>${esc(tInfo.timeText)}</strong> • Đang trong giờ mở cửa tiệm Nail</span>
+           </div>`
+        : `<div class="zip-info-pill is-closed-warn">
+             <span>⚠️ Giờ địa phương (${esc(stateAbbr)}): <strong>${esc(tInfo.timeText)}</strong> • Ngoài giờ mở cửa thông thường (9:00 AM – 7:30 PM)</span>
+           </div>`;
+    }
 
     bar.innerHTML = `
       <div class="zip-info-pill is-place">
-        🔎 Đang tìm: <strong>"Nail salon in ${esc(zip)}"</strong> • <strong>${esc(city)}, ${esc(stateName)} (${esc(stateAbbr)})</strong>
+        🔎 ${esc(modeLabel)}: <strong>"${esc(googleQuery)}"</strong>${placeExtra ? ` • <strong>${esc(placeExtra)}</strong>` : ""}
       </div>
       ${timeBadgeHtml}
     `;
   }
 
-  function updateGoogleMapEmbed(zip5, cityLabel) {
+  function updateGoogleMapEmbed(googleQueryText, subtitleLabel) {
     const iframe = document.getElementById("zipGoogleMapIframe");
     const skeleton = document.getElementById("zipMapSkeleton");
     const titleEl = document.getElementById("zipMapHeaderTitle");
     const sideBtn = document.getElementById("btnOpenGmapsSideView");
-    if (!iframe) return;
+    if (!iframe || !googleQueryText) return;
 
-    const queryText = `Nail salon in ${zip5}`;
-    const embedUrl = `https://maps.google.com/maps?q=${encodeURIComponent(queryText)}&t=&z=13&ie=UTF8&iwloc=&output=embed`;
+    const embedUrl = `https://maps.google.com/maps?q=${encodeURIComponent(googleQueryText)}&t=&z=13&ie=UTF8&iwloc=&output=embed`;
 
     if (titleEl) {
-      titleEl.innerHTML = `🗺️ Kết quả bản đồ: <strong>"Nail salon in ${esc(zip5)}"</strong>${cityLabel ? ` (${esc(cityLabel)})` : ""}`;
+      titleEl.innerHTML = `🗺️ Kết quả Google Maps: <strong>"${esc(googleQueryText)}"</strong>${subtitleLabel ? ` (${esc(subtitleLabel)})` : ""}`;
     }
     if (sideBtn) {
-      sideBtn.dataset.zip = zip5;
+      sideBtn.dataset.gquery = googleQueryText;
       sideBtn.disabled = false;
     }
 
-    if (iframe.dataset.loadedZip === zip5) return;
-    iframe.dataset.loadedZip = zip5;
+    if (iframe.dataset.loadedQuery === googleQueryText) return;
+    iframe.dataset.loadedQuery = googleQueryText;
 
     if (skeleton) {
       skeleton.hidden = false;
       const skText = skeleton.querySelector(".zip-skel-text");
-      if (skText) skText.textContent = `⏳ Đang tải bản đồ "Nail salon in ${zip5}"...`;
+      if (skText) skText.textContent = `⏳ Đang tải bản đồ Google Maps cho "${googleQueryText}"...`;
     }
     if (mapSkeletonTimer) clearTimeout(mapSkeletonTimer);
     mapSkeletonTimer = setTimeout(() => {
@@ -343,60 +395,72 @@
     iframe.src = embedUrl;
   }
 
-  async function executeZipLookup(rawZip, shouldOpenSmallPopup) {
-    const zip5 = String(rawZip || "").replace(/\D/g, "").slice(0, 5);
+  async function executeMapLookup(rawInput, shouldOpenSmallPopup) {
     const inputEl = document.getElementById("zipCodeSearchInput");
+    const clearBtn = document.getElementById("btnClearMapSearchInput");
     const errBox = document.getElementById("zipSearchValidationMsg");
 
-    if (inputEl) inputEl.value = zip5;
-    if (!/^\d{5}$/.test(zip5)) {
+    const parsed = parseMapSearchQuery(rawInput);
+    if (!parsed) {
       if (errBox) {
         errBox.hidden = false;
-        errBox.textContent = "⚠️ Vui lòng nhập đúng Mã ZIP Mỹ gồm 5 chữ số (VD: 92683, 77072, 30093).";
+        errBox.textContent = "⚠️ Vui lòng nhập Mã ZIP Mỹ (VD: 92683 -> tự tìm 'Nail Salon 92683') hoặc nhập Tên tiệm Nail cần tìm trên Google Maps.";
       }
       if (inputEl) inputEl.focus();
       return;
     }
 
+    if (inputEl) inputEl.value = parsed.rawInput;
+    if (clearBtn) clearBtn.hidden = !parsed.rawInput;
     if (errBox) errBox.hidden = true;
 
-    // Bật ngay lập tức cửa sổ nhỏ Google Maps tìm "Nail salon in {zipcode}" ngay khi Sale nhập đủ 5 số / nhấn Enter / bấm Tìm
+    // Mở ngay lập tức cửa sổ nhỏ Google Maps với cụm từ tìm kiếm chuẩn (Mặc định "Nail Salon + zipcode" nếu là ZIP, hoặc tên tiệm trực tiếp)
     if (shouldOpenSmallPopup) {
       const nowMs = Date.now();
-      if (!(lastPopupZip === zip5 && (nowMs - lastPopupAtMs) < 900)) {
-        lastPopupZip = zip5;
+      if (!(lastPopupQuery === parsed.googleQuery && (nowMs - lastPopupAtMs) < 850)) {
+        lastPopupQuery = parsed.googleQuery;
         lastPopupAtMs = nowMs;
-        const popupWin = openGoogleMapsSmallWindow(zip5);
+        const popupWin = openGoogleMapsSmallWindow(parsed.googleQuery);
         if (bridge && bridge.toast) {
           if (popupWin) {
-            bridge.toast(`🗺️ Đã tự động tìm "Nail salon in ${zip5}" & mở cửa sổ nhỏ Google Maps!`);
+            bridge.toast(`🗺️ Đã mở cửa sổ nhỏ Google Maps: "${parsed.googleQuery}"!`);
           } else {
-            bridge.toast(`⚠️ Trình duyệt chặn popup tự động — Bấm nút "↗ Mở Lại Cửa Sổ Nhỏ Google Maps" bên phải để mở ngay!`);
+            bridge.toast(`⚠️ Trình duyệt chặn popup tự động — Bấm nút "↗ Mở Cửa Sổ Nhỏ Google Maps" bên phải để mở ngay!`);
           }
         }
       }
     }
 
-    updateGoogleMapEmbed(zip5, "");
+    updateGoogleMapEmbed(parsed.googleQuery, "");
 
-    const info = await fetchZippopotamInfo(zip5);
-    if (!info.ok && info.notFound) {
-      if (errBox) {
-        errBox.hidden = false;
-        errBox.textContent = `⚠️ Không nhận diện được thành phố cho mã ZIP "${zip5}", nhưng đã mở tìm kiếm Google Maps cho bạn.`;
+    let city = "";
+    let stateName = "";
+    let stateAbbr = parsed.inferredState || "";
+
+    if (parsed.zip && /^\d{5}$/.test(parsed.zip)) {
+      const info = await fetchZippopotamInfo(parsed.zip);
+      if (info && info.ok) {
+        city = info.city || "";
+        stateName = info.stateName || "";
+        stateAbbr = info.stateAbbr || stateAbbr;
       }
-      return;
+    } else if (stateAbbr && STATE_FULL_NAMES[stateAbbr]) {
+      stateName = STATE_FULL_NAMES[stateAbbr];
     }
 
-    currentZipInfo = {
-      zip: info.zip,
-      city: info.city,
-      stateName: info.stateName,
-      stateAbbr: info.stateAbbr
+    currentSearchState = {
+      rawInput: parsed.rawInput,
+      mode: parsed.mode,
+      googleQuery: parsed.googleQuery,
+      zip: parsed.zip || "",
+      city,
+      stateName,
+      stateAbbr
     };
 
-    saveRecentZipEntry(currentZipInfo);
-    updateGoogleMapEmbed(zip5, `${info.city}, ${info.stateAbbr}`);
+    saveRecentSearchEntry(currentSearchState);
+    const subLabel = [city, stateAbbr].filter(Boolean).join(", ");
+    updateGoogleMapEmbed(parsed.googleQuery, subLabel);
     renderZipAreaSummaryBar();
   }
 
@@ -410,7 +474,7 @@
     sec.className = "zip-map-workspace";
     sec.hidden = true;
     sec.innerHTML = `
-      <!-- THANH NHẬP MÃ ZIP -> TỰ ĐỘNG TÌM "Nail salon in + zipcode" & MỞ CỬA SỔ NHỎ GOOGLE MAPS -->
+      <!-- THANH TÌM KIẾM BẢN ĐỒ MỞ RỘNG: NHẬP MÃ ZIP (MẶC ĐỊNH "Nail Salon + ZIP") HOẶC TÊN TIỆM NAIL TRÊN GOOGLE MAPS -->
       <div class="zip-top-control-panel">
         <div class="zip-search-row">
           <form id="zipSearchForm" class="zip-search-form" autocomplete="off">
@@ -419,14 +483,14 @@
               <input
                 type="text"
                 id="zipCodeSearchInput"
-                inputmode="numeric"
-                maxlength="5"
-                placeholder="Nhập ZIP Mỹ 5 số (VD: 92683) + Enter..."
-                aria-label="Nhập Mã ZIP 5 chữ số tại Mỹ"
+                maxlength="120"
+                placeholder="Nhập ZIP (mặc định Nail Salon + ZIP) hoặc Tên tiệm Nail..."
+                aria-label="Nhập Mã ZIP Mỹ hoặc Tên tiệm Nail để tìm trên Google Maps"
               />
+              <button type="button" id="btnClearMapSearchInput" class="zip-clear-input-btn" hidden title="Xóa ô tìm kiếm">✕</button>
             </div>
             <button type="submit" class="btn btn-primary-save zip-submit-btn" id="btnExecuteZipSearch">
-              🔍 Tìm &amp; Mở Cửa Sổ Nhỏ Google Maps
+              🔍 Tìm &amp; Mở Google Maps
             </button>
           </form>
 
@@ -437,21 +501,21 @@
         <div id="zipAreaInfoBar" class="zip-area-info-bar" hidden></div>
       </div>
 
-      <!-- BẢN ĐỒ GOOGLE MAPS RỘNG TOÀN KHUNG (KHÔNG CỘT PHỤ, KHÔNG LIÊN QUAN DATA SĐT CŨ) -->
+      <!-- BẢN ĐỒ GOOGLE MAPS RỘNG TOÀN KHUNG -->
       <div class="zip-full-map-container">
         <div class="zip-map-card">
           <div class="zip-map-topbar">
             <div class="zip-map-title-wrap">
               <span class="zip-free-badge">Google Maps</span>
-              <span id="zipMapHeaderTitle" class="zip-map-title">🗺️ Nhập Mã ZIP để tìm "Nail salon in + ZIP"</span>
+              <span id="zipMapHeaderTitle" class="zip-map-title">🗺️ Nhập Mã ZIP hoặc Tên tiệm Nail để tìm trên Google Maps</span>
             </div>
             <button
               type="button"
               class="btn-gmaps-sideview"
               id="btnOpenGmapsSideView"
-              title="Bật cửa sổ nhỏ Google Maps tìm 'Nail salon in + ZIP' ngay cạnh màn hình"
+              title="Bật cửa sổ nhỏ Google Maps ngay cạnh màn hình CRM"
             >
-              ↗ Mở Lại Cửa Sổ Nhỏ Google Maps
+              ↗ Mở Cửa Sổ Nhỏ Google Maps
             </button>
           </div>
 
@@ -460,14 +524,14 @@
               <div class="zip-skel-content">
                 <div class="zip-skel-spinner"></div>
                 <strong class="zip-skel-text">⏳ Đang tải bản đồ Google Maps...</strong>
-                <span>Nhập mã ZIP và nhấn Enter để mở ngay cửa sổ nhỏ Google Maps xem đầy đủ các tiệm Nail</span>
+                <span>Nhập Mã ZIP (tự động tìm "Nail Salon + ZIP") hoặc gõ Tên tiệm Nail + Enter để mở cửa sổ nhỏ Google Maps</span>
               </div>
             </div>
 
             <iframe
               id="zipGoogleMapIframe"
               class="zip-google-map-iframe"
-              title="Google Maps Nail Salons by US ZIP Code"
+              title="Google Maps Search by US ZIP Code or Nail Salon Name"
               loading="lazy"
               referrerpolicy="no-referrer-when-downgrade"
               allowfullscreen
@@ -485,49 +549,65 @@
     }
 
     bindEvents();
-    renderRecentZipsBar();
+    renderRecentSearchesBar();
   }
 
   function bindEvents() {
     const searchForm = document.getElementById("zipSearchForm");
     const zipInput = document.getElementById("zipCodeSearchInput");
+    const clearBtn = document.getElementById("btnClearMapSearchInput");
     const recentWrap = document.getElementById("zipRecentChipsWrap");
     const sideBtn = document.getElementById("btnOpenGmapsSideView");
     const iframe = document.getElementById("zipGoogleMapIframe");
 
     if (zipInput) {
       zipInput.addEventListener("input", () => {
-        const cleaned = zipInput.value.replace(/\D/g, "").slice(0, 5);
-        if (zipInput.value !== cleaned) zipInput.value = cleaned;
-        // Vừa gõ hoặc dán đủ 5 chữ số ZIP -> tự động tìm "Nail salon in + zipcode" & mở ngay cửa sổ nhỏ Google Maps!
-        if (cleaned.length === 5) {
-          executeZipLookup(cleaned, true);
-        }
+        if (clearBtn) clearBtn.hidden = !zipInput.value.trim();
+      });
+      // Nếu Sale dán trực tiếp 1 mã ZIP 5 số (Ctrl+V), tự động tìm ngay "Nail Salon + zipcode" & bật cửa sổ nhỏ!
+      zipInput.addEventListener("paste", () => {
+        setTimeout(() => {
+          const val = (zipInput.value || "").trim();
+          if (clearBtn) clearBtn.hidden = !val;
+          if (/^\d{5}$/.test(val)) {
+            executeMapLookup(val, true);
+          }
+        }, 20);
+      });
+    }
+
+    if (clearBtn && zipInput) {
+      clearBtn.addEventListener("click", () => {
+        zipInput.value = "";
+        clearBtn.hidden = true;
+        zipInput.focus();
       });
     }
 
     if (searchForm) {
       searchForm.addEventListener("submit", (e) => {
         e.preventDefault();
-        executeZipLookup(zipInput ? zipInput.value : "", true);
+        executeMapLookup(zipInput ? zipInput.value : "", true);
       });
     }
 
     if (recentWrap) {
       recentWrap.addEventListener("click", (e) => {
-        const chip = e.target.closest("[data-quick-zip]");
+        const chip = e.target.closest("[data-quick-query]");
         if (!chip) return;
-        const z = chip.getAttribute("data-quick-zip");
-        if (z) executeZipLookup(z, true);
+        const q = chip.getAttribute("data-quick-query");
+        if (q) executeMapLookup(q, true);
       });
     }
 
     if (sideBtn) {
       sideBtn.addEventListener("click", () => {
-        const zip5 = (currentZipInfo && currentZipInfo.zip)
-          || (zipInput ? zipInput.value.trim() : "")
-          || "92683";
-        openGoogleMapsSmallWindow(zip5);
+        const typed = zipInput ? zipInput.value.trim() : "";
+        const parsed = parseMapSearchQuery(typed);
+        const queryToOpen = parsed
+          ? parsed.googleQuery
+          : ((currentSearchState && currentSearchState.googleQuery) || "Nail Salon 92683");
+        openGoogleMapsSmallWindow(queryToOpen);
       });
     }
 
@@ -551,15 +631,12 @@
     zipSec.hidden = !isZipTabActive;
 
     if (isZipTabActive) {
-      renderRecentZipsBar();
-      if (!currentZipInfo) {
-        const lastZip = (localStorage.getItem(LS_LAST_ACTIVE_ZIP) || "").trim();
-        const recents = loadRecentZips();
-        const defaultZip = /^\d{5}$/.test(lastZip)
-          ? lastZip
-          : (recents[0] ? recents[0].zip : "92683");
-        // Nạp sẵn bản đồ nền cho đỡ trống, khi Sale nhập ZIP + Enter sẽ mở thẳng cửa sổ nhỏ Google Maps
-        executeZipLookup(defaultZip, false);
+      renderRecentSearchesBar();
+      if (!currentSearchState) {
+        const lastQ = (localStorage.getItem(LS_LAST_MAP_QUERY) || "").trim();
+        const recents = loadRecentSearches();
+        const defaultQuery = lastQ || (recents[0] ? recents[0].rawInput : "92683");
+        executeMapLookup(defaultQuery, false);
       } else {
         renderZipAreaSummaryBar();
       }
@@ -574,7 +651,7 @@
   }
 
   function onLeadsChanged() {
-    // Đã tách biệt hoàn toàn với data số điện thoại cũ trong CRM theo yêu cầu
+    // Tách biệt hoàn toàn với data SĐT cũ trong CRM
   }
 
   function init(appBridge) {
@@ -583,7 +660,7 @@
     if (clockTimer) clearInterval(clockTimer);
     clockTimer = setInterval(() => {
       const zipSec = document.getElementById("zipMapWorkspace");
-      if (zipSec && !zipSec.hidden && currentZipInfo) {
+      if (zipSec && !zipSec.hidden && currentSearchState) {
         renderZipAreaSummaryBar();
       }
     }, 30000);
@@ -593,7 +670,9 @@
     init,
     setTabActive,
     onLeadsChanged,
-    executeZipLookup,
+    executeZipLookup: executeMapLookup,
+    executeMapLookup,
+    parseMapSearchQuery,
     openGoogleMapsSmallWindow
   };
 })();
