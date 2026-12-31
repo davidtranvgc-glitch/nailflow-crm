@@ -12660,5 +12660,16 @@ textarea,
   box-shadow: 0 4px 12px rgba(61, 154, 139, 0.25);
 }
 
+.zip-full-map-container {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 620px;
+}
+#zipCodeSearchInput {
+  width: 295px;
+}
+
+
 
 

@@ -79,7 +79,7 @@
       name: "📍 Tìm Theo ZIP (Free Map)",
       shortName: "Tìm Theo ZIP (Free Map)",
       icon: "📍",
-      hint: "Tra cứu miễn phí các tiệm Nail trên Google Maps theo mã ZIP Mỹ (0đ, không cần API Key), đối chiếu chống gọi trùng với kho CRM và lưu nhanh tiệm mới trong 5 giây."
+      hint: 'Nhập mã ZIP Mỹ 5 số và nhấn Enter để tự động tìm kiếm "Nail salon in + ZIP" và mở ngay cửa sổ nhỏ Google Maps.'
     }
   };
 
