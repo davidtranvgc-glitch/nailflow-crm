@@ -72,6 +72,14 @@
       shortName: "Sale Xem Lại & Follow",
       icon: "🎯",
       hint: "Không gian làm việc riêng của từng nhân viên Sale: Xem lại toàn bộ khách đang Take Care, ưu tiên lịch hẹn hôm nay và bám sát khách Hot/Warm chờ chốt."
+    },
+    zipmap: {
+      key: "zipmap",
+      step: "Free Map • 0đ",
+      name: "📍 Tìm Theo ZIP (Free Map)",
+      shortName: "Tìm Theo ZIP (Free Map)",
+      icon: "📍",
+      hint: "Tra cứu miễn phí các tiệm Nail trên Google Maps theo mã ZIP Mỹ (0đ, không cần API Key), đối chiếu chống gọi trùng với kho CRM và lưu nhanh tiệm mới trong 5 giây."
     }
   };
 
@@ -299,13 +307,16 @@
     if (!lead.region) lead.region = area.regionName;
     if (lead.email === undefined) lead.email = "";
     if (lead.assignedTo === undefined) lead.assignedTo = "";
+    if (lead.zipCode === undefined) lead.zipCode = "";
+    if (lead.city === undefined) lead.city = "";
+    if (lead.address === undefined) lead.address = "";
     if ((lead.status === "hot" || lead.status === "warm") && window.SimpleCRMSlaEngine) {
       window.SimpleCRMSlaEngine.ensureLeadLastCaredAt(lead);
     }
 
     const latestLog = lead.callLogs && lead.callLogs.length > 0 ? lead.callLogs[0].note : "";
     const tagsStr = Array.isArray(lead.tags) ? lead.tags.join(" ") : "";
-    const rawCombined = `${lead.phone} ${lead._formattedPhone} ${lead.salonName || ""} ${lead.ownerName || ""} ${lead.email || ""} ${lead.assignedTo || ""} ${lead.region || ""} ${lead.stateCode || ""} ${tagsStr} ${lead.dealPackage || ""} ${latestLog}`;
+    const rawCombined = `${lead.phone} ${lead._formattedPhone} ${lead.salonName || ""} ${lead.ownerName || ""} ${lead.email || ""} ${lead.assignedTo || ""} ${lead.address || ""} ${lead.city || ""} ${lead.zipCode || ""} ${lead.region || ""} ${lead.stateCode || ""} ${tagsStr} ${lead.dealPackage || ""} ${latestLog}`;
     lead._searchRaw = rawCombined.toLowerCase();
     lead._searchNorm = removeVietnameseTones(rawCombined);
     return lead;
@@ -660,6 +671,9 @@
     if (window.SimpleCRMSalesIntelHub) {
       window.SimpleCRMSalesIntelHub.onDataChanged();
     }
+    if (window.SimpleCRMZipMapFinder) {
+      window.SimpleCRMZipMapFinder.onLeadsChanged();
+    }
   }
 
   function populateDynamicFilterOptions() {
@@ -848,6 +862,16 @@
     const t0 = performance.now();
     const now = new Date();
     const tab = state.activeTab;
+
+    if (window.SimpleCRMZipMapFinder) {
+      window.SimpleCRMZipMapFinder.setTabActive(tab === "zipmap");
+    }
+    if (tab === "zipmap") {
+      if (el.saleFollowHub) el.saleFollowHub.hidden = true;
+      renderStageHeader();
+      return;
+    }
+
     const rawQ = state.searchQuery.trim();
     const qLower = rawQ.toLowerCase();
     const qNorm = removeVietnameseTones(rawQ);
@@ -3838,6 +3862,8 @@
         "Email khách hàng": l.email || "",
         "Sale Take Care": l.assignedTo || "",
         "Mã Bang": l.stateCode || area.stateCode,
+        "Mã ZIP": l.zipCode || "",
+        "Địa chỉ": l.address || "",
         "Khu vực / Tiểu bang": l.region || area.regionName,
         "Múi giờ": area.tzShort,
         "Mức độ tiềm năng": stCfg.shortName,
@@ -6131,6 +6157,95 @@
             if (state.activeDrawerLeadId === lead.id) {
               renderDrawerContent();
             }
+          }
+        });
+      }
+
+      // Khởi tạo Tab "📍 Tìm Theo ZIP (Free Map)" & Lưu Nhanh Tiệm Mới 5 Giây (0đ, Không cần Google Cloud API Key)
+      if (window.SimpleCRMZipMapFinder) {
+        window.SimpleCRMZipMapFinder.init({
+          getAllLeads: () => state.allLeads,
+          getLeadById: (id) => state.leadMap.get(id) || null,
+          getLeadByPhone: (phone10) => state.phoneMap.get(phone10) || null,
+          toast: (msg) => showSimpleToast(msg),
+          copyText: (txt, btnEl) => copyTextWithFeedback(txt, btnEl),
+          openCallDrawer: (id) => openCallDrawer(id),
+          persistLead: async (lead) => {
+            if (!lead) return;
+            lead.updatedAt = new Date().toISOString();
+            lead.updatedBy = window.NailCRMDB.getRepName();
+            enrichLeadRuntime(lead);
+            await window.NailCRMDB.putLead(lead);
+            refreshDashboardAndTabs([lead.status, "follow"]);
+            populateDynamicFilterOptions();
+            if (state.activeTab !== "zipmap") renderTablePage();
+            if (state.activeDrawerLeadId === lead.id) renderDrawerContent();
+          },
+          createQuickCapturedLead: async ({ salonName, phone10, zipCode, city, stateCode, address, note }) => {
+            if (state.phoneMap.has(phone10)) {
+              showSimpleToast("⚠️ Số điện thoại này đã tồn tại trong kho CRM!");
+              return null;
+            }
+            let maxOrder = 7445;
+            for (let i = 0; i < state.allLeads.length; i++) {
+              if ((state.allLeads[i].orderIndex || 0) > maxOrder) {
+                maxOrder = state.allLeads[i].orderIndex;
+              }
+            }
+            const nextOrder = maxOrder + 1;
+            const nowIso = new Date().toISOString();
+            const repName = window.NailCRMDB.getRepName();
+            const regionCombined = ([city, stateCode].filter(Boolean).join(", ") + (zipCode ? ` ${zipCode}` : "")).trim();
+            const logNote = note
+              ? `📍 [Lưu từ Bản Đồ ZIP ${zipCode || ""}] ${note}`
+              : `📍 Lưu nhanh tiệm mới từ Bản Đồ ZIP ${zipCode || ""} (${city || stateCode || "US"})`;
+
+            const newLead = window.NailCRMDB.createLeadFromPhone(phone10, nextOrder, {
+              salonName,
+              zipCode: zipCode || "",
+              city: city || "",
+              address: address || "",
+              stateCode: stateCode || undefined,
+              region: regionCombined || undefined,
+              status: "raw",
+              updatedAt: nowIso,
+              updatedBy: repName,
+              callLogs: [
+                {
+                  id: `log_zip_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+                  at: nowIso,
+                  by: repName,
+                  note: logNote,
+                  tags: [],
+                  stageTo: "raw",
+                  isSystemOnly: true
+                }
+              ]
+            });
+
+            enrichLeadRuntime(newLead);
+            state.allLeads.push(newLead);
+            state.leadMap.set(newLead.id, newLead);
+            state.phoneMap.set(newLead.phone, newLead);
+            await window.NailCRMDB.putLead(newLead);
+
+            refreshDashboardAndTabs(["raw"]);
+            populateDynamicFilterOptions();
+            showSimpleToast(`✅ Đã lưu "${salonName}" (${newLead._formattedPhone}) vào Kho Data Mới!`);
+            return newLead;
+          },
+          deleteQuickCapturedLead: async (leadId) => {
+            const lead = state.leadMap.get(leadId);
+            if (!lead) return;
+            await window.NailCRMDB.deleteLeadsByIds([lead.id]);
+            state.allLeads = state.allLeads.filter((l) => l.id !== lead.id);
+            rebuildLookupMaps();
+            if (state.activeDrawerLeadId === lead.id) {
+              closeCallDrawer();
+            }
+            refreshDashboardAndTabs(["raw", "follow"]);
+            populateDynamicFilterOptions();
+            showSimpleToast(`🗑️ Đã xóa "${lead.salonName || lead._formattedPhone}" khỏi danh sách!`);
           }
         });
       }

@@ -166,7 +166,8 @@
     if (!a || !b) return true;
     const scalarKeys = [
       "status", "assignedTo", "salonName", "ownerName", "email",
-      "followUpAt", "region", "stateCode", "dealValue", "dealPackage",
+      "followUpAt", "region", "stateCode", "zipCode", "city", "address",
+      "dealValue", "dealPackage",
       "wonAt", "paymentStatus", "callCount", "lastCalledAt", "lastCaredAt",
       "aiClosingScore", "aiClassification", "dnc_or_invalid",
       "customCommissionAmount", "emailOpenCount", "emailClickCount", "lastInboundEmailAt",
@@ -610,6 +611,8 @@
       l.salonName ||
       l.ownerName ||
       l.email ||
+      l.zipCode ||
+      l.address ||
       l.callCount > 0 ||
       (l.tags && l.tags.length > 0) ||
       l.followUpAt ||
@@ -638,6 +641,9 @@
       assignedTo: ex.assignedTo || "",
       region: ex.region || area.regionName,
       stateCode: ex.stateCode || area.stateCode,
+      zipCode: ex.zipCode || "",
+      city: ex.city || "",
+      address: ex.address || "",
       status: ex.status || "raw",
       tags: Array.isArray(ex.tags) ? ex.tags : [],
       followUpAt: ex.followUpAt || "",

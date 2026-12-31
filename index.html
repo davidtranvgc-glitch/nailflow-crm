@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=20261231hub1" />
+  <link rel="stylesheet" href="css/styles.css?v=20261231zip2" />
 </head>
 <body>
   <!-- Màn hình khởi tạo IndexedDB lần đầu -->
@@ -337,6 +337,17 @@
         </div>
         <span class="pipe-desc"> Theo dõi &amp; CSKH theo từng Sale</span>
         <span class="pipe-due-dot" id="dueDot-follow" hidden title="Có khách của Sale đến hẹn gọi lại hôm nay!"></span>
+      </button>
+
+      <!-- TAB MỚI: TÌM TIỆM NAIL THEO MÃ ZIP MỸ TRÊN BẢN ĐỒ MIỄN PHÍ (0Đ - KHÔNG CẦN API KEY) -->
+      <button type="button" class="pipe-tab theme-zipmap" data-tab="zipmap">
+        <span class="pipe-step">Bản Đồ Miễn Phí • 0đ</span>
+        <div class="pipe-main">
+          <span class="pipe-icon">📍</span>
+          <span class="pipe-name">Tìm Theo ZIP (Free Map)</span>
+          <span class="pipe-count zip-tab-badge">0đ • Free</span>
+        </div>
+        <span class="pipe-desc">Tra cứu Google Maps theo ZIP, chống trùng &amp; lưu nhanh 5s</span>
       </button>
     </nav>
 
@@ -2330,21 +2341,22 @@
   <!-- Scripts -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=20261231hub1"></script>
-  <script src="js/mail-config.js?v=20261231hub1"></script>
+  <script src="js/firebase-config.js?v=20261231zip2"></script>
+  <script src="js/mail-config.js?v=20261231zip2"></script>
   <script src="js/xlsx.full.min.js"></script>
-  <script src="js/us-area-codes.js?v=20261231hub1"></script>
+  <script src="js/us-area-codes.js?v=20261231zip2"></script>
   <script src="js/seed-phones.js"></script>
-  <script src="js/db.js?v=20261231hub1"></script>
-  <script src="js/push-reminder.js?v=20261231hub1"></script>
-  <script src="js/sales-knowledge.js?v=20261231hub1"></script>
-  <script src="js/ai-support.js?v=20261231hub1"></script>
-  <script src="js/fulfillment-bridge.js?v=20261231hub1"></script>
-  <script src="js/sales-report.js?v=20261231hub1"></script>
-  <script src="js/sales-power-tools.js?v=20261231hub1"></script>
-  <script src="js/sla-care-engine.js?v=20261231hub1"></script>
-  <script src="js/rc-ai-recorder.js?v=20261231hub1"></script>
-  <script src="js/sales-intelligence-hub.js?v=20261231hub1"></script>
-  <script src="js/app.js?v=20261231hub1"></script>
+  <script src="js/db.js?v=20261231zip2"></script>
+  <script src="js/push-reminder.js?v=20261231zip2"></script>
+  <script src="js/sales-knowledge.js?v=20261231zip2"></script>
+  <script src="js/ai-support.js?v=20261231zip2"></script>
+  <script src="js/fulfillment-bridge.js?v=20261231zip2"></script>
+  <script src="js/sales-report.js?v=20261231zip2"></script>
+  <script src="js/sales-power-tools.js?v=20261231zip2"></script>
+  <script src="js/sla-care-engine.js?v=20261231zip2"></script>
+  <script src="js/rc-ai-recorder.js?v=20261231zip2"></script>
+  <script src="js/sales-intelligence-hub.js?v=20261231zip2"></script>
+  <script src="js/zip-map-finder.js?v=20261231zip2"></script>
+  <script src="js/app.js?v=20261231zip2"></script>
 </body>
 </html>

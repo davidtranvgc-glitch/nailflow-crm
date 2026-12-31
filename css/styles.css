@@ -11466,3 +11466,745 @@ html, body {
   font-size: 13.2px;
 }
 
+/* ==========================================================================
+   TAB MỚI: 📍 TÌM THEO ZIP (FREE MAP) & 5-SECOND QUICK CAPTURE (0Đ, NO API KEY)
+   ========================================================================== */
+@media (min-width: 1100px) {
+  .pipeline-tabs {
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  }
+  .pipe-tab.theme-zipmap {
+    grid-column: span 2;
+  }
+}
+.zip-tab-badge {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.pipe-tab.theme-zipmap {
+  background: linear-gradient(135deg, #F0FDF4 0%, #EFF6FF 100%);
+  border-color: #86EFAC;
+}
+.pipe-tab.theme-zipmap:hover {
+  border-color: #10B981;
+  box-shadow: 0 6px 16px rgba(16, 185, 129, 0.14);
+}
+.pipe-tab.theme-zipmap.active {
+  background: linear-gradient(135deg, #059669 0%, #0284C7 100%) !important;
+  border-color: #059669 !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 8px 20px rgba(5, 150, 105, 0.25);
+}
+.pipe-tab.theme-zipmap.active .pipe-step,
+.pipe-tab.theme-zipmap.active .pipe-name,
+.pipe-tab.theme-zipmap.active .pipe-desc {
+  color: #FFFFFF !important;
+}
+.zip-tab-badge {
+  background: #DCFCE7 !important;
+  color: #047857 !important;
+  border: 1px solid #86EFAC;
+}
+.pipe-tab.theme-zipmap.active .zip-tab-badge {
+  background: rgba(255, 255, 255, 0.22) !important;
+  color: #FFFFFF !important;
+  border-color: rgba(255, 255, 255, 0.45);
+}
+.stage-badge.st-zipmap {
+  background: #ECFDF5;
+  color: #047857;
+  border: 1px solid #6EE7B7;
+}
+
+/* Ẩn bảng danh sách thường khi đang ở chế độ Bản đồ ZIP */
+.workspace-card.is-zipmap-mode .filter-toolbar,
+.workspace-card.is-zipmap-mode .table-responsive,
+.workspace-card.is-zipmap-mode #emptyState,
+.workspace-card.is-zipmap-mode #paginationBar,
+.workspace-card.is-zipmap-mode #saleFollowHub {
+  display: none !important;
+}
+.zip-map-workspace[hidden] {
+  display: none !important;
+}
+
+.zip-map-workspace {
+  padding: 16px 20px 22px;
+  background: #F8FBFF;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* 1. Thanh Tìm Kiếm Mã ZIP & Nhận Diện Khu Vực */
+.zip-top-control-panel {
+  background: #FFFFFF;
+  border: 1.5px solid #D5EBFA;
+  border-radius: 18px;
+  padding: 13px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: 0 4px 14px rgba(29, 57, 207, 0.04);
+}
+.zip-search-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.zip-search-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.zip-input-group {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.zip-input-icon {
+  position: absolute;
+  left: 13px;
+  font-size: 16px;
+  pointer-events: none;
+}
+#zipCodeSearchInput {
+  width: 265px;
+  padding: 10px 14px 10px 38px;
+  border-radius: 999px;
+  border: 1.8px solid #93C5FD;
+  background: #F8FAFC;
+  font-size: 15.5px;
+  font-weight: 800;
+  color: #0F172A;
+  letter-spacing: 0.03em;
+  transition: all 0.15s ease;
+}
+#zipCodeSearchInput:focus {
+  outline: none;
+  background: #FFFFFF;
+  border-color: #1D39CF;
+  box-shadow: 0 0 0 4px rgba(29, 57, 207, 0.14);
+}
+.zip-submit-btn {
+  border-radius: 999px !important;
+  padding: 10px 18px !important;
+  font-size: 14.5px !important;
+  font-weight: 800 !important;
+}
+
+.zip-recent-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.zip-recent-lbl {
+  font-size: 12.8px;
+  font-weight: 800;
+  color: #64748B;
+  margin-right: 2px;
+}
+.zip-recent-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5.5px 12px;
+  border-radius: 999px;
+  border: 1.5px solid #DCEEFF;
+  background: #F4FAFF;
+  color: #1E3A8A;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.zip-recent-chip span {
+  color: #475569;
+  font-weight: 600;
+  font-size: 12.2px;
+}
+.zip-recent-chip:hover {
+  background: #E0F2FE;
+  border-color: #7DD3FC;
+  transform: translateY(-1px);
+}
+.zip-recent-chip.active {
+  background: #1D39CF;
+  border-color: #1D39CF;
+  color: #FFFFFF;
+}
+.zip-recent-chip.active span {
+  color: #DBEAFE;
+}
+
+.zip-validation-msg {
+  background: #FEF2F2;
+  border: 1px solid #FECACA;
+  color: #B91C1C;
+  padding: 8px 13px;
+  border-radius: 11px;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.zip-area-info-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 4px;
+  border-top: 1px dashed #E2E8F0;
+}
+.zip-area-info-bar[hidden] {
+  display: none !important;
+}
+.zip-info-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6.5px 13px;
+  border-radius: 999px;
+  font-size: 13.4px;
+  font-weight: 600;
+}
+.zip-info-pill.is-place {
+  background: #EFF6FF;
+  border: 1px solid #BFDBFE;
+  color: #1E3A8A;
+}
+.zip-info-pill.is-open-hours {
+  background: #ECFDF5;
+  border: 1px solid #A7F3D0;
+  color: #065F46;
+}
+.zip-dot-live {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #10B981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22);
+}
+.zip-info-pill.is-closed-warn {
+  background: #FFFBEB;
+  border: 1px solid #FDE68A;
+  color: #92400E;
+}
+.zip-info-pill.is-territory-alert {
+  background: #FEF2F2;
+  border: 1.5px solid #FCA5A5;
+  color: #991B1B;
+}
+.zip-info-pill.is-territory-clean {
+  background: #F0FDF4;
+  border: 1px solid #BBF7D0;
+  color: #166534;
+}
+
+/* 2. Bố Cục Chia Đôi Màn Hình (Trái 35% — Phải 65%) */
+.zip-split-layout {
+  display: grid;
+  grid-template-columns: 35fr 65fr;
+  gap: 16px;
+  align-items: stretch;
+  min-height: 670px;
+}
+@media (max-width: 1080px) {
+  .zip-split-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.zip-left-column {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  min-width: 0;
+}
+
+.zip-panel-card {
+  background: #FFFFFF;
+  border: 1.5px solid #D5EBFA;
+  border-radius: 18px;
+  padding: 13px 14px;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.035);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.zip-quick-capture-card {
+  border-top: 3.5px solid #10B981;
+  background: linear-gradient(180deg, #F0FDF4 0%, #FFFFFF 38%);
+}
+.zip-crm-check-card {
+  border-top: 3.5px solid #1D39CF;
+  flex: 1;
+  min-height: 300px;
+}
+
+.zip-panel-head {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.zip-panel-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 14.4px;
+  color: #0F172A;
+}
+.zip-panel-sub {
+  font-size: 12.4px;
+  color: #64748B;
+}
+.zip-count-badge {
+  background: #1D39CF;
+  color: #FFFFFF;
+  font-size: 12.5px;
+  font-weight: 800;
+  padding: 2px 10px;
+  border-radius: 999px;
+}
+.zip-5s-pill {
+  background: #DCFCE7;
+  color: #047857;
+  border: 1px solid #86EFAC;
+  font-size: 11.6px;
+  font-weight: 800;
+  padding: 2px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+/* Quick Capture Form */
+.zip-qc-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.zip-qc-auto-loc {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) 56px;
+  gap: 7px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 12px;
+  padding: 7px 9px;
+}
+.zip-qc-auto-loc label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.zip-qc-auto-loc label span {
+  font-size: 10.8px;
+  font-weight: 800;
+  color: #64748B;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.zip-qc-auto-loc input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  border: 1px solid #CBD5E1;
+  border-radius: 8px;
+  padding: 5px 7px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #0F172A;
+  background: #FFFFFF;
+}
+.zip-qc-row-2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+}
+.zip-qc-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.zip-qc-field label {
+  font-size: 12.2px;
+  font-weight: 800;
+  color: #334155;
+}
+.zip-qc-field input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  border: 1.5px solid #CBD5E1;
+  border-radius: 10px;
+  padding: 7.5px 9px;
+  font-size: 13.4px;
+  color: #0F172A;
+  background: #FFFFFF;
+}
+.zip-qc-field input:focus {
+  outline: none;
+  border-color: #059669;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15);
+}
+
+.qc-dedupe-banner {
+  border-radius: 11px;
+  padding: 8px 10px;
+  font-size: 12.6px;
+  line-height: 1.45;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.qc-dedupe-banner[hidden] {
+  display: none !important;
+}
+.qc-dedupe-banner.is-clean {
+  background: #ECFDF5;
+  border: 1px solid #6EE7B7;
+  color: #065F46;
+}
+.qc-dedupe-banner.is-dup {
+  background: #FFFBEB;
+  border: 1.5px solid #F59E0B;
+  color: #92400E;
+}
+
+.btn-qc-save-lead {
+  width: 100%;
+  padding: 9.5px 14px;
+  border-radius: 12px;
+  border: none;
+  background: linear-gradient(135deg, #059669 0%, #10B981 100%);
+  color: #FFFFFF;
+  font-size: 14.2px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.25);
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+.btn-qc-save-lead:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+.btn-qc-save-lead:disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
+}
+
+/* Mini Anti-Duplicate Filter & CRM Cards List */
+.zip-mini-filter-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.zip-mini-search-icon {
+  position: absolute;
+  left: 11px;
+  font-size: 13.5px;
+  pointer-events: none;
+}
+#zipCrmQuickFilterInput {
+  width: 100%;
+  padding: 8px 30px 8px 33px;
+  border-radius: 999px;
+  border: 1.5px solid #CBD5E1;
+  background: #F8FAFC;
+  font-size: 13.3px;
+  color: #0F172A;
+}
+#zipCrmQuickFilterInput:focus {
+  outline: none;
+  background: #FFFFFF;
+  border-color: #1D39CF;
+  box-shadow: 0 0 0 3px rgba(29, 57, 207, 0.12);
+}
+.zip-mini-clear {
+  position: absolute;
+  right: 8px;
+  border: none;
+  background: transparent;
+  color: #64748B;
+  cursor: pointer;
+  font-size: 13px;
+  padding: 3px 6px;
+}
+
+.zip-crm-matches-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding-right: 3px;
+}
+.zip-crm-empty {
+  padding: 18px 14px;
+  text-align: center;
+  background: #F8FAFC;
+  border: 1.5px dashed #CBD5E1;
+  border-radius: 13px;
+  color: #475569;
+  font-size: 13.2px;
+  line-height: 1.55;
+}
+.zip-global-dedupe-divider {
+  font-size: 12.2px;
+  font-weight: 800;
+  color: #B45309;
+  background: #FFFBEB;
+  border: 1px solid #FDE68A;
+  border-radius: 9px;
+  padding: 6px 10px;
+  margin-top: 4px;
+}
+
+.zip-crm-card {
+  background: #FFFFFF;
+  border: 1.5px solid #E2E8F0;
+  border-radius: 14px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.zip-crm-card:hover {
+  border-color: #93C5FD;
+  box-shadow: 0 3px 10px rgba(29, 57, 207, 0.07);
+}
+.zip-crm-card.is-won-card {
+  border-left: 4.5px solid #10B981;
+  background: linear-gradient(90deg, #ECFDF5 0%, #FFFFFF 50%);
+}
+.zip-crm-card.is-just-saved {
+  border-color: #10B981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18);
+}
+.zip-crm-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.zip-crm-title-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.zip-crm-salon {
+  font-size: 14.4px;
+  font-weight: 800;
+  color: #0F172A;
+}
+.zip-global-hit-tag {
+  font-size: 11px;
+  font-weight: 800;
+  background: #FEF3C7;
+  color: #B45309;
+  padding: 1px 7px;
+  border-radius: 999px;
+}
+.zip-stage-pill {
+  font-size: 11.6px !important;
+  padding: 2px 8px !important;
+  white-space: nowrap;
+}
+.zip-crm-phone-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 13.2px;
+}
+.zip-crm-phone {
+  font-weight: 900;
+  color: #1D39CF;
+}
+.zip-crm-owner,
+.zip-crm-rep {
+  color: #475569;
+  font-weight: 700;
+}
+.zip-crm-addr {
+  font-size: 12.4px;
+  color: #64748B;
+}
+.zip-crm-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+.btn-zip-open-note {
+  margin-left: auto;
+  background: #EDF6FF;
+  border: 1px solid #93C5FD;
+  color: #1D39CF;
+  border-radius: 999px;
+  padding: 4.5px 10px;
+  font-size: 12.4px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.btn-zip-open-note:hover {
+  background: #DBEAFE;
+}
+.btn-zip-del-raw {
+  background: #FFF1F2;
+  border: 1px solid #FECDD3;
+  color: #BE123C;
+  border-radius: 999px;
+  padding: 4px 8px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.btn-zip-del-raw:hover {
+  background: #FFE4E6;
+}
+
+/* Khung Bản Đồ Google Maps Bên Phải (65%) */
+.zip-right-map-column {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.zip-map-card {
+  background: #FFFFFF;
+  border: 1.5px solid #D5EBFA;
+  border-radius: 20px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 670px;
+  box-shadow: 0 8px 24px rgba(29, 57, 207, 0.06);
+}
+.zip-map-topbar {
+  padding: 12px 16px;
+  background: linear-gradient(90deg, #F0F9FF 0%, #ECFDF5 100%);
+  border-bottom: 1.5px solid #DCEEFF;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.zip-map-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.zip-free-badge {
+  background: #059669;
+  color: #FFFFFF;
+  font-size: 11.5px;
+  font-weight: 900;
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+.zip-map-title {
+  font-size: 14.8px;
+  font-weight: 700;
+  color: #0F172A;
+}
+.btn-gmaps-sideview {
+  background: linear-gradient(135deg, #1D39CF 0%, #0284C7 100%);
+  color: #FFFFFF;
+  border: none;
+  border-radius: 999px;
+  padding: 8px 15px;
+  font-size: 13.4px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(2, 132, 199, 0.24);
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+.btn-gmaps-sideview:hover {
+  filter: brightness(1.07);
+  transform: translateY(-1px);
+}
+
+.zip-map-frame-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 610px;
+  background: #EEF2F6;
+}
+.zip-google-map-iframe {
+  width: 100%;
+  height: 100%;
+  min-height: 610px;
+  border: 0;
+  display: block;
+}
+
+.zip-map-skeleton {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background: linear-gradient(110deg, #F1F5F9 8%, #E2E8F0 18%, #F1F5F9 33%);
+  background-size: 200% 100%;
+  animation: zipSkelShimmer 1.35s linear infinite;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+.zip-map-skeleton[hidden] {
+  display: none !important;
+}
+@keyframes zipSkelShimmer {
+  to {
+    background-position-x: -200%;
+  }
+}
+.zip-skel-content {
+  background: rgba(255, 255, 255, 0.92);
+  border: 1.5px solid #CBD5E1;
+  border-radius: 18px;
+  padding: 20px 26px;
+  text-align: center;
+  max-width: 440px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.08);
+}
+.zip-skel-content strong {
+  font-size: 15px;
+  color: #0F172A;
+}
+.zip-skel-content span {
+  font-size: 12.8px;
+  color: #64748B;
+  line-height: 1.5;
+}
+.zip-skel-spinner {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 3.5px solid #DBEAFE;
+  border-top-color: #1D39CF;
+  animation: zipSpin 0.8s linear infinite;
+}
+@keyframes zipSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+
