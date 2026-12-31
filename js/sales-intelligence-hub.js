@@ -955,7 +955,7 @@
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                 ${tierBadge}
                 <strong style="font-size:16px;color:#0F172A;">${esc(salonLbl)}</strong>
-                <span style="font-weight:800;color:#1D39CF;">${esc(lead._formattedPhone || lead.phone)}</span>
+                <span style="font-weight:800;color:#287D70;">${esc(lead._formattedPhone || lead.phone)}</span>
                 ${lead.ownerName ? `<span style="color:#475569;font-weight:700;">• 👤 ${esc(lead.ownerName)}</span>` : ""}
                 ${lead.assignedTo ? `<span style="color:#0F766E;font-weight:700;">• 👩‍💼 ${esc(lead.assignedTo)}</span>` : ""}
               </div>
@@ -1641,7 +1641,7 @@
       const lid = actBtn.getAttribute("data-lead-id");
       const lead = lid && bridge && bridge.getLeadById ? bridge.getLeadById(lid) : null;
       if (!lead) return;
-      delete lead.customCommissionAmount;
+      lead.customCommissionAmount = "";
       lead.updatedAt = new Date().toISOString();
       if (bridge.persistLead) await bridge.persistLead(lead);
       refreshCommissionKpiAndModals();
@@ -1702,7 +1702,7 @@
       if (!lead) return;
       const rawVal = dealInput.value.trim();
       if (rawVal === "") {
-        delete lead.customCommissionAmount;
+        lead.customCommissionAmount = "";
       } else {
         lead.customCommissionAmount = Math.max(0, Number(rawVal) || 0);
       }
