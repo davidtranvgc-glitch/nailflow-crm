@@ -955,7 +955,7 @@
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                 ${tierBadge}
                 <strong style="font-size:16px;color:#0F172A;">${esc(salonLbl)}</strong>
-                <span style="font-weight:800;color:#226E94;">${esc(lead._formattedPhone || lead.phone)}</span>
+                <span style="font-weight:800;color:#287D70;">${esc(lead._formattedPhone || lead.phone)}</span>
                 ${lead.ownerName ? `<span style="color:#475569;font-weight:700;">• 👤 ${esc(lead.ownerName)}</span>` : ""}
                 ${lead.assignedTo ? `<span style="color:#0F766E;font-weight:700;">• 👩‍💼 ${esc(lead.assignedTo)}</span>` : ""}
               </div>

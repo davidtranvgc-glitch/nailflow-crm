@@ -4,49 +4,47 @@
    ========================================================================== */
 
 :root {
-  /* === Bảng màu chủ đạo Kermit Pastel Palette (#75BDE0 • #78D1D2 • #97DBAE • #CDE4AD) === */
-  --km-sky: #75BDE0;
-  --km-aqua: #78D1D2;
-  --km-mint: #97DBAE;
-  --km-lime: #CDE4AD;
-  --km-ink: #1D2E3F;
-  --km-sky-deep: #26769E;
-  --km-aqua-deep: #22797B;
-  --km-mint-deep: #237447;
+  /* === Bảng màu chủ đạo Glassdoor Palette (#3D9A8B • #2EB19F • #63C2D2 • #B7EDFF) === */
+  --gd-forest: #3D9A8B;
+  --gd-forest-deep: #287D70;
+  --gd-jade: #2EB19F;
+  --gd-cerulean: #63C2D2;
+  --gd-ice: #B7EDFF;
+  --gd-ink: #1E2D3B;
 
   /* Hệ thống Font San Francisco (Chủ đạo) + Sans-serif đồng điệu (Inter & Plus Jakarta Sans) */
   --font-sf: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'San Francisco', 'Inter', 'Plus Jakarta Sans', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --font-sf-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'San Francisco', 'Plus Jakarta Sans', 'Inter', 'Segoe UI', sans-serif;
 
-  --brand-cobalt: #28779F;
-  --brand-teal: #78D1D2;
-  --brand-aqua: #97DBAE;
-  --brand-ice: #CDE4AD;
-  --brand-sky: #75BDE0;
-  --brand-azure: #75BDE0;
+  --brand-cobalt: #2D8778;
+  --brand-teal: #3D9A8B;
+  --brand-aqua: #2EB19F;
+  --brand-ice: #B7EDFF;
+  --brand-sky: #63C2D2;
+  --brand-azure: #63C2D2;
 
-  --grad-ocean: linear-gradient(135deg, #78D1D2 0%, #97DBAE 100%);
-  --grad-cobalt: linear-gradient(135deg, #75BDE0 0%, #78D1D2 100%);
-  --grad-cerulean: linear-gradient(135deg, #97DBAE 0%, #CDE4AD 100%);
-  --grad-soft-ice: linear-gradient(135deg, #EFF8FD 0%, #F4FBEF 100%);
+  --grad-ocean: linear-gradient(135deg, #2EB19F 0%, #63C2D2 100%);
+  --grad-cobalt: linear-gradient(135deg, #3D9A8B 0%, #2EB19F 100%);
+  --grad-cerulean: linear-gradient(135deg, #3D9A8B 0%, #63C2D2 100%);
+  --grad-soft-ice: linear-gradient(135deg, #ECFAFE 0%, #EAF8F6 100%);
 
-  --bg-canvas: #F4FAF8;
+  --bg-canvas: #F3FAFA;
   --bg-surface: #FFFFFF;
-  --bg-subtle: #F1F9FC;
-  --border-light: #CFE9F2;
-  --border-hover: #75BDE0;
+  --bg-subtle: #EFF9FC;
+  --border-light: #CBEBF5;
+  --border-hover: #63C2D2;
 
-  --text-primary: #1E2E3E;
-  --text-secondary: #384E62;
-  --text-muted: #5F768A;
-  --text-light: #8CA2B4;
+  --text-primary: #1E2D3B;
+  --text-secondary: #374E60;
+  --text-muted: #5F778A;
+  --text-light: #8CA2B3;
 
-  /* Bộ màu Pastel chuẩn theo từng cấp độ tiềm năng (hài hòa bảng màu Kermit) */
-  /* 1. Kermit Sky (#75BDE0 - Kho Data Mới) */
-  --raw-bg: #EDF7FC;
-  --raw-border: #75BDE0;
-  --raw-text: #1F688E;
-  --raw-accent: #75BDE0;
+  /* Bộ màu Pastel chuẩn theo từng cấp độ tiềm năng (hài hòa bảng màu Glassdoor) */
+  /* 1. Ice Blue / Cerulean (#63C2D2 & #B7EDFF - Kho Data Mới) */
+  --raw-bg: #ECFAFE;
+  --raw-border: #B7EDFF;
+  --raw-text: #246F80;
+  --raw-accent: #63C2D2;
 
   /* 2. Vàng Amber (Gọi Lại Sau) */
   --callback-bg: #FEF6E0;
@@ -54,11 +52,11 @@
   --callback-text: #B45309;
   --callback-accent: #F59E0B;
 
-  /* 3. Kermit Pistachio Lime (#CDE4AD - Ít Tiềm Năng / Nuôi dưỡng) */
-  --low-bg: #F4FAE9;
-  --low-border: #CDE4AD;
-  --low-text: #3E6B24;
-  --low-accent: #CDE4AD;
+  /* 3. Tím Lavender (Ít Tiềm Năng) */
+  --low-bg: #F3EEFF;
+  --low-border: #DDD0FE;
+  --low-text: #6D28D9;
+  --low-accent: #8B5CF6;
 
   /* 4. Hồng Coral (Tiềm Năng Vừa) */
   --warm-bg: #FFF0F3;
@@ -72,11 +70,11 @@
   --hot-text: #C2410C;
   --hot-accent: #F97316;
 
-  /* 6. Kermit Mint (#97DBAE - Chốt Thành Công) */
-  --won-bg: #ECF9F0;
-  --won-border: #97DBAE;
-  --won-text: #1F6D3F;
-  --won-accent: #97DBAE;
+  /* 6. Glassdoor Jade Mint (#2EB19F - Chốt Thành Công) */
+  --won-bg: #E7F8F5;
+  --won-border: #9DE3D7;
+  --won-text: #216E62;
+  --won-accent: #2EB19F;
 
   /* 7. Trang phụ - Lưu Trữ / Loại Bỏ */
   --lost-bg: #F1F6F8;
@@ -84,10 +82,10 @@
   --lost-text: #496070;
   --lost-accent: #678092;
 
-  --shadow-xs: 0 2px 6px rgba(30, 46, 62, 0.045);
-  --shadow-sm: 0 6px 20px rgba(117, 189, 224, 0.12);
-  --shadow-md: 0 12px 32px rgba(120, 209, 210, 0.16);
-  --shadow-lg: 0 22px 54px rgba(30, 46, 62, 0.14);
+  --shadow-xs: 0 2px 6px rgba(30, 45, 59, 0.045);
+  --shadow-sm: 0 6px 20px rgba(61, 154, 139, 0.075);
+  --shadow-md: 0 12px 32px rgba(61, 154, 139, 0.11);
+  --shadow-lg: 0 22px 54px rgba(30, 45, 59, 0.15);
 
   --radius-sm: 12px;
   --radius-md: 16px;
@@ -102,7 +100,7 @@
 html, body {
   margin: 0;
   padding: 0;
-  background: linear-gradient(180deg, #EDF8FC 0%, #F4FAF7 46%, #F8FCF5 100%);
+  background: linear-gradient(180deg, #EAF9FD 0%, #F3FAFA 42%, #F9FDFD 100%);
   background-attachment: fixed;
   color: var(--text-primary);
   font-family: var(--font-sf);
@@ -4332,7 +4330,7 @@ button, input, select, textarea {
 
 /* ==========================================================================
    NAILSOFT-INSPIRED FRIENDLY OCEAN-AQUA UI/UX + +15% TYPOGRAPHY SCALE
-   Palette: #3484AC | #97DBAE | #9EDFE5 | #9ED0FF | #78D1D2
+   Palette: #3D9A8B | #2EB19F | #9EDFE5 | #9ED0FF | #63C2D2
    Soft Font: Nunito / Be Vietnam Pro (+15% font scale across workspace)
    ========================================================================== */
 
@@ -4386,7 +4384,7 @@ button, input, select, textarea {
 .brand-title {
   font-size: 20.5px;
   font-weight: 900;
-  background: linear-gradient(135deg, #3484AC 0%, #78D1D2 100%);
+  background: linear-gradient(135deg, #3D9A8B 0%, #63C2D2 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -4521,7 +4519,7 @@ button, input, select, textarea {
   box-shadow: 0 5px 14px rgba(29, 57, 207, 0.24);
 }
 .btn-hostinger-header {
-  background: linear-gradient(135deg, #78D1D2 0%, #3484AC 100%);
+  background: linear-gradient(135deg, #63C2D2 0%, #3D9A8B 100%);
   color: #FFFFFF;
   border: none;
   box-shadow: 0 5px 14px rgba(33, 145, 255, 0.26);
@@ -5776,7 +5774,7 @@ button, input, select, textarea {
   padding: 12px 20px;
   border-radius: 999px;
   border: 2px solid rgba(255, 255, 255, 0.85);
-  background: linear-gradient(135deg, #3484AC 0%, #78D1D2 52%, #97DBAE 100%);
+  background: linear-gradient(135deg, #3D9A8B 0%, #63C2D2 52%, #2EB19F 100%);
   color: #FFFFFF;
   font-size: 15.5px;
   font-weight: 900;
@@ -5848,7 +5846,7 @@ button, input, select, textarea {
 
 /* Header Cổng Chat AI */
 .ai-panel-header {
-  background: linear-gradient(135deg, #3484AC 0%, #78D1D2 58%, #97DBAE 100%);
+  background: linear-gradient(135deg, #3D9A8B 0%, #63C2D2 58%, #2EB19F 100%);
   color: #FFFFFF;
   padding: 13px 16px;
   display: flex;
@@ -7297,7 +7295,7 @@ html, body {
    TRUNG TÂM BÁO CÁO SALE CHI TIẾT & BIỂU ĐỒ TRỰC QUAN (SALES ANALYTICS SUITE)
    ========================================================================== */
 .btn-sales-report-header {
-  background: linear-gradient(135deg, #3484AC 0%, #97DBAE 100%);
+  background: linear-gradient(135deg, #3D9A8B 0%, #2EB19F 100%);
   color: #FFFFFF !important;
   border: none !important;
   font-weight: 800;
@@ -7428,7 +7426,7 @@ html, body {
   width: 48px;
   height: 48px;
   border-radius: 15px;
-  background: linear-gradient(135deg, #3484AC 0%, #97DBAE 100%);
+  background: linear-gradient(135deg, #3D9A8B 0%, #2EB19F 100%);
   color: #FFFFFF;
   font-size: 24px;
   display: flex;
@@ -7458,7 +7456,7 @@ html, body {
   border-radius: 999px;
   background: #E6F4FF;
   border: 1px solid #B5DCFF;
-  color: #3484AC;
+  color: #3D9A8B;
   font-size: 13.8px;
   font-weight: 800;
 }
@@ -7503,14 +7501,14 @@ html, body {
   transition: all 0.15s ease;
 }
 .sr-preset-btn:hover {
-  border-color: #78D1D2;
+  border-color: #63C2D2;
   background: #EAF5FF;
-  color: #3484AC;
+  color: #3D9A8B;
 }
 .sr-preset-btn.active {
-  background: linear-gradient(135deg, #3484AC 0%, #78D1D2 100%);
+  background: linear-gradient(135deg, #3D9A8B 0%, #63C2D2 100%);
   color: #FFFFFF;
-  border-color: #3484AC;
+  border-color: #3D9A8B;
   box-shadow: 0 4px 12px rgba(29, 57, 207, 0.24);
 }
 
@@ -7537,7 +7535,7 @@ html, body {
   border-radius: 9px;
   border: 1px solid #C8E2FA;
   background: #FFFFFF;
-  color: #3484AC;
+  color: #3D9A8B;
   font-size: 13px;
   font-weight: 800;
   cursor: pointer;
@@ -7547,7 +7545,7 @@ html, body {
   transition: all 0.14s ease;
 }
 .sr-step-btn:hover {
-  background: #3484AC;
+  background: #3D9A8B;
   color: #FFFFFF;
 }
 .sr-date-field {
@@ -7571,7 +7569,7 @@ html, body {
 }
 .sr-date-field input[type="date"]:focus {
   outline: none;
-  border-color: #78D1D2;
+  border-color: #63C2D2;
   box-shadow: 0 0 0 3px rgba(33, 145, 255, 0.15);
 }
 .sr-date-arrow {
@@ -7600,7 +7598,7 @@ html, body {
 .sr-select-wrap select {
   border: none;
   background: transparent;
-  color: #3484AC;
+  color: #3D9A8B;
   font-family: inherit;
   font-size: 14.5px;
   font-weight: 800;
@@ -7626,7 +7624,7 @@ html, body {
 .sr-demo-chk input {
   width: 16px;
   height: 16px;
-  accent-color: #97DBAE;
+  accent-color: #2EB19F;
   cursor: pointer;
 }
 
@@ -7667,10 +7665,10 @@ html, body {
   right: 0;
   height: 4px;
 }
-.sr-kpi-blue::before { background: linear-gradient(90deg, #78D1D2, #67B8FF); }
-.sr-kpi-aqua::before { background: linear-gradient(90deg, #97DBAE, #63E6DB); }
+.sr-kpi-blue::before { background: linear-gradient(90deg, #63C2D2, #67B8FF); }
+.sr-kpi-aqua::before { background: linear-gradient(90deg, #2EB19F, #63E6DB); }
 .sr-kpi-emerald::before { background: linear-gradient(90deg, #10B981, #34D399); }
-.sr-kpi-cobalt::before { background: linear-gradient(90deg, #3484AC, #78D1D2); }
+.sr-kpi-cobalt::before { background: linear-gradient(90deg, #3D9A8B, #63C2D2); }
 .sr-kpi-amber::before { background: linear-gradient(90deg, #F59E0B, #FBBF24); }
 .sr-kpi-peach::before { background: linear-gradient(90deg, #F97316, #FB7185); }
 
@@ -7718,7 +7716,7 @@ html, body {
 .sr-delta-pill.is-flat,
 .sr-badge-mini {
   background: #EAF4FF;
-  color: #3484AC;
+  color: #3D9A8B;
 }
 
 /* Lưới Biểu đồ */
@@ -7789,11 +7787,11 @@ html, body {
   transition: all 0.14s ease;
 }
 .sr-seg-btn:hover {
-  color: #3484AC;
+  color: #3D9A8B;
 }
 .sr-seg-btn.active {
   background: #FFFFFF;
-  color: #3484AC;
+  color: #3D9A8B;
   box-shadow: 0 2px 8px rgba(29, 57, 207, 0.14);
 }
 
@@ -7853,7 +7851,7 @@ html, body {
 }
 .sr-funnel-step:hover {
   transform: translateX(3px);
-  border-color: #78D1D2;
+  border-color: #63C2D2;
 }
 .sr-funnel-top {
   display: flex;
@@ -7874,7 +7872,7 @@ html, body {
   padding: 1px 8px;
   border-radius: 999px;
   background: #E8F4FF;
-  color: #3484AC;
+  color: #3D9A8B;
   font-size: 12.4px;
   font-weight: 800;
 }
@@ -7965,11 +7963,11 @@ html, body {
 .sr-tag-fill {
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #97DBAE, #78D1D2);
+  background: linear-gradient(90deg, #2EB19F, #63C2D2);
 }
 .sr-tag-cnt {
   font-weight: 800;
-  color: #3484AC;
+  color: #3D9A8B;
   font-variant-numeric: tabular-nums;
 }
 
@@ -8070,7 +8068,7 @@ html, body {
 }
 .sr-data-table th {
   background: #EFF7FF;
-  color: #3484AC;
+  color: #3D9A8B;
   font-weight: 800;
   text-align: left;
   padding: 11px 13px;
@@ -8337,7 +8335,7 @@ html, body {
 #wonModalBackdrop .won-panel-heading {
   font-size: 15.5px;
   font-weight: 900;
-  color: #3484AC;
+  color: #3D9A8B;
   padding-bottom: 9px;
   border-bottom: 1.5px dashed #CBE4FA;
   display: flex;
@@ -8762,7 +8760,7 @@ html, body {
 .btn-run-nba {
   padding: 6px 13px;
   border-radius: 999px;
-  background: linear-gradient(135deg, #3484AC 0%, #0EA5E9 100%);
+  background: linear-gradient(135deg, #3D9A8B 0%, #0EA5E9 100%);
   border: none;
   color: #FFFFFF;
   font-size: 13.2px;
@@ -9205,7 +9203,7 @@ html, body {
 .sms-preview-textarea:focus {
   outline: none;
   background: #FFFFFF;
-  border-color: #3484AC;
+  border-color: #3D9A8B;
 }
 .sms-gallery-picker-box {
   margin-top: 10px;
@@ -9944,7 +9942,7 @@ html, body {
 .sla-item-phone {
   font-size: 15.2px;
   font-weight: 800;
-  color: #3484AC;
+  color: #3D9A8B;
   font-variant-numeric: tabular-nums;
 }
 .sla-item-sub {
@@ -10320,7 +10318,7 @@ html, body {
   height: 26px;
   border-radius: 50%;
   border: 3px solid #DBEAFE;
-  border-top-color: #3484AC;
+  border-top-color: #3D9A8B;
   border-right-color: #10B981;
   animation: spin 0.75s linear infinite;
   flex-shrink: 0;
@@ -10389,7 +10387,7 @@ html, body {
   padding: 4px 11px;
   border-radius: 999px;
   border: none;
-  background: #3484AC;
+  background: #3D9A8B;
   color: #FFFFFF;
   font-size: 12.2px;
   font-weight: 800;
@@ -10714,7 +10712,7 @@ html, body {
 }
 .rcai-transcript-box textarea:focus {
   outline: none;
-  border-color: #3484AC;
+  border-color: #3D9A8B;
 }
 
 /* ==========================================================================
@@ -11286,8 +11284,8 @@ html, body {
   cursor: pointer;
 }
 .comm-period-btn.active {
-  background: #3484AC;
-  border-color: #3484AC;
+  background: #3D9A8B;
+  border-color: #3D9A8B;
   color: #FFFFFF;
 }
 .comm-rate-config-bar {
@@ -11603,7 +11601,7 @@ html, body {
 #zipCodeSearchInput:focus {
   outline: none;
   background: #FFFFFF;
-  border-color: #3484AC;
+  border-color: #3D9A8B;
   box-shadow: 0 0 0 4px rgba(29, 57, 207, 0.14);
 }
 .zip-submit-btn {
@@ -11649,8 +11647,8 @@ html, body {
   transform: translateY(-1px);
 }
 .zip-recent-chip.active {
-  background: #3484AC;
-  border-color: #3484AC;
+  background: #3D9A8B;
+  border-color: #3D9A8B;
   color: #FFFFFF;
 }
 .zip-recent-chip.active span {
@@ -11756,7 +11754,7 @@ html, body {
   background: linear-gradient(180deg, #F0FDF4 0%, #FFFFFF 38%);
 }
 .zip-crm-check-card {
-  border-top: 3.5px solid #3484AC;
+  border-top: 3.5px solid #3D9A8B;
   flex: 1;
   min-height: 300px;
 }
@@ -11780,7 +11778,7 @@ html, body {
   color: #64748B;
 }
 .zip-count-badge {
-  background: #3484AC;
+  background: #3D9A8B;
   color: #FFFFFF;
   font-size: 12.5px;
   font-weight: 800;
@@ -11942,7 +11940,7 @@ html, body {
 #zipCrmQuickFilterInput:focus {
   outline: none;
   background: #FFFFFF;
-  border-color: #3484AC;
+  border-color: #3D9A8B;
   box-shadow: 0 0 0 3px rgba(29, 57, 207, 0.12);
 }
 .zip-mini-clear {
@@ -12046,7 +12044,7 @@ html, body {
 }
 .zip-crm-phone {
   font-weight: 900;
-  color: #3484AC;
+  color: #3D9A8B;
 }
 .zip-crm-owner,
 .zip-crm-rep {
@@ -12068,7 +12066,7 @@ html, body {
   margin-left: auto;
   background: #EDF6FF;
   border: 1px solid #93C5FD;
-  color: #3484AC;
+  color: #3D9A8B;
   border-radius: 999px;
   padding: 4.5px 10px;
   font-size: 12.4px;
@@ -12138,7 +12136,7 @@ html, body {
   color: #0F172A;
 }
 .btn-gmaps-sideview {
-  background: linear-gradient(135deg, #3484AC 0%, #0284C7 100%);
+  background: linear-gradient(135deg, #3D9A8B 0%, #0284C7 100%);
   color: #FFFFFF;
   border: none;
   border-radius: 999px;
@@ -12215,7 +12213,7 @@ html, body {
   height: 30px;
   border-radius: 50%;
   border: 3.5px solid #B7EDFF;
-  border-top-color: #3484AC;
+  border-top-color: #3D9A8B;
   animation: zipSpin 0.8s linear infinite;
 }
 @keyframes zipSpin {
@@ -12225,17 +12223,17 @@ html, body {
 }
 
 /* ==========================================================================
-   KERMIT 4-TONE PASTEL PALETTE & SAN FRANCISCO TYPOGRAPHY SYSTEM
-   - Swatch 1: #75BDE0 (Soft Sky Cerulean)
-   - Swatch 2: #78D1D2 (Soft Aqua Turquoise)
-   - Swatch 3: #97DBAE (Fresh Mint Meadow)
-   - Swatch 4: #CDE4AD (Soft Pistachio Lime)
-   - Ink: #1D2E3F (Crisp Kermit Slate-Charcoal for WCAG AAA pastel legibility)
+   GLASSDOOR 4-TONE COLOR PALETTE & SAN FRANCISCO TYPOGRAPHY SYSTEM
+   - Swatch 1: #3D9A8B (Deep Forest Teal)
+   - Swatch 2: #2EB19F (Vibrant Jade Mint)
+   - Swatch 3: #63C2D2 (Soft Cerulean Sky)
+   - Swatch 4: #B7EDFF (Ice Mist Cyan)
+   - Ink: #1E2D3B (Glassdoor Wordmark Charcoal-Navy)
    ========================================================================== */
 
 ::selection {
-  background: #CDE4AD;
-  color: #1D2E3F;
+  background: #B7EDFF;
+  color: #1E2D3B;
 }
 
 /* San Francisco Display + Plus Jakarta Sans hierarchy for titles, numbers & headings */
@@ -12275,500 +12273,469 @@ textarea,
 
 /* Topbar & Brand Identity */
 .topbar {
-  background: rgba(255, 255, 255, 0.94);
-  border-bottom: 1.5px solid #CBE7F3;
-  box-shadow: 0 6px 22px rgba(117, 189, 224, 0.12);
+  background: rgba(255, 255, 255, 0.93);
+  border-bottom: 1.5px solid #C6ECF7;
+  box-shadow: 0 6px 22px rgba(61, 154, 139, 0.06);
 }
 .brand-logo {
-  border: 1.5px solid #75BDE0;
-  background: linear-gradient(145deg, #FFFFFF 0%, #EDF8FD 100%);
-  box-shadow: 0 4px 12px rgba(117, 189, 224, 0.22);
+  border: 1.5px solid #B7EDFF;
+  background: linear-gradient(145deg, #FFFFFF 0%, #EFFBFE 100%);
+  box-shadow: 0 4px 12px rgba(61, 154, 139, 0.14);
 }
 .brand-title {
-  background: linear-gradient(135deg, #27789E 0%, #3E9BB8 45%, #3D9C73 100%);
+  background: linear-gradient(135deg, #27786B 0%, #3D9A8B 48%, #2EB19F 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
 }
 .db-pill {
-  background: #ECF9F0;
-  border-color: #97DBAE;
-  color: #1F683D;
+  background: #E8F8F5;
+  border-color: #A5E6DC;
+  color: #236F63;
 }
 .dot-live {
-  background: #5EC485;
-  box-shadow: 0 0 0 3px rgba(151, 219, 174, 0.5);
+  background: #2EB19F;
+  box-shadow: 0 0 0 3px rgba(46, 177, 159, 0.24);
 }
 .clock-chip {
-  background: #F2F9FC;
-  border: 1px solid #C9E7F2;
-  color: #243648;
+  background: #F1FAFD;
+  border: 1px solid #C8ECF7;
+  color: #243746;
 }
 .clock-chip.is-open {
-  background: #F2FAE9;
-  border-color: #CDE4AD;
+  background: #EAF9F6;
+  border-color: #9EE3D7;
 }
 .clock-chip.is-open .clock-dot {
-  background: #67C58B;
-  box-shadow: 0 0 0 3px rgba(151, 219, 174, 0.45);
+  background: #2EB19F;
+  box-shadow: 0 0 0 3px rgba(46, 177, 159, 0.24);
 }
 
-/* Left Vertical Task Sidebar — True 4-Tone Kermit Pastel Ladder (#75BDE0 • #78D1D2 • #97DBAE • #CDE4AD) */
+/* Left Vertical Task Sidebar — Stepped 4-Tone Glassdoor Ladder (#3D9A8B • #2EB19F • #63C2D2 • #B7EDFF) */
 .left-task-sidebar {
-  background: rgba(255, 255, 255, 0.96);
-  border: 1.5px solid #CCE7F2;
-  box-shadow: 0 10px 28px rgba(117, 189, 224, 0.12);
-  scrollbar-color: #78D1D2 transparent;
+  background: rgba(255, 255, 255, 0.95);
+  border: 1.5px solid #C8ECF7;
+  box-shadow: 0 10px 28px rgba(61, 154, 139, 0.07);
+  scrollbar-color: #9ADCE9 transparent;
 }
 .left-task-sidebar::-webkit-scrollbar-thumb {
-  background: #78D1D2;
+  background: #9ADCE9;
 }
 .left-task-divider {
-  border-color: #CFE9EB;
+  border-color: #CBEBF5;
 }
 
 #btnOpenAddLead {
   background: #FFFFFF;
-  border: 1.5px solid #75BDE0;
-  color: #1E3A4C;
+  border: 1.5px solid #8AD9EA;
+  color: #267568;
   font-weight: 700;
 }
 #btnOpenAddLead:hover {
-  background: #EDF7FC;
-  border-color: #56A8D1;
+  background: #ECFAFE;
+  border-color: #3D9A8B;
 }
 #btnOpenSmsTemplatesHeader {
-  background: #EAF6FC;
-  border: 1.5px solid #75BDE0;
-  color: #1B3649;
+  background: #E2F6FF;
+  border: 1.5px solid #B7EDFF;
+  color: #1D3546;
+  font-weight: 700;
 }
 #btnOpenSmsTemplatesHeader:hover {
-  background: #75BDE0;
-  color: #132838;
+  background: #B7EDFF;
+  border-color: #63C2D2;
 }
 .btn-hostinger-header {
-  background: linear-gradient(135deg, #75BDE0 0%, #78D1D2 100%) !important;
-  color: #152B3C !important;
-  font-weight: 800 !important;
-  border: 1px solid rgba(117, 189, 224, 0.6) !important;
-  box-shadow: 0 5px 14px rgba(117, 189, 224, 0.3) !important;
+  background: linear-gradient(135deg, #3D9A8B 0%, #2EB19F 100%) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 5px 14px rgba(61, 154, 139, 0.26) !important;
 }
 .btn-gallery-header {
-  background: linear-gradient(135deg, #78D1D2 0%, #97DBAE 100%) !important;
-  color: #152E32 !important;
-  font-weight: 800 !important;
-  border: 1px solid rgba(120, 209, 210, 0.6) !important;
-  box-shadow: 0 5px 14px rgba(120, 209, 210, 0.3) !important;
+  background: linear-gradient(135deg, #2EB19F 0%, #63C2D2 100%) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 5px 14px rgba(46, 177, 159, 0.26) !important;
 }
 .btn-gallery-header .gallery-count-pill {
-  background: rgba(255, 255, 255, 0.68) !important;
-  color: #163036 !important;
+  background: rgba(255, 255, 255, 0.28) !important;
+  color: #FFFFFF !important;
 }
 #btnOpenSalesReportHeader {
-  background: linear-gradient(135deg, #97DBAE 0%, #CDE4AD 100%) !important;
-  color: #1B3526 !important;
-  font-weight: 800 !important;
-  border: 1px solid rgba(151, 219, 174, 0.65) !important;
-  box-shadow: 0 5px 14px rgba(151, 219, 174, 0.3) !important;
+  background: linear-gradient(135deg, #63C2D2 0%, #3D9A8B 100%) !important;
+  color: #FFFFFF !important;
+  border: none !important;
+  box-shadow: 0 5px 14px rgba(99, 194, 210, 0.26) !important;
 }
 .btn-invoice-header {
-  background: linear-gradient(135deg, #CDE4AD 0%, #97DBAE 100%) !important;
-  color: #1F361D !important;
+  background: linear-gradient(135deg, #B7EDFF 0%, #8FD9EB 100%) !important;
+  color: #193242 !important;
   font-weight: 800 !important;
-  border: 1px solid rgba(205, 228, 173, 0.85) !important;
-  box-shadow: 0 5px 14px rgba(180, 218, 152, 0.28) !important;
+  border: 1px solid #96E0F5 !important;
+  box-shadow: 0 5px 14px rgba(183, 237, 255, 0.45) !important;
 }
 .btn-team-manage {
-  background: #F3FAE9;
-  border: 1.5px solid #CDE4AD;
-  color: #284720;
+  background: #EFF9FC;
+  border: 1.5px solid #B7EDFF;
+  color: #246A7B;
 }
 .btn-team-manage:hover {
-  background: #E7F5D4;
-  border-color: #97DBAE;
+  background: #E0F5FC;
+  border-color: #63C2D2;
 }
 
-/* General Interactive Buttons (True Kermit Pastels + Crisp Slate-Charcoal Ink) */
+/* General Buttons */
 .btn-ghost {
   background: #FFFFFF;
-  border: 1.5px solid #CBE6F0;
+  border: 1.5px solid #CBEBF5;
   color: var(--text-secondary);
 }
 .btn-ghost:hover:not(:disabled) {
-  background: #EEF8FC;
-  border-color: #75BDE0;
-  color: #1D3B4F;
+  background: #EFFAFE;
+  border-color: #63C2D2;
+  color: #267568;
 }
 .btn-soft-blue {
-  background: #EAF6FC;
-  border: 1.5px solid #75BDE0;
-  color: #1B4F6B;
+  background: #ECFAFE;
+  border: 1.5px solid #B7EDFF;
+  color: #226B7C;
 }
 .btn-soft-blue:hover:not(:disabled) {
-  background: #D8EFFA;
-  border-color: #5CAED7;
+  background: #DAF4FD;
+  border-color: #63C2D2;
 }
-.btn-soft-aqua {
-  background: #E9F8F8;
-  border: 1.5px solid #78D1D2;
-  color: #1B585A;
-}
-.btn-soft-aqua:hover:not(:disabled) {
-  background: #D5F2F2;
-  border-color: #5EC2C4;
-}
+.btn-soft-aqua,
 .btn-soft-emerald {
-  background: #ECF9F0;
-  border: 1.5px solid #97DBAE;
-  color: #1D5D38;
+  background: #E7F8F5;
+  border: 1.5px solid #A0E4D8;
+  color: #226F63;
 }
+.btn-soft-aqua:hover:not(:disabled),
 .btn-soft-emerald:hover:not(:disabled) {
-  background: #D9F3E2;
-  border-color: #7ACFA0;
+  background: #D4F3ED;
+  border-color: #2EB19F;
 }
 .btn-primary-save,
 .btn-hostinger-send {
-  background: linear-gradient(135deg, #75BDE0 0%, #78D1D2 52%, #97DBAE 100%) !important;
-  color: #152B3A !important;
-  font-weight: 800 !important;
-  border: 1px solid rgba(117, 189, 224, 0.55) !important;
-  box-shadow: 0 6px 16px rgba(117, 189, 224, 0.3) !important;
+  background: linear-gradient(135deg, #3D9A8B 0%, #2EB19F 100%) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 6px 16px rgba(61, 154, 139, 0.26) !important;
 }
 .btn-primary-save:hover:not(:disabled),
 .btn-hostinger-send:hover:not(:disabled) {
-  filter: brightness(1.03);
-  box-shadow: 0 9px 22px rgba(120, 209, 210, 0.38) !important;
+  box-shadow: 0 9px 22px rgba(46, 177, 159, 0.34) !important;
 }
 .btn-power-call,
 .btn-big-call,
 .ot-call:not(.is-dnc-btn) {
-  background: linear-gradient(135deg, #78D1D2 0%, #97DBAE 62%, #CDE4AD 100%) !important;
-  color: #162E28 !important;
-  font-weight: 800 !important;
-  border: 1px solid rgba(151, 219, 174, 0.65) !important;
-  box-shadow: 0 5px 15px rgba(151, 219, 174, 0.32) !important;
+  background: linear-gradient(135deg, #2EB19F 0%, #63C2D2 100%) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 6px 18px rgba(46, 177, 159, 0.3) !important;
 }
 
-/* Mini KPI Dashboard Cards — Showcasing All 4 Kermit Swatches Across the Top Row */
+/* Mini KPI Dashboard Cards — Showcasing All 4 Glassdoor Swatches */
 .kpi-card {
-  border: 1.5px solid #D1EAF2;
-  box-shadow: 0 6px 20px rgba(117, 189, 224, 0.08);
+  border: 1.5px solid #CEEBF4;
+  box-shadow: 0 6px 20px rgba(61, 154, 139, 0.055);
 }
 .kpi-card[data-jump-tab]:hover {
-  border-color: #75BDE0;
-  box-shadow: 0 12px 26px rgba(117, 189, 224, 0.18);
+  border-color: #63C2D2;
+  box-shadow: 0 12px 26px rgba(61, 154, 139, 0.13);
 }
-.kpi-blue { border-top: 4.5px solid #75BDE0 !important; }
-.kpi-peach { border-top: 4.5px solid #78D1D2 !important; }
-.kpi-mint { border-top: 4.5px solid #97DBAE !important; }
-.kpi-coral { border-top: 4.5px solid #CDE4AD !important; }
+.kpi-blue { border-top: 4.5px solid #3D9A8B !important; }
+.kpi-peach { border-top: 4.5px solid #63C2D2 !important; }
+.kpi-mint { border-top: 4.5px solid #2EB19F !important; }
+.kpi-coral { border-top: 4.5px solid #B7EDFF !important; }
 .kpi-gold-comm {
-  border-top: 4.5px solid #CDE4AD !important;
-  background: linear-gradient(160deg, #F6FCEC 0%, #FFFFFF 68%) !important;
+  border-top: 4.5px solid #2EB19F !important;
+  background: linear-gradient(160deg, #ECFAF8 0%, #FFFFFF 68%) !important;
 }
-.kpi-icon-blue { background: #EAF6FC !important; color: #246D92 !important; }
-.kpi-icon-mint { background: #ECF9F0 !important; color: #226B40 !important; }
-.kpi-icon-coral { background: #F3FAE8 !important; color: #436D25 !important; }
-.kpi-icon-gold { background: #EEF8DF !important; color: #416C22 !important; }
-.kpi-comm-val { color: #24683F !important; }
+.kpi-icon-blue { background: #E9F7F4 !important; color: #26786B !important; }
+.kpi-icon-mint { background: #E7F8F5 !important; color: #237265 !important; }
+.kpi-icon-coral { background: #E8F8FE !important; color: #246F84 !important; }
+.kpi-icon-gold { background: #E5F9F5 !important; color: #227366 !important; }
+.kpi-comm-val { color: #227366 !important; }
 .kpi-comm-rate-pill {
-  background: #EEF8DF !important;
-  border-color: #CDE4AD !important;
-  color: #365E1D !important;
+  background: #E6F8F5 !important;
+  border-color: #9EE3D7 !important;
+  color: #216C60 !important;
 }
-.kpi-comm-edit-link { color: #286A42 !important; }
-.kpi-progress-track { background: #E9F5F8; }
+.kpi-comm-edit-link { color: #267669 !important; }
+.kpi-progress-track { background: #E6F5F9; }
 .kpi-progress-fill,
 .kpi-comm-progress {
-  background: linear-gradient(90deg, #75BDE0 0%, #78D1D2 36%, #97DBAE 70%, #CDE4AD 100%) !important;
+  background: linear-gradient(90deg, #3D9A8B 0%, #2EB19F 42%, #63C2D2 78%, #B7EDFF 100%) !important;
 }
 
 /* Pipeline Navigation Tabs */
 .pipe-tab {
-  border: 1.5px solid #D3EBF2;
-  box-shadow: 0 4px 14px rgba(30, 46, 62, 0.04);
+  border: 1.5px solid #CEEBF4;
+  box-shadow: 0 4px 14px rgba(30, 45, 59, 0.04);
 }
 .pipe-tab:hover {
-  border-color: #75BDE0;
-  box-shadow: 0 8px 20px rgba(117, 189, 224, 0.18);
+  border-color: #63C2D2;
+  box-shadow: 0 8px 20px rgba(99, 194, 210, 0.16);
 }
 .theme-raw.active {
-  background: linear-gradient(135deg, #E8F5FC 0%, #E9F8F8 100%);
-  border-color: #75BDE0;
-  box-shadow: 0 8px 22px rgba(117, 189, 224, 0.22);
+  background: linear-gradient(135deg, #ECFAFE 0%, #E8F8F5 100%);
+  border-color: #63C2D2;
+  box-shadow: 0 8px 22px rgba(99, 194, 210, 0.2);
 }
 .theme-raw.active .pipe-count {
-  background: #75BDE0;
-  color: #142A3B;
-}
-.theme-low.active {
-  background: linear-gradient(135deg, #F3FAE7 0%, #ECF9F0 100%);
-  border-color: #CDE4AD;
-}
-.theme-low.active .pipe-count {
-  background: #CDE4AD;
-  color: #1F3618;
+  background: #3D9A8B;
+  color: #FFFFFF;
 }
 .theme-won.active {
-  background: linear-gradient(135deg, #E9F8EE 0%, #F3FAE8 100%);
-  border-color: #97DBAE;
-  box-shadow: 0 8px 22px rgba(151, 219, 174, 0.24);
+  background: linear-gradient(135deg, #E6F8F4 0%, #ECFAFE 100%);
+  border-color: #2EB19F;
+  box-shadow: 0 8px 22px rgba(46, 177, 159, 0.2);
 }
 .theme-won.active .pipe-count {
-  background: #97DBAE;
-  color: #163222;
+  background: #2EB19F;
+  color: #FFFFFF;
 }
 .theme-follow.active {
-  background: linear-gradient(135deg, #E9F8F8 0%, #EDF7FC 100%);
-  border-color: #78D1D2;
-  box-shadow: 0 8px 22px rgba(120, 209, 210, 0.22);
+  background: linear-gradient(135deg, #EAF8F6 0%, #ECFAFE 100%);
+  border-color: #3D9A8B;
+  box-shadow: 0 8px 22px rgba(61, 154, 139, 0.2);
 }
 .theme-follow.active .pipe-count {
-  background: #78D1D2;
-  color: #152F32;
+  background: #3D9A8B;
+  color: #FFFFFF;
 }
 .pipe-tab.theme-zipmap {
-  background: linear-gradient(135deg, #EEF8FC 0%, #EFF9F1 55%, #F5FBE9 100%);
-  border-color: #97DBAE;
+  background: linear-gradient(135deg, #ECFAFE 0%, #E8F8F5 100%);
+  border-color: #88DCE8;
 }
 .zip-tab-badge {
-  background: #EEF8DF !important;
-  color: #2B5419 !important;
-  border: 1px solid #CDE4AD !important;
+  background: #E2F6FF !important;
+  color: #1D5E70 !important;
+  border: 1px solid #B7EDFF !important;
 }
 .pipe-tab.theme-zipmap.active {
-  background: linear-gradient(135deg, #75BDE0 0%, #78D1D2 36%, #97DBAE 72%, #CDE4AD 100%) !important;
-  border-color: #75BDE0 !important;
-  color: #152B3A !important;
-  box-shadow: 0 8px 22px rgba(120, 209, 210, 0.28);
+  background: linear-gradient(135deg, #3D9A8B 0%, #2EB19F 58%, #63C2D2 100%) !important;
+  border-color: #3D9A8B !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 8px 22px rgba(46, 177, 159, 0.26);
 }
 .pipe-tab.theme-zipmap.active .pipe-step,
 .pipe-tab.theme-zipmap.active .pipe-name,
 .pipe-tab.theme-zipmap.active .pipe-desc {
-  color: #152B3A !important;
+  color: #FFFFFF !important;
 }
 .pipe-tab.theme-zipmap.active .zip-tab-badge {
-  background: rgba(255, 255, 255, 0.72) !important;
-  color: #152B3A !important;
-  border-color: rgba(255, 255, 255, 0.85) !important;
+  background: rgba(255, 255, 255, 0.24) !important;
+  color: #FFFFFF !important;
+  border-color: rgba(255, 255, 255, 0.5) !important;
 }
 .stage-badge.st-zipmap {
-  background: #ECF9F0;
-  color: #1F5E39;
-  border: 1px solid #97DBAE;
+  background: #E7F8F5;
+  color: #216E62;
+  border: 1px solid #9EE3D7;
 }
 
 /* Workspace Card, Context Bar, Filters & Data Table */
 .workspace-card {
-  border: 1.5px solid #CFE9F2;
-  box-shadow: 0 10px 30px rgba(117, 189, 224, 0.08);
+  border: 1.5px solid #CBEBF5;
+  box-shadow: 0 10px 30px rgba(61, 154, 139, 0.065);
 }
 .stage-context-bar {
-  background: linear-gradient(90deg, #EFF8FC 0%, #EFF9F3 55%, #F6FCEE 100%);
-  border-bottom: 1.5px solid #D5ECF2;
+  background: linear-gradient(90deg, #EFFAFE 0%, #EFF9F7 100%);
+  border-bottom: 1.5px solid #D4EFF7;
 }
 .filter-toolbar {
-  border-bottom: 1.5px solid #DCEEF3;
+  border-bottom: 1.5px solid #DCEDF3;
 }
 .search-box input {
-  background: #F3FAFD;
-  border: 1.5px solid #C6E6F2;
+  background: #F2FAFD;
+  border: 1.5px solid #C6E9F4;
 }
 .search-box input:focus {
   background: #FFFFFF;
-  border-color: #75BDE0;
-  box-shadow: 0 0 0 4px rgba(117, 189, 224, 0.22);
+  border-color: #2EB19F;
+  box-shadow: 0 0 0 4px rgba(46, 177, 159, 0.16);
 }
 .filter-select {
-  border: 1.5px solid #C8E7F2;
+  border: 1.5px solid #C6E9F4;
 }
 .filter-select:focus {
-  border-color: #75BDE0;
+  border-color: #2EB19F;
 }
 .filter-open-now-btn {
-  background: #F2FAE8;
-  border-color: #CDE4AD;
-  color: #2C571A;
+  background: #EAF9F6;
+  border-color: #9EE3D7;
+  color: #1F6B5F;
 }
 .filter-open-now-btn.active {
-  background: linear-gradient(135deg, #97DBAE 0%, #CDE4AD 100%);
-  border-color: #82CE9D;
-  color: #16301F;
+  background: linear-gradient(135deg, #3D9A8B 0%, #2EB19F 100%);
+  border-color: #3D9A8B;
+  color: #FFFFFF;
 }
 
 .crm-table thead th {
-  background: linear-gradient(90deg, #EEF8FC 0%, #F1FAF4 100%);
-  color: #1F5673;
-  border-bottom: 1.5px solid #CBE7F1;
+  background: #EFF9FC;
+  color: #266E63;
+  border-bottom: 1.5px solid #CBEBF5;
 }
 .crm-table tbody tr {
-  border-bottom: 1px solid #E7F4F8;
+  border-bottom: 1px solid #E6F4F8;
 }
 .crm-table tbody tr:hover {
-  background-color: #F3FAFC;
+  background-color: #F2FBFD;
 }
 .crm-table tbody tr.is-active-drawer {
-  background-color: rgba(151, 219, 174, 0.22) !important;
-  box-shadow: inset 4px 0 0 #75BDE0;
+  background-color: rgba(183, 237, 255, 0.34) !important;
+  box-shadow: inset 4px 0 0 #2EB19F;
 }
 
 .phone-formatted,
 .drawer-formatted-phone,
 .zip-crm-phone {
-  color: #216E96;
+  color: #26776A;
 }
 .state-pill {
-  background: #EAF6FC !important;
-  border-color: #75BDE0 !important;
-  color: #1E5D80 !important;
+  background: #ECFAFE !important;
+  border-color: #8FDCEE !important;
+  color: #21687A !important;
 }
 .ot-copy,
 .ot-sms {
-  border-color: #C5E6F2;
-  background: #F4FAFD;
+  border-color: #C4E9F4;
+  background: #F3FBFD;
   color: var(--text-secondary);
 }
 .ot-copy:hover,
 .ot-sms:hover {
-  border-color: #75BDE0;
-  background: #E4F4FB;
-  color: #1B4E6B;
+  border-color: #63C2D2;
+  background: #E5F7FC;
+  color: #246F63;
 }
 .btn-open-cockpit,
 .btn-zip-open-note {
-  background: #EAF6FC;
-  border-color: #75BDE0;
-  color: #1B5270;
+  background: #ECFAFE;
+  border-color: #8FDCEE;
+  color: #226B7C;
 }
 .btn-open-cockpit:hover,
 .btn-zip-open-note:hover {
-  background: #D6EEF9;
+  background: #DAF3FC;
 }
 
 /* Pagination, Drawer & Modals */
 .pagination-bar {
-  background: #F3FAFC;
-  border-top: 1.5px solid #D5ECF2;
+  background: #F3FBFD;
+  border-top: 1.5px solid #D4EFF7;
 }
 .pg-btn {
-  border-color: #C7E6F2;
+  border-color: #C6E9F4;
 }
 .pg-btn.active {
-  background: linear-gradient(135deg, #75BDE0 0%, #78D1D2 100%);
-  border-color: #75BDE0;
-  color: #142A3A;
-  font-weight: 800;
+  background: linear-gradient(135deg, #3D9A8B 0%, #2EB19F 100%);
+  border-color: #3D9A8B;
+  color: #FFFFFF;
 }
 
 .call-drawer {
-  border-left: 1.5px solid #78D1D2;
+  border-left: 1.5px solid #B7EDFF;
 }
 .drawer-header {
-  background: linear-gradient(90deg, #EDF7FC 0%, #ECF9F1 60%, #F5FBE9 100%);
-  border-bottom: 1.5px solid #CCE7F0;
+  background: linear-gradient(90deg, #ECFAFE 0%, #E9F8F5 100%);
+  border-bottom: 1.5px solid #CBEBF5;
 }
 .drawer-section-title {
-  color: #21688E;
+  color: #267568;
 }
 .drawer-form-grid input,
 .drawer-form-grid select,
 #drawerNoteInput,
 .followup-input-row input[type="datetime-local"] {
-  border: 1.5px solid #C6E6F2;
+  border: 1.5px solid #C6E9F4;
 }
 .drawer-form-grid input:focus,
 .drawer-form-grid select:focus,
 #drawerNoteInput:focus {
-  border-color: #75BDE0;
-  box-shadow: 0 0 0 3px rgba(117, 189, 224, 0.22);
+  border-color: #2EB19F;
+  box-shadow: 0 0 0 3px rgba(46, 177, 159, 0.16);
 }
 
 .modal-card {
-  border: 1.5px solid #C7E7F2;
-  box-shadow: 0 24px 60px rgba(30, 46, 62, 0.16);
+  border: 1.5px solid #C6E9F4;
+  box-shadow: 0 24px 60px rgba(30, 45, 59, 0.18);
 }
 
 /* AI Support Floating Bubble & Chat Header */
 .ai-support-fab {
-  background: linear-gradient(135deg, #75BDE0 0%, #78D1D2 48%, #97DBAE 100%) !important;
-  color: #142B3A !important;
-  border: 1.5px solid rgba(255, 255, 255, 0.75) !important;
-  box-shadow: 0 10px 26px rgba(117, 189, 224, 0.38) !important;
+  background: linear-gradient(135deg, #3D9A8B 0%, #2EB19F 55%, #63C2D2 100%) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 10px 26px rgba(46, 177, 159, 0.36) !important;
 }
 .ai-support-fab .ai-fab-text {
-  color: #142B3A !important;
-  font-weight: 800 !important;
+  color: #FFFFFF !important;
 }
 .ai-panel-header {
-  background: linear-gradient(135deg, #75BDE0 0%, #78D1D2 50%, #97DBAE 100%) !important;
-  color: #152B3A !important;
+  background: linear-gradient(135deg, #3D9A8B 0%, #2EB19F 58%, #63C2D2 100%) !important;
+  color: #FFFFFF !important;
 }
 .ai-panel-header .ai-title-line strong,
 .ai-panel-header .ai-subtitle-text,
 .ai-panel-header .ai-hdr-btn {
-  color: #152B3A !important;
-}
-.ai-panel-header .ai-status-pill {
-  background: rgba(255, 255, 255, 0.65) !important;
-  color: #152B3A !important;
+  color: #FFFFFF !important;
 }
 
 /* ZIP Map Workspace Harmonization */
 .zip-map-workspace {
-  background: #F4FAF8;
+  background: #F4FBFB;
 }
 .zip-top-control-panel,
 .zip-panel-card,
 .zip-map-card {
-  border-color: #CCE7F2;
+  border-color: #C8ECF7;
 }
 #zipCodeSearchInput {
   width: 295px;
-  border-color: #75BDE0;
+  border-color: #63C2D2;
 }
 #zipCodeSearchInput:focus {
-  border-color: #55A8D0;
-  box-shadow: 0 0 0 4px rgba(117, 189, 224, 0.22);
+  border-color: #3D9A8B;
+  box-shadow: 0 0 0 4px rgba(61, 154, 139, 0.15);
 }
 .zip-recent-chip {
-  background: #EFF8FC;
-  border-color: #A9D9F0;
-  color: #1D4D68;
+  background: #EFFAFE;
+  border-color: #B7EDFF;
+  color: #236878;
 }
 .zip-recent-chip:hover {
-  background: #EDF9F1;
-  border-color: #97DBAE;
+  background: #E2F6FD;
+  border-color: #63C2D2;
 }
 .zip-recent-chip.active {
-  background: linear-gradient(135deg, #75BDE0 0%, #78D1D2 55%, #97DBAE 100%);
-  border-color: #75BDE0;
-  color: #142B3A;
+  background: linear-gradient(135deg, #3D9A8B 0%, #2EB19F 100%);
+  border-color: #3D9A8B;
+  color: #FFFFFF;
 }
 .zip-recent-chip.active span {
-  color: #1E3D4F;
+  color: #E6FBF7;
 }
 .zip-info-pill.is-place {
-  background: #EDF7FC;
-  border-color: #75BDE0;
-  color: #1B4E6B;
+  background: #ECFAFE;
+  border-color: #B7EDFF;
+  color: #1F5E70;
 }
 .zip-info-pill.is-open-hours {
-  background: #F1FAE8;
-  border-color: #CDE4AD;
-  color: #2B5719;
+  background: #EAF9F6;
+  border-color: #9EE3D7;
+  color: #1E685C;
 }
 .zip-map-topbar {
-  background: linear-gradient(90deg, #EDF7FC 0%, #ECF9F1 55%, #F4FAE8 100%);
-  border-bottom-color: #CCE7F0;
+  background: linear-gradient(90deg, #ECFAFE 0%, #EAF8F5 100%);
+  border-bottom-color: #CBEBF5;
 }
 .zip-free-badge {
-  background: #97DBAE;
-  color: #153120;
+  background: #3D9A8B;
+  color: #FFFFFF;
 }
 .btn-gmaps-sideview {
-  background: linear-gradient(135deg, #75BDE0 0%, #78D1D2 50%, #97DBAE 100%);
-  color: #142B3A;
-  box-shadow: 0 4px 12px rgba(117, 189, 224, 0.28);
+  background: linear-gradient(135deg, #3D9A8B 0%, #2EB19F 55%, #63C2D2 100%);
+  color: #FFFFFF;
+  box-shadow: 0 4px 12px rgba(61, 154, 139, 0.25);
 }
 .zip-full-map-container {
   display: flex;
