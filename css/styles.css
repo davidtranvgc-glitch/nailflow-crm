@@ -4,47 +4,46 @@
    ========================================================================== */
 
 :root {
-  /* === Bảng màu chủ đạo Glassdoor Palette (#3D9A8B • #2EB19F • #63C2D2 • #B7EDFF) === */
-  --gd-forest: #3D9A8B;
-  --gd-forest-deep: #287D70;
-  --gd-jade: #2EB19F;
-  --gd-cerulean: #63C2D2;
-  --gd-ice: #B7EDFF;
-  --gd-ink: #1E2D3B;
+  /* === Bảng màu chủ đạo 12. Fintech Xanh Ngọc (#0B2A24 • #0F766E • #14B8A6 • #CCFBF1 • #F7FAF9) === */
+  --ft-midnight: #0B2A24;
+  --ft-teal: #0F766E;
+  --ft-emerald: #14B8A6;
+  --ft-mint-soft: #CCFBF1;
+  --ft-canvas: #F7FAF9;
 
   /* Hệ thống Font San Francisco (Chủ đạo) + Sans-serif đồng điệu (Inter & Plus Jakarta Sans) */
   --font-sf: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'San Francisco', 'Inter', 'Plus Jakarta Sans', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --font-sf-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'San Francisco', 'Plus Jakarta Sans', 'Inter', 'Segoe UI', sans-serif;
 
-  --brand-cobalt: #2D8778;
-  --brand-teal: #3D9A8B;
-  --brand-aqua: #2EB19F;
-  --brand-ice: #B7EDFF;
-  --brand-sky: #63C2D2;
-  --brand-azure: #63C2D2;
+  --brand-cobalt: #0F766E;
+  --brand-teal: #0F766E;
+  --brand-aqua: #14B8A6;
+  --brand-ice: #CCFBF1;
+  --brand-sky: #14B8A6;
+  --brand-azure: #14B8A6;
 
-  --grad-ocean: linear-gradient(135deg, #2EB19F 0%, #63C2D2 100%);
-  --grad-cobalt: linear-gradient(135deg, #3D9A8B 0%, #2EB19F 100%);
-  --grad-cerulean: linear-gradient(135deg, #3D9A8B 0%, #63C2D2 100%);
-  --grad-soft-ice: linear-gradient(135deg, #ECFAFE 0%, #EAF8F6 100%);
+  --grad-ocean: linear-gradient(135deg, #0F766E 0%, #14B8A6 100%);
+  --grad-cobalt: linear-gradient(135deg, #0B2A24 0%, #0F766E 100%);
+  --grad-cerulean: linear-gradient(135deg, #0F766E 0%, #14B8A6 100%);
+  --grad-soft-ice: linear-gradient(135deg, #ECFDF9 0%, #F7FAF9 100%);
 
-  --bg-canvas: #F3FAFA;
+  --bg-canvas: #F7FAF9;
   --bg-surface: #FFFFFF;
-  --bg-subtle: #EFF9FC;
-  --border-light: #CBEBF5;
-  --border-hover: #63C2D2;
+  --bg-subtle: #F0F9F7;
+  --border-light: #D3EAE5;
+  --border-hover: #14B8A6;
 
-  --text-primary: #1E2D3B;
-  --text-secondary: #374E60;
-  --text-muted: #5F778A;
-  --text-light: #8CA2B3;
+  --text-primary: #0B2A24;
+  --text-secondary: #264841;
+  --text-muted: #53716B;
+  --text-light: #829D97;
 
-  /* Bộ màu Pastel chuẩn theo từng cấp độ tiềm năng (hài hòa bảng màu Glassdoor) */
-  /* 1. Ice Blue / Cerulean (#63C2D2 & #B7EDFF - Kho Data Mới) */
-  --raw-bg: #ECFAFE;
-  --raw-border: #B7EDFF;
-  --raw-text: #246F80;
-  --raw-accent: #63C2D2;
+  /* Bộ màu trạng thái tiềm năng hài hòa chuẩn Fintech Xanh Ngọc */
+  /* 1. Fintech Soft Mint (#CCFBF1 / #0F766E - Kho Data Mới) */
+  --raw-bg: #ECFDF9;
+  --raw-border: #99F6E4;
+  --raw-text: #0F766E;
+  --raw-accent: #14B8A6;
 
   /* 2. Vàng Amber (Gọi Lại Sau) */
   --callback-bg: #FEF6E0;
@@ -70,22 +69,22 @@
   --hot-text: #C2410C;
   --hot-accent: #F97316;
 
-  /* 6. Glassdoor Jade Mint (#2EB19F - Chốt Thành Công) */
-  --won-bg: #E7F8F5;
-  --won-border: #9DE3D7;
-  --won-text: #216E62;
-  --won-accent: #2EB19F;
+  /* 6. Fintech Emerald (#14B8A6 / #CCFBF1 - Chốt Thành Công) */
+  --won-bg: #E6FCF7;
+  --won-border: #8CEEE0;
+  --won-text: #0B5D56;
+  --won-accent: #14B8A6;
 
   /* 7. Trang phụ - Lưu Trữ / Loại Bỏ */
-  --lost-bg: #F1F6F8;
-  --lost-border: #CBDCE4;
-  --lost-text: #496070;
-  --lost-accent: #678092;
+  --lost-bg: #EFF4F3;
+  --lost-border: #CBDAD6;
+  --lost-text: #455E59;
+  --lost-accent: #637D78;
 
-  --shadow-xs: 0 2px 6px rgba(30, 45, 59, 0.045);
-  --shadow-sm: 0 6px 20px rgba(61, 154, 139, 0.075);
-  --shadow-md: 0 12px 32px rgba(61, 154, 139, 0.11);
-  --shadow-lg: 0 22px 54px rgba(30, 45, 59, 0.15);
+  --shadow-xs: 0 2px 6px rgba(11, 42, 36, 0.045);
+  --shadow-sm: 0 6px 20px rgba(15, 118, 110, 0.075);
+  --shadow-md: 0 12px 32px rgba(15, 118, 110, 0.11);
+  --shadow-lg: 0 22px 54px rgba(11, 42, 36, 0.16);
 
   --radius-sm: 12px;
   --radius-md: 16px;
@@ -100,8 +99,7 @@
 html, body {
   margin: 0;
   padding: 0;
-  background: linear-gradient(180deg, #EAF9FD 0%, #F3FAFA 42%, #F9FDFD 100%);
-  background-attachment: fixed;
+  background: #F7FAF9;
   color: var(--text-primary);
   font-family: var(--font-sf);
   font-size: 16px;
@@ -4330,7 +4328,7 @@ button, input, select, textarea {
 
 /* ==========================================================================
    NAILSOFT-INSPIRED FRIENDLY OCEAN-AQUA UI/UX + +15% TYPOGRAPHY SCALE
-   Palette: #3D9A8B | #2EB19F | #9EDFE5 | #9ED0FF | #63C2D2
+   Palette: #0F766E | #14B8A6 | #9EDFE5 | #9ED0FF | #14B8A6
    Soft Font: Nunito / Be Vietnam Pro (+15% font scale across workspace)
    ========================================================================== */
 
@@ -4384,7 +4382,7 @@ button, input, select, textarea {
 .brand-title {
   font-size: 20.5px;
   font-weight: 900;
-  background: linear-gradient(135deg, #3D9A8B 0%, #63C2D2 100%);
+  background: linear-gradient(135deg, #0F766E 0%, #14B8A6 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -4519,7 +4517,7 @@ button, input, select, textarea {
   box-shadow: 0 5px 14px rgba(29, 57, 207, 0.24);
 }
 .btn-hostinger-header {
-  background: linear-gradient(135deg, #63C2D2 0%, #3D9A8B 100%);
+  background: linear-gradient(135deg, #14B8A6 0%, #0F766E 100%);
   color: #FFFFFF;
   border: none;
   box-shadow: 0 5px 14px rgba(33, 145, 255, 0.26);
@@ -5774,7 +5772,7 @@ button, input, select, textarea {
   padding: 12px 20px;
   border-radius: 999px;
   border: 2px solid rgba(255, 255, 255, 0.85);
-  background: linear-gradient(135deg, #3D9A8B 0%, #63C2D2 52%, #2EB19F 100%);
+  background: linear-gradient(135deg, #0F766E 0%, #14B8A6 52%, #14B8A6 100%);
   color: #FFFFFF;
   font-size: 15.5px;
   font-weight: 900;
@@ -5846,7 +5844,7 @@ button, input, select, textarea {
 
 /* Header Cổng Chat AI */
 .ai-panel-header {
-  background: linear-gradient(135deg, #3D9A8B 0%, #63C2D2 58%, #2EB19F 100%);
+  background: linear-gradient(135deg, #0F766E 0%, #14B8A6 58%, #14B8A6 100%);
   color: #FFFFFF;
   padding: 13px 16px;
   display: flex;
@@ -7295,7 +7293,7 @@ html, body {
    TRUNG TÂM BÁO CÁO SALE CHI TIẾT & BIỂU ĐỒ TRỰC QUAN (SALES ANALYTICS SUITE)
    ========================================================================== */
 .btn-sales-report-header {
-  background: linear-gradient(135deg, #3D9A8B 0%, #2EB19F 100%);
+  background: linear-gradient(135deg, #0F766E 0%, #14B8A6 100%);
   color: #FFFFFF !important;
   border: none !important;
   font-weight: 800;
@@ -7426,7 +7424,7 @@ html, body {
   width: 48px;
   height: 48px;
   border-radius: 15px;
-  background: linear-gradient(135deg, #3D9A8B 0%, #2EB19F 100%);
+  background: linear-gradient(135deg, #0F766E 0%, #14B8A6 100%);
   color: #FFFFFF;
   font-size: 24px;
   display: flex;
@@ -7456,7 +7454,7 @@ html, body {
   border-radius: 999px;
   background: #E6F4FF;
   border: 1px solid #B5DCFF;
-  color: #3D9A8B;
+  color: #0F766E;
   font-size: 13.8px;
   font-weight: 800;
 }
@@ -7501,14 +7499,14 @@ html, body {
   transition: all 0.15s ease;
 }
 .sr-preset-btn:hover {
-  border-color: #63C2D2;
+  border-color: #14B8A6;
   background: #EAF5FF;
-  color: #3D9A8B;
+  color: #0F766E;
 }
 .sr-preset-btn.active {
-  background: linear-gradient(135deg, #3D9A8B 0%, #63C2D2 100%);
+  background: linear-gradient(135deg, #0F766E 0%, #14B8A6 100%);
   color: #FFFFFF;
-  border-color: #3D9A8B;
+  border-color: #0F766E;
   box-shadow: 0 4px 12px rgba(29, 57, 207, 0.24);
 }
 
@@ -7535,7 +7533,7 @@ html, body {
   border-radius: 9px;
   border: 1px solid #C8E2FA;
   background: #FFFFFF;
-  color: #3D9A8B;
+  color: #0F766E;
   font-size: 13px;
   font-weight: 800;
   cursor: pointer;
@@ -7545,7 +7543,7 @@ html, body {
   transition: all 0.14s ease;
 }
 .sr-step-btn:hover {
-  background: #3D9A8B;
+  background: #0F766E;
   color: #FFFFFF;
 }
 .sr-date-field {
@@ -7569,7 +7567,7 @@ html, body {
 }
 .sr-date-field input[type="date"]:focus {
   outline: none;
-  border-color: #63C2D2;
+  border-color: #14B8A6;
   box-shadow: 0 0 0 3px rgba(33, 145, 255, 0.15);
 }
 .sr-date-arrow {
@@ -7598,7 +7596,7 @@ html, body {
 .sr-select-wrap select {
   border: none;
   background: transparent;
-  color: #3D9A8B;
+  color: #0F766E;
   font-family: inherit;
   font-size: 14.5px;
   font-weight: 800;
@@ -7624,7 +7622,7 @@ html, body {
 .sr-demo-chk input {
   width: 16px;
   height: 16px;
-  accent-color: #2EB19F;
+  accent-color: #14B8A6;
   cursor: pointer;
 }
 
@@ -7665,10 +7663,10 @@ html, body {
   right: 0;
   height: 4px;
 }
-.sr-kpi-blue::before { background: linear-gradient(90deg, #63C2D2, #67B8FF); }
-.sr-kpi-aqua::before { background: linear-gradient(90deg, #2EB19F, #63E6DB); }
+.sr-kpi-blue::before { background: linear-gradient(90deg, #14B8A6, #67B8FF); }
+.sr-kpi-aqua::before { background: linear-gradient(90deg, #14B8A6, #63E6DB); }
 .sr-kpi-emerald::before { background: linear-gradient(90deg, #10B981, #34D399); }
-.sr-kpi-cobalt::before { background: linear-gradient(90deg, #3D9A8B, #63C2D2); }
+.sr-kpi-cobalt::before { background: linear-gradient(90deg, #0F766E, #14B8A6); }
 .sr-kpi-amber::before { background: linear-gradient(90deg, #F59E0B, #FBBF24); }
 .sr-kpi-peach::before { background: linear-gradient(90deg, #F97316, #FB7185); }
 
@@ -7716,7 +7714,7 @@ html, body {
 .sr-delta-pill.is-flat,
 .sr-badge-mini {
   background: #EAF4FF;
-  color: #3D9A8B;
+  color: #0F766E;
 }
 
 /* Lưới Biểu đồ */
@@ -7787,11 +7785,11 @@ html, body {
   transition: all 0.14s ease;
 }
 .sr-seg-btn:hover {
-  color: #3D9A8B;
+  color: #0F766E;
 }
 .sr-seg-btn.active {
   background: #FFFFFF;
-  color: #3D9A8B;
+  color: #0F766E;
   box-shadow: 0 2px 8px rgba(29, 57, 207, 0.14);
 }
 
@@ -7851,7 +7849,7 @@ html, body {
 }
 .sr-funnel-step:hover {
   transform: translateX(3px);
-  border-color: #63C2D2;
+  border-color: #14B8A6;
 }
 .sr-funnel-top {
   display: flex;
@@ -7872,7 +7870,7 @@ html, body {
   padding: 1px 8px;
   border-radius: 999px;
   background: #E8F4FF;
-  color: #3D9A8B;
+  color: #0F766E;
   font-size: 12.4px;
   font-weight: 800;
 }
@@ -7963,11 +7961,11 @@ html, body {
 .sr-tag-fill {
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #2EB19F, #63C2D2);
+  background: linear-gradient(90deg, #14B8A6, #14B8A6);
 }
 .sr-tag-cnt {
   font-weight: 800;
-  color: #3D9A8B;
+  color: #0F766E;
   font-variant-numeric: tabular-nums;
 }
 
@@ -8068,7 +8066,7 @@ html, body {
 }
 .sr-data-table th {
   background: #EFF7FF;
-  color: #3D9A8B;
+  color: #0F766E;
   font-weight: 800;
   text-align: left;
   padding: 11px 13px;
@@ -8335,7 +8333,7 @@ html, body {
 #wonModalBackdrop .won-panel-heading {
   font-size: 15.5px;
   font-weight: 900;
-  color: #3D9A8B;
+  color: #0F766E;
   padding-bottom: 9px;
   border-bottom: 1.5px dashed #CBE4FA;
   display: flex;
@@ -8760,7 +8758,7 @@ html, body {
 .btn-run-nba {
   padding: 6px 13px;
   border-radius: 999px;
-  background: linear-gradient(135deg, #3D9A8B 0%, #0EA5E9 100%);
+  background: linear-gradient(135deg, #0F766E 0%, #0EA5E9 100%);
   border: none;
   color: #FFFFFF;
   font-size: 13.2px;
@@ -9203,7 +9201,7 @@ html, body {
 .sms-preview-textarea:focus {
   outline: none;
   background: #FFFFFF;
-  border-color: #3D9A8B;
+  border-color: #0F766E;
 }
 .sms-gallery-picker-box {
   margin-top: 10px;
@@ -9942,7 +9940,7 @@ html, body {
 .sla-item-phone {
   font-size: 15.2px;
   font-weight: 800;
-  color: #3D9A8B;
+  color: #0F766E;
   font-variant-numeric: tabular-nums;
 }
 .sla-item-sub {
@@ -10318,7 +10316,7 @@ html, body {
   height: 26px;
   border-radius: 50%;
   border: 3px solid #DBEAFE;
-  border-top-color: #3D9A8B;
+  border-top-color: #0F766E;
   border-right-color: #10B981;
   animation: spin 0.75s linear infinite;
   flex-shrink: 0;
@@ -10387,7 +10385,7 @@ html, body {
   padding: 4px 11px;
   border-radius: 999px;
   border: none;
-  background: #3D9A8B;
+  background: #0F766E;
   color: #FFFFFF;
   font-size: 12.2px;
   font-weight: 800;
@@ -10712,7 +10710,7 @@ html, body {
 }
 .rcai-transcript-box textarea:focus {
   outline: none;
-  border-color: #3D9A8B;
+  border-color: #0F766E;
 }
 
 /* ==========================================================================
@@ -11284,8 +11282,8 @@ html, body {
   cursor: pointer;
 }
 .comm-period-btn.active {
-  background: #3D9A8B;
-  border-color: #3D9A8B;
+  background: #0F766E;
+  border-color: #0F766E;
   color: #FFFFFF;
 }
 .comm-rate-config-bar {
@@ -11601,7 +11599,7 @@ html, body {
 #zipCodeSearchInput:focus {
   outline: none;
   background: #FFFFFF;
-  border-color: #3D9A8B;
+  border-color: #0F766E;
   box-shadow: 0 0 0 4px rgba(29, 57, 207, 0.14);
 }
 .zip-submit-btn {
@@ -11647,8 +11645,8 @@ html, body {
   transform: translateY(-1px);
 }
 .zip-recent-chip.active {
-  background: #3D9A8B;
-  border-color: #3D9A8B;
+  background: #0F766E;
+  border-color: #0F766E;
   color: #FFFFFF;
 }
 .zip-recent-chip.active span {
@@ -11754,7 +11752,7 @@ html, body {
   background: linear-gradient(180deg, #F0FDF4 0%, #FFFFFF 38%);
 }
 .zip-crm-check-card {
-  border-top: 3.5px solid #3D9A8B;
+  border-top: 3.5px solid #0F766E;
   flex: 1;
   min-height: 300px;
 }
@@ -11778,7 +11776,7 @@ html, body {
   color: #64748B;
 }
 .zip-count-badge {
-  background: #3D9A8B;
+  background: #0F766E;
   color: #FFFFFF;
   font-size: 12.5px;
   font-weight: 800;
@@ -11940,7 +11938,7 @@ html, body {
 #zipCrmQuickFilterInput:focus {
   outline: none;
   background: #FFFFFF;
-  border-color: #3D9A8B;
+  border-color: #0F766E;
   box-shadow: 0 0 0 3px rgba(29, 57, 207, 0.12);
 }
 .zip-mini-clear {
@@ -12044,7 +12042,7 @@ html, body {
 }
 .zip-crm-phone {
   font-weight: 900;
-  color: #3D9A8B;
+  color: #0F766E;
 }
 .zip-crm-owner,
 .zip-crm-rep {
@@ -12066,7 +12064,7 @@ html, body {
   margin-left: auto;
   background: #EDF6FF;
   border: 1px solid #93C5FD;
-  color: #3D9A8B;
+  color: #0F766E;
   border-radius: 999px;
   padding: 4.5px 10px;
   font-size: 12.4px;
@@ -12136,7 +12134,7 @@ html, body {
   color: #0F172A;
 }
 .btn-gmaps-sideview {
-  background: linear-gradient(135deg, #3D9A8B 0%, #0284C7 100%);
+  background: linear-gradient(135deg, #0F766E 0%, #0284C7 100%);
   color: #FFFFFF;
   border: none;
   border-radius: 999px;
@@ -12213,7 +12211,7 @@ html, body {
   height: 30px;
   border-radius: 50%;
   border: 3.5px solid #B7EDFF;
-  border-top-color: #3D9A8B;
+  border-top-color: #0F766E;
   animation: zipSpin 0.8s linear infinite;
 }
 @keyframes zipSpin {
@@ -12223,17 +12221,17 @@ html, body {
 }
 
 /* ==========================================================================
-   GLASSDOOR 4-TONE COLOR PALETTE & SAN FRANCISCO TYPOGRAPHY SYSTEM
-   - Swatch 1: #3D9A8B (Deep Forest Teal)
-   - Swatch 2: #2EB19F (Vibrant Jade Mint)
-   - Swatch 3: #63C2D2 (Soft Cerulean Sky)
-   - Swatch 4: #B7EDFF (Ice Mist Cyan)
-   - Ink: #1E2D3B (Glassdoor Wordmark Charcoal-Navy)
+   12. FINTECH XANH NGỌC (5-TONE PALETTE) & SAN FRANCISCO TYPOGRAPHY SYSTEM
+   - #0B2A24 : Deep Pine / Midnight Fintech Ink
+   - #0F766E : Rich Fintech Teal (Primary Brand)
+   - #14B8A6 : Vibrant Emerald-Turquoise (Interactive Accent)
+   - #CCFBF1 : Soft Mint Aqua Tint (Pills, Highlights, Borders)
+   - #F7FAF9 : Clean Fintech Porcelain Canvas
    ========================================================================== */
 
 ::selection {
-  background: #B7EDFF;
-  color: #1E2D3B;
+  background: #CCFBF1;
+  color: #0B2A24;
 }
 
 /* San Francisco Display + Plus Jakarta Sans hierarchy for titles, numbers & headings */
@@ -12273,248 +12271,261 @@ textarea,
 
 /* Topbar & Brand Identity */
 .topbar {
-  background: rgba(255, 255, 255, 0.93);
-  border-bottom: 1.5px solid #C6ECF7;
-  box-shadow: 0 6px 22px rgba(61, 154, 139, 0.06);
+  background: rgba(255, 255, 255, 0.95);
+  border-bottom: 1.5px solid #D4ECE6;
+  box-shadow: 0 4px 20px rgba(11, 42, 36, 0.05);
 }
 .brand-logo {
-  border: 1.5px solid #B7EDFF;
-  background: linear-gradient(145deg, #FFFFFF 0%, #EFFBFE 100%);
-  box-shadow: 0 4px 12px rgba(61, 154, 139, 0.14);
+  border: 1.5px solid #99F6E4;
+  background: linear-gradient(145deg, #FFFFFF 0%, #ECFDF9 100%);
+  box-shadow: 0 4px 12px rgba(15, 118, 110, 0.14);
 }
 .brand-title {
-  background: linear-gradient(135deg, #27786B 0%, #3D9A8B 48%, #2EB19F 100%);
+  background: linear-gradient(135deg, #0B2A24 0%, #0F766E 55%, #14B8A6 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
 }
 .db-pill {
-  background: #E8F8F5;
-  border-color: #A5E6DC;
-  color: #236F63;
+  background: #CCFBF1;
+  border-color: #8BECE0;
+  color: #0B2A24;
+  font-weight: 700;
 }
 .dot-live {
-  background: #2EB19F;
-  box-shadow: 0 0 0 3px rgba(46, 177, 159, 0.24);
+  background: #14B8A6;
+  box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.25);
 }
 .clock-chip {
-  background: #F1FAFD;
-  border: 1px solid #C8ECF7;
-  color: #243746;
+  background: #F7FAF9;
+  border: 1px solid #D4EAE5;
+  color: #0B2A24;
 }
 .clock-chip.is-open {
-  background: #EAF9F6;
-  border-color: #9EE3D7;
+  background: #ECFDF9;
+  border-color: #8EECE0;
 }
 .clock-chip.is-open .clock-dot {
-  background: #2EB19F;
-  box-shadow: 0 0 0 3px rgba(46, 177, 159, 0.24);
+  background: #14B8A6;
+  box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.26);
 }
 
-/* Left Vertical Task Sidebar — Stepped 4-Tone Glassdoor Ladder (#3D9A8B • #2EB19F • #63C2D2 • #B7EDFF) */
+/* Left Vertical Task Sidebar — Stepped Fintech Xanh Ngọc Ladder (#0B2A24 • #0F766E • #14B8A6 • #CCFBF1 • #F7FAF9) */
 .left-task-sidebar {
-  background: rgba(255, 255, 255, 0.95);
-  border: 1.5px solid #C8ECF7;
-  box-shadow: 0 10px 28px rgba(61, 154, 139, 0.07);
-  scrollbar-color: #9ADCE9 transparent;
+  background: #FFFFFF;
+  border: 1.5px solid #D4ECE6;
+  box-shadow: 0 10px 28px rgba(11, 42, 36, 0.06);
+  scrollbar-color: #99F6E4 transparent;
 }
 .left-task-sidebar::-webkit-scrollbar-thumb {
-  background: #9ADCE9;
+  background: #99F6E4;
 }
 .left-task-divider {
-  border-color: #CBEBF5;
+  border-color: #D4ECE6;
 }
 
 #btnOpenAddLead {
   background: #FFFFFF;
-  border: 1.5px solid #8AD9EA;
-  color: #267568;
+  border: 1.5px solid #14B8A6;
+  color: #0B2A24;
   font-weight: 700;
 }
 #btnOpenAddLead:hover {
-  background: #ECFAFE;
-  border-color: #3D9A8B;
+  background: #CCFBF1;
+  border-color: #0F766E;
 }
 #btnOpenSmsTemplatesHeader {
-  background: #E2F6FF;
-  border: 1.5px solid #B7EDFF;
-  color: #1D3546;
+  background: #CCFBF1;
+  border: 1.5px solid #99F6E4;
+  color: #0B2A24;
   font-weight: 700;
 }
 #btnOpenSmsTemplatesHeader:hover {
-  background: #B7EDFF;
-  border-color: #63C2D2;
+  background: #A7F3E4;
+  border-color: #14B8A6;
 }
 .btn-hostinger-header {
-  background: linear-gradient(135deg, #3D9A8B 0%, #2EB19F 100%) !important;
+  background: linear-gradient(135deg, #0B2A24 0%, #0F766E 100%) !important;
   color: #FFFFFF !important;
-  box-shadow: 0 5px 14px rgba(61, 154, 139, 0.26) !important;
+  box-shadow: 0 5px 14px rgba(11, 42, 36, 0.24) !important;
 }
 .btn-gallery-header {
-  background: linear-gradient(135deg, #2EB19F 0%, #63C2D2 100%) !important;
+  background: linear-gradient(135deg, #0F766E 0%, #14B8A6 100%) !important;
   color: #FFFFFF !important;
-  box-shadow: 0 5px 14px rgba(46, 177, 159, 0.26) !important;
+  box-shadow: 0 5px 14px rgba(15, 118, 110, 0.25) !important;
 }
 .btn-gallery-header .gallery-count-pill {
-  background: rgba(255, 255, 255, 0.28) !important;
+  background: rgba(204, 251, 241, 0.26) !important;
   color: #FFFFFF !important;
 }
 #btnOpenSalesReportHeader {
-  background: linear-gradient(135deg, #63C2D2 0%, #3D9A8B 100%) !important;
+  background: #14B8A6 !important;
   color: #FFFFFF !important;
   border: none !important;
-  box-shadow: 0 5px 14px rgba(99, 194, 210, 0.26) !important;
+  box-shadow: 0 5px 14px rgba(20, 184, 166, 0.28) !important;
+}
+#btnOpenSalesReportHeader:hover {
+  background: #0F766E !important;
 }
 .btn-invoice-header {
-  background: linear-gradient(135deg, #B7EDFF 0%, #8FD9EB 100%) !important;
-  color: #193242 !important;
-  font-weight: 800 !important;
-  border: 1px solid #96E0F5 !important;
-  box-shadow: 0 5px 14px rgba(183, 237, 255, 0.45) !important;
+  background: #0F766E !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 5px 14px rgba(15, 118, 110, 0.24) !important;
+}
+.btn-invoice-header:hover {
+  background: #0B2A24 !important;
 }
 .btn-team-manage {
-  background: #EFF9FC;
-  border: 1.5px solid #B7EDFF;
-  color: #246A7B;
+  background: #F7FAF9;
+  border: 1.5px solid #BCEEE3;
+  color: #0B2A24;
 }
 .btn-team-manage:hover {
-  background: #E0F5FC;
-  border-color: #63C2D2;
+  background: #CCFBF1;
+  border-color: #14B8A6;
 }
 
-/* General Buttons */
+/* General Interactive Buttons */
 .btn-ghost {
   background: #FFFFFF;
-  border: 1.5px solid #CBEBF5;
+  border: 1.5px solid #D3EAE5;
   color: var(--text-secondary);
 }
 .btn-ghost:hover:not(:disabled) {
-  background: #EFFAFE;
-  border-color: #63C2D2;
-  color: #267568;
+  background: #F7FAF9;
+  border-color: #14B8A6;
+  color: #0B2A24;
 }
-.btn-soft-blue {
-  background: #ECFAFE;
-  border: 1.5px solid #B7EDFF;
-  color: #226B7C;
-}
-.btn-soft-blue:hover:not(:disabled) {
-  background: #DAF4FD;
-  border-color: #63C2D2;
-}
+.btn-soft-blue,
 .btn-soft-aqua,
 .btn-soft-emerald {
-  background: #E7F8F5;
-  border: 1.5px solid #A0E4D8;
-  color: #226F63;
+  background: #CCFBF1;
+  border: 1.5px solid #99F6E4;
+  color: #0B2A24;
+  font-weight: 700;
 }
+.btn-soft-blue:hover:not(:disabled),
 .btn-soft-aqua:hover:not(:disabled),
 .btn-soft-emerald:hover:not(:disabled) {
-  background: #D4F3ED;
-  border-color: #2EB19F;
+  background: #A7F3E4;
+  border-color: #14B8A6;
 }
 .btn-primary-save,
 .btn-hostinger-send {
-  background: linear-gradient(135deg, #3D9A8B 0%, #2EB19F 100%) !important;
+  background: linear-gradient(135deg, #0B2A24 0%, #0F766E 100%) !important;
   color: #FFFFFF !important;
-  box-shadow: 0 6px 16px rgba(61, 154, 139, 0.26) !important;
+  box-shadow: 0 6px 16px rgba(11, 42, 36, 0.24) !important;
 }
 .btn-primary-save:hover:not(:disabled),
 .btn-hostinger-send:hover:not(:disabled) {
-  box-shadow: 0 9px 22px rgba(46, 177, 159, 0.34) !important;
+  background: linear-gradient(135deg, #0F766E 0%, #14B8A6 100%) !important;
+  box-shadow: 0 9px 22px rgba(15, 118, 110, 0.32) !important;
 }
 .btn-power-call,
 .btn-big-call,
 .ot-call:not(.is-dnc-btn) {
-  background: linear-gradient(135deg, #2EB19F 0%, #63C2D2 100%) !important;
+  background: linear-gradient(135deg, #0F766E 0%, #14B8A6 100%) !important;
   color: #FFFFFF !important;
-  box-shadow: 0 6px 18px rgba(46, 177, 159, 0.3) !important;
+  box-shadow: 0 6px 18px rgba(20, 184, 166, 0.3) !important;
 }
 
-/* Mini KPI Dashboard Cards — Showcasing All 4 Glassdoor Swatches */
+/* Mini KPI Dashboard Cards — Clean Fintech Elevation */
 .kpi-card {
-  border: 1.5px solid #CEEBF4;
-  box-shadow: 0 6px 20px rgba(61, 154, 139, 0.055);
+  background: #FFFFFF;
+  border: 1.5px solid #D5ECE7;
+  box-shadow: 0 6px 20px rgba(11, 42, 36, 0.045);
 }
 .kpi-card[data-jump-tab]:hover {
-  border-color: #63C2D2;
-  box-shadow: 0 12px 26px rgba(61, 154, 139, 0.13);
+  border-color: #14B8A6;
+  box-shadow: 0 12px 26px rgba(15, 118, 110, 0.13);
 }
-.kpi-blue { border-top: 4.5px solid #3D9A8B !important; }
-.kpi-peach { border-top: 4.5px solid #63C2D2 !important; }
-.kpi-mint { border-top: 4.5px solid #2EB19F !important; }
-.kpi-coral { border-top: 4.5px solid #B7EDFF !important; }
+.kpi-value {
+  color: #0B2A24;
+}
+.kpi-blue { border-top: 4.5px solid #0B2A24 !important; }
+.kpi-peach { border-top: 4.5px solid #0F766E !important; }
+.kpi-mint { border-top: 4.5px solid #14B8A6 !important; }
+.kpi-coral { border-top: 4.5px solid #0F766E !important; }
 .kpi-gold-comm {
-  border-top: 4.5px solid #2EB19F !important;
-  background: linear-gradient(160deg, #ECFAF8 0%, #FFFFFF 68%) !important;
+  border-top: 4.5px solid #14B8A6 !important;
+  background: linear-gradient(160deg, #F0FDF9 0%, #FFFFFF 68%) !important;
 }
-.kpi-icon-blue { background: #E9F7F4 !important; color: #26786B !important; }
-.kpi-icon-mint { background: #E7F8F5 !important; color: #237265 !important; }
-.kpi-icon-coral { background: #E8F8FE !important; color: #246F84 !important; }
-.kpi-icon-gold { background: #E5F9F5 !important; color: #227366 !important; }
-.kpi-comm-val { color: #227366 !important; }
+.kpi-icon-blue { background: #E9F5F2 !important; color: #0B2A24 !important; }
+.kpi-icon-mint { background: #CCFBF1 !important; color: #0F766E !important; }
+.kpi-icon-coral { background: #E6FAF5 !important; color: #0F766E !important; }
+.kpi-icon-gold { background: #CCFBF1 !important; color: #0B2A24 !important; }
+.kpi-revenue-pill {
+  background: #CCFBF1 !important;
+  color: #0B2A24 !important;
+  border: 1px solid #99F6E4 !important;
+}
+.kpi-comm-val { color: #0F766E !important; }
 .kpi-comm-rate-pill {
-  background: #E6F8F5 !important;
-  border-color: #9EE3D7 !important;
-  color: #216C60 !important;
+  background: #CCFBF1 !important;
+  border-color: #99F6E4 !important;
+  color: #0B2A24 !important;
 }
-.kpi-comm-edit-link { color: #267669 !important; }
-.kpi-progress-track { background: #E6F5F9; }
+.kpi-comm-edit-link { color: #0F766E !important; }
+.kpi-progress-track { background: #E6F2EF; }
 .kpi-progress-fill,
 .kpi-comm-progress {
-  background: linear-gradient(90deg, #3D9A8B 0%, #2EB19F 42%, #63C2D2 78%, #B7EDFF 100%) !important;
+  background: linear-gradient(90deg, #0B2A24 0%, #0F766E 48%, #14B8A6 100%) !important;
 }
 
 /* Pipeline Navigation Tabs */
 .pipe-tab {
-  border: 1.5px solid #CEEBF4;
-  box-shadow: 0 4px 14px rgba(30, 45, 59, 0.04);
+  background: #FFFFFF;
+  border: 1.5px solid #D5ECE7;
+  box-shadow: 0 4px 14px rgba(11, 42, 36, 0.035);
 }
 .pipe-tab:hover {
-  border-color: #63C2D2;
-  box-shadow: 0 8px 20px rgba(99, 194, 210, 0.16);
+  border-color: #14B8A6;
+  box-shadow: 0 8px 20px rgba(20, 184, 166, 0.14);
+}
+.pipe-name {
+  color: #0B2A24;
 }
 .theme-raw.active {
-  background: linear-gradient(135deg, #ECFAFE 0%, #E8F8F5 100%);
-  border-color: #63C2D2;
-  box-shadow: 0 8px 22px rgba(99, 194, 210, 0.2);
+  background: linear-gradient(135deg, #CCFBF1 0%, #ECFDF9 100%);
+  border-color: #14B8A6;
+  box-shadow: 0 8px 22px rgba(20, 184, 166, 0.18);
 }
 .theme-raw.active .pipe-count {
-  background: #3D9A8B;
+  background: #0B2A24;
   color: #FFFFFF;
 }
 .theme-won.active {
-  background: linear-gradient(135deg, #E6F8F4 0%, #ECFAFE 100%);
-  border-color: #2EB19F;
-  box-shadow: 0 8px 22px rgba(46, 177, 159, 0.2);
+  background: linear-gradient(135deg, #CCFBF1 0%, #F0FDF9 100%);
+  border-color: #0F766E;
+  box-shadow: 0 8px 22px rgba(15, 118, 110, 0.18);
 }
 .theme-won.active .pipe-count {
-  background: #2EB19F;
+  background: #0F766E;
   color: #FFFFFF;
 }
 .theme-follow.active {
-  background: linear-gradient(135deg, #EAF8F6 0%, #ECFAFE 100%);
-  border-color: #3D9A8B;
-  box-shadow: 0 8px 22px rgba(61, 154, 139, 0.2);
+  background: linear-gradient(135deg, #E3FBF5 0%, #F7FAF9 100%);
+  border-color: #0F766E;
+  box-shadow: 0 8px 22px rgba(15, 118, 110, 0.18);
 }
 .theme-follow.active .pipe-count {
-  background: #3D9A8B;
+  background: #0B2A24;
   color: #FFFFFF;
 }
 .pipe-tab.theme-zipmap {
-  background: linear-gradient(135deg, #ECFAFE 0%, #E8F8F5 100%);
-  border-color: #88DCE8;
+  background: linear-gradient(135deg, #ECFDF9 0%, #F7FAF9 100%);
+  border-color: #8DEBE0;
 }
 .zip-tab-badge {
-  background: #E2F6FF !important;
-  color: #1D5E70 !important;
-  border: 1px solid #B7EDFF !important;
+  background: #CCFBF1 !important;
+  color: #0B2A24 !important;
+  border: 1px solid #99F6E4 !important;
 }
 .pipe-tab.theme-zipmap.active {
-  background: linear-gradient(135deg, #3D9A8B 0%, #2EB19F 58%, #63C2D2 100%) !important;
-  border-color: #3D9A8B !important;
+  background: linear-gradient(135deg, #0B2A24 0%, #0F766E 56%, #14B8A6 100%) !important;
+  border-color: #0B2A24 !important;
   color: #FFFFFF !important;
-  box-shadow: 0 8px 22px rgba(46, 177, 159, 0.26);
+  box-shadow: 0 8px 22px rgba(11, 42, 36, 0.25);
 }
 .pipe-tab.theme-zipmap.active .pipe-step,
 .pipe-tab.theme-zipmap.active .pipe-name,
@@ -12522,156 +12533,164 @@ textarea,
   color: #FFFFFF !important;
 }
 .pipe-tab.theme-zipmap.active .zip-tab-badge {
-  background: rgba(255, 255, 255, 0.24) !important;
-  color: #FFFFFF !important;
-  border-color: rgba(255, 255, 255, 0.5) !important;
+  background: #CCFBF1 !important;
+  color: #0B2A24 !important;
+  border-color: #CCFBF1 !important;
 }
 .stage-badge.st-zipmap {
-  background: #E7F8F5;
-  color: #216E62;
-  border: 1px solid #9EE3D7;
+  background: #CCFBF1;
+  color: #0B2A24;
+  border: 1px solid #99F6E4;
 }
 
 /* Workspace Card, Context Bar, Filters & Data Table */
 .workspace-card {
-  border: 1.5px solid #CBEBF5;
-  box-shadow: 0 10px 30px rgba(61, 154, 139, 0.065);
+  background: #FFFFFF;
+  border: 1.5px solid #D4ECE6;
+  box-shadow: 0 10px 30px rgba(11, 42, 36, 0.055);
 }
 .stage-context-bar {
-  background: linear-gradient(90deg, #EFFAFE 0%, #EFF9F7 100%);
-  border-bottom: 1.5px solid #D4EFF7;
+  background: linear-gradient(90deg, #F0FBF8 0%, #F7FAF9 100%);
+  border-bottom: 1.5px solid #DAEPEB;
+  border-bottom-color: #D7EDE8;
 }
 .filter-toolbar {
-  border-bottom: 1.5px solid #DCEDF3;
+  background: #FFFFFF;
+  border-bottom: 1.5px solid #DFEFEA;
 }
 .search-box input {
-  background: #F2FAFD;
-  border: 1.5px solid #C6E9F4;
+  background: #F7FAF9;
+  border: 1.5px solid #CBE7E1;
+  color: #0B2A24;
 }
 .search-box input:focus {
   background: #FFFFFF;
-  border-color: #2EB19F;
-  box-shadow: 0 0 0 4px rgba(46, 177, 159, 0.16);
+  border-color: #0F766E;
+  box-shadow: 0 0 0 4px rgba(20, 184, 166, 0.18);
 }
 .filter-select {
-  border: 1.5px solid #C6E9F4;
+  background: #FFFFFF;
+  border: 1.5px solid #CBE7E1;
+  color: #0B2A24;
 }
 .filter-select:focus {
-  border-color: #2EB19F;
+  border-color: #0F766E;
 }
 .filter-open-now-btn {
-  background: #EAF9F6;
-  border-color: #9EE3D7;
-  color: #1F6B5F;
+  background: #ECFDF9;
+  border-color: #99F6E4;
+  color: #0B2A24;
 }
 .filter-open-now-btn.active {
-  background: linear-gradient(135deg, #3D9A8B 0%, #2EB19F 100%);
-  border-color: #3D9A8B;
+  background: linear-gradient(135deg, #0B2A24 0%, #0F766E 100%);
+  border-color: #0B2A24;
   color: #FFFFFF;
 }
 
 .crm-table thead th {
-  background: #EFF9FC;
-  color: #266E63;
-  border-bottom: 1.5px solid #CBEBF5;
+  background: #F0F9F7;
+  color: #0B2A24;
+  border-bottom: 1.5px solid #CDE8E2;
 }
 .crm-table tbody tr {
-  border-bottom: 1px solid #E6F4F8;
+  border-bottom: 1px solid #E8F4F1;
 }
 .crm-table tbody tr:hover {
-  background-color: #F2FBFD;
+  background-color: #F4FBF9;
 }
 .crm-table tbody tr.is-active-drawer {
-  background-color: rgba(183, 237, 255, 0.34) !important;
-  box-shadow: inset 4px 0 0 #2EB19F;
+  background-color: rgba(204, 251, 241, 0.52) !important;
+  box-shadow: inset 4px 0 0 #0F766E;
 }
 
 .phone-formatted,
 .drawer-formatted-phone,
 .zip-crm-phone {
-  color: #26776A;
+  color: #0F766E;
 }
 .state-pill {
-  background: #ECFAFE !important;
-  border-color: #8FDCEE !important;
-  color: #21687A !important;
+  background: #CCFBF1 !important;
+  border-color: #99F6E4 !important;
+  color: #0B2A24 !important;
 }
 .ot-copy,
 .ot-sms {
-  border-color: #C4E9F4;
-  background: #F3FBFD;
-  color: var(--text-secondary);
+  border-color: #CBE7E1;
+  background: #F7FAF9;
+  color: #0B2A24;
 }
 .ot-copy:hover,
 .ot-sms:hover {
-  border-color: #63C2D2;
-  background: #E5F7FC;
-  color: #246F63;
+  border-color: #14B8A6;
+  background: #CCFBF1;
+  color: #0B2A24;
 }
 .btn-open-cockpit,
 .btn-zip-open-note {
-  background: #ECFAFE;
-  border-color: #8FDCEE;
-  color: #226B7C;
+  background: #ECFDF9;
+  border-color: #99F6E4;
+  color: #0F766E;
 }
 .btn-open-cockpit:hover,
 .btn-zip-open-note:hover {
-  background: #DAF3FC;
+  background: #CCFBF1;
+  color: #0B2A24;
 }
 
 /* Pagination, Drawer & Modals */
 .pagination-bar {
-  background: #F3FBFD;
-  border-top: 1.5px solid #D4EFF7;
+  background: #F7FAF9;
+  border-top: 1.5px solid #D7EDE8;
 }
 .pg-btn {
-  border-color: #C6E9F4;
+  border-color: #CBE7E1;
+  color: #0B2A24;
 }
 .pg-btn.active {
-  background: linear-gradient(135deg, #3D9A8B 0%, #2EB19F 100%);
-  border-color: #3D9A8B;
+  background: #0B2A24;
+  border-color: #0B2A24;
   color: #FFFFFF;
 }
 
 .call-drawer {
-  border-left: 1.5px solid #B7EDFF;
+  border-left: 1.5px solid #BCEEE3;
 }
 .drawer-header {
-  background: linear-gradient(90deg, #ECFAFE 0%, #E9F8F5 100%);
-  border-bottom: 1.5px solid #CBEBF5;
+  background: linear-gradient(90deg, #ECFDF9 0%, #F7FAF9 100%);
+  border-bottom: 1.5px solid #D4ECE6;
 }
 .drawer-section-title {
-  color: #267568;
+  color: #0B2A24;
 }
 .drawer-form-grid input,
 .drawer-form-grid select,
 #drawerNoteInput,
 .followup-input-row input[type="datetime-local"] {
-  border: 1.5px solid #C6E9F4;
+  border: 1.5px solid #CBE7E1;
 }
 .drawer-form-grid input:focus,
 .drawer-form-grid select:focus,
 #drawerNoteInput:focus {
-  border-color: #2EB19F;
-  box-shadow: 0 0 0 3px rgba(46, 177, 159, 0.16);
+  border-color: #0F766E;
+  box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.18);
 }
 
 .modal-card {
-  border: 1.5px solid #C6E9F4;
-  box-shadow: 0 24px 60px rgba(30, 45, 59, 0.18);
+  border: 1.5px solid #CBE7E1;
+  box-shadow: 0 24px 60px rgba(11, 42, 36, 0.2);
 }
 
 /* AI Support Floating Bubble & Chat Header */
 .ai-support-fab {
-  background: linear-gradient(135deg, #3D9A8B 0%, #2EB19F 55%, #63C2D2 100%) !important;
+  background: linear-gradient(135deg, #0B2A24 0%, #0F766E 55%, #14B8A6 100%) !important;
   color: #FFFFFF !important;
-  box-shadow: 0 10px 26px rgba(46, 177, 159, 0.36) !important;
+  box-shadow: 0 10px 26px rgba(11, 42, 36, 0.32) !important;
 }
 .ai-support-fab .ai-fab-text {
   color: #FFFFFF !important;
 }
 .ai-panel-header {
-  background: linear-gradient(135deg, #3D9A8B 0%, #2EB19F 58%, #63C2D2 100%) !important;
+  background: linear-gradient(135deg, #0B2A24 0%, #0F766E 58%, #14B8A6 100%) !important;
   color: #FFFFFF !important;
 }
 .ai-panel-header .ai-title-line strong,
@@ -12682,60 +12701,62 @@ textarea,
 
 /* ZIP Map Workspace Harmonization */
 .zip-map-workspace {
-  background: #F4FBFB;
+  background: #F7FAF9;
 }
 .zip-top-control-panel,
 .zip-panel-card,
 .zip-map-card {
-  border-color: #C8ECF7;
+  border-color: #D4ECE6;
 }
 #zipCodeSearchInput {
   width: 295px;
-  border-color: #63C2D2;
+  border-color: #14B8A6;
+  background: #F7FAF9;
 }
 #zipCodeSearchInput:focus {
-  border-color: #3D9A8B;
-  box-shadow: 0 0 0 4px rgba(61, 154, 139, 0.15);
+  background: #FFFFFF;
+  border-color: #0F766E;
+  box-shadow: 0 0 0 4px rgba(20, 184, 166, 0.18);
 }
 .zip-recent-chip {
-  background: #EFFAFE;
-  border-color: #B7EDFF;
-  color: #236878;
+  background: #F7FAF9;
+  border-color: #BCEEE3;
+  color: #0B2A24;
 }
 .zip-recent-chip:hover {
-  background: #E2F6FD;
-  border-color: #63C2D2;
+  background: #CCFBF1;
+  border-color: #14B8A6;
 }
 .zip-recent-chip.active {
-  background: linear-gradient(135deg, #3D9A8B 0%, #2EB19F 100%);
-  border-color: #3D9A8B;
+  background: linear-gradient(135deg, #0B2A24 0%, #0F766E 100%);
+  border-color: #0B2A24;
   color: #FFFFFF;
 }
 .zip-recent-chip.active span {
-  color: #E6FBF7;
+  color: #CCFBF1;
 }
 .zip-info-pill.is-place {
-  background: #ECFAFE;
-  border-color: #B7EDFF;
-  color: #1F5E70;
+  background: #CCFBF1;
+  border-color: #99F6E4;
+  color: #0B2A24;
 }
 .zip-info-pill.is-open-hours {
-  background: #EAF9F6;
-  border-color: #9EE3D7;
-  color: #1E685C;
+  background: #ECFDF9;
+  border-color: #99F6E4;
+  color: #0F766E;
 }
 .zip-map-topbar {
-  background: linear-gradient(90deg, #ECFAFE 0%, #EAF8F5 100%);
-  border-bottom-color: #CBEBF5;
+  background: linear-gradient(90deg, #ECFDF9 0%, #F7FAF9 100%);
+  border-bottom-color: #D4ECE6;
 }
 .zip-free-badge {
-  background: #3D9A8B;
-  color: #FFFFFF;
+  background: #0B2A24;
+  color: #CCFBF1;
 }
 .btn-gmaps-sideview {
-  background: linear-gradient(135deg, #3D9A8B 0%, #2EB19F 55%, #63C2D2 100%);
+  background: linear-gradient(135deg, #0B2A24 0%, #0F766E 55%, #14B8A6 100%);
   color: #FFFFFF;
-  box-shadow: 0 4px 12px rgba(61, 154, 139, 0.25);
+  box-shadow: 0 4px 12px rgba(15, 118, 110, 0.25);
 }
 .zip-full-map-container {
   display: flex;

@@ -256,7 +256,7 @@
       return `
         <div style="margin-top:5px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 9px;border-radius:9px;background:#F0F9FF;border:1px solid #BAE6FD;font-size:12px;font-weight:700;color:#0369A1;">
           <span>🚀 Đã nối sang CRM Vận Hành</span>
-          <a href="${escapeHtmlSafe(openUrl)}" target="_blank" rel="noopener" style="color:#287D70;text-decoration:none;font-weight:800;">Mở thẻ Vận hành ↗</a>
+          <a href="${escapeHtmlSafe(openUrl)}" target="_blank" rel="noopener" style="color:#0F766E;text-decoration:none;font-weight:800;">Mở thẻ Vận hành ↗</a>
         </div>
       `;
     }
@@ -281,7 +281,7 @@
     return `
       <div style="margin-top:5px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;padding:${isCompactTable ? "5px 9px" : "8px 11px"};border-radius:10px;border:1px solid;${stageBg}font-size:12px;font-weight:700;">
         <span>🚀 ${escapeHtmlSafe(st.stageLabel || "Vận hành")} • ${payText} • ${taskText}${ratingText}${posText}${warnText}</span>
-        <a href="${escapeHtmlSafe(openUrl)}" target="_blank" rel="noopener" onclick="event.stopPropagation();" style="color:#287D70;text-decoration:underline;font-weight:800;white-space:nowrap;">Xem tiến độ ↗</a>
+        <a href="${escapeHtmlSafe(openUrl)}" target="_blank" rel="noopener" onclick="event.stopPropagation();" style="color:#0F766E;text-decoration:underline;font-weight:800;white-space:nowrap;">Xem tiến độ ↗</a>
       </div>
     `;
   }

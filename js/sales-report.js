@@ -8,8 +8,8 @@
   "use strict";
 
   const REP_COLORS = [
-    "#3D9A8B",
-    "#2EB19F",
+    "#0F766E",
+    "#14B8A6",
     "#F97316",
     "#8B5CF6",
     "#EC4899",
@@ -758,7 +758,7 @@
         if (b.calls > 0) {
           contentSvg += `<rect x="${(cx - barW / 2).toFixed(1)}" y="${barY.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(3, barH).toFixed(1)}" rx="6" fill="url(#srGradBlueAqua)" />`;
           if (buckets.length <= 16) {
-            contentSvg += `<text x="${cx.toFixed(1)}" y="${Math.max(13, barY - 5).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="800" fill="#3D9A8B">${b.calls}</text>`;
+            contentSvg += `<text x="${cx.toFixed(1)}" y="${Math.max(13, barY - 5).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="800" fill="#0F766E">${b.calls}</text>`;
           }
         } else {
           contentSvg += `<rect x="${(cx - barW / 2).toFixed(1)}" y="${(baseY - 2).toFixed(1)}" width="${barW.toFixed(1)}" height="2" rx="1" fill="#DCEBFB" />`;
@@ -788,7 +788,7 @@
       }
 
       legendHtml = `
-        <span class="sr-legend-item"><span class="sr-legend-swatch" style="background:linear-gradient(135deg,#3D9A8B,#2EB19F)"></span>Số cuộc gọi thực hiện</span>
+        <span class="sr-legend-item"><span class="sr-legend-swatch" style="background:linear-gradient(135deg,#0F766E,#14B8A6)"></span>Số cuộc gọi thực hiện</span>
         <span class="sr-legend-item"><span class="sr-legend-swatch" style="background:#F97316;border-radius:50%"></span>Khách quan tâm (Warm + Hot + Won)</span>
       `;
     } else if (mode === "revenue") {
@@ -804,7 +804,7 @@
         const wonVal = Math.round((g / 4) * maxWon);
         gridSvg += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="#E6F0FA" stroke-dasharray="4 4" />`;
         gridSvg += `<text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" font-size="11.2" font-weight="700" fill="#0F766E">$${val >= 1000 ? (val / 1000).toFixed(1) + "k" : val}</text>`;
-        gridSvg += `<text x="${W - padR + 8}" y="${(y + 4).toFixed(1)}" text-anchor="start" font-size="11.2" font-weight="700" fill="#3D9A8B">${wonVal} đơn</text>`;
+        gridSvg += `<text x="${W - padR + 8}" y="${(y + 4).toFixed(1)}" text-anchor="start" font-size="11.2" font-weight="700" fill="#0F766E">${wonVal} đơn</text>`;
       }
 
       const barW = Math.max(6, Math.min(36, stepX * 0.56));
@@ -841,14 +841,14 @@
       });
 
       const smoothD = buildSmoothPath(wonPts);
-      contentSvg += `<path d="${smoothD}" fill="none" stroke="#3D9A8B" stroke-width="2.8" stroke-linecap="round" />`;
+      contentSvg += `<path d="${smoothD}" fill="none" stroke="#0F766E" stroke-width="2.8" stroke-linecap="round" />`;
       for (const pt of wonPts) {
-        contentSvg += `<circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="${pt.val > 0 ? 4.8 : 2.5}" fill="${pt.val > 0 ? "#3D9A8B" : "#BFDBFE"}" stroke="#FFFFFF" stroke-width="1.8" />`;
+        contentSvg += `<circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="${pt.val > 0 ? 4.8 : 2.5}" fill="${pt.val > 0 ? "#0F766E" : "#BFDBFE"}" stroke="#FFFFFF" stroke-width="1.8" />`;
       }
 
       legendHtml = `
-        <span class="sr-legend-item"><span class="sr-legend-swatch" style="background:linear-gradient(135deg,#10B981,#2EB19F)"></span>Doanh thu hợp đồng ($)</span>
-        <span class="sr-legend-item"><span class="sr-legend-swatch" style="background:#3D9A8B;border-radius:50%"></span>Số đơn chốt (Won)</span>
+        <span class="sr-legend-item"><span class="sr-legend-swatch" style="background:linear-gradient(135deg,#10B981,#14B8A6)"></span>Doanh thu hợp đồng ($)</span>
+        <span class="sr-legend-item"><span class="sr-legend-swatch" style="background:#0F766E;border-radius:50%"></span>Số đơn chốt (Won)</span>
       `;
     } else {
       // mode === "by_rep"
@@ -915,12 +915,12 @@
       <svg class="sr-svg-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Biểu đồ xu hướng theo thời gian">
         <defs>
           <linearGradient id="srGradBlueAqua" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#63C2D2" />
-            <stop offset="100%" stop-color="#2EB19F" />
+            <stop offset="0%" stop-color="#0B2A24" />
+            <stop offset="100%" stop-color="#14B8A6" />
           </linearGradient>
           <linearGradient id="srGradEmerald" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stop-color="#10B981" />
-            <stop offset="100%" stop-color="#2EB19F" />
+            <stop offset="100%" stop-color="#14B8A6" />
           </linearGradient>
         </defs>
         ${gridSvg}
@@ -972,7 +972,7 @@
             <div class="sr-mbar-line">
               <span>Doanh thu</span>
               <div class="sr-mbar-track">
-                <div class="sr-mbar-fill" style="width:${Math.max(4, revPct)}%;background:linear-gradient(90deg,#10B981,#2EB19F)"></div>
+                <div class="sr-mbar-fill" style="width:${Math.max(4, revPct)}%;background:linear-gradient(90deg,#10B981,#14B8A6)"></div>
               </div>
               <span class="sr-mbar-val">${formatUSD(r.revenue)}</span>
             </div>
@@ -998,7 +998,7 @@
             <div class="sr-mbar-line">
               <span>Tiến độ KPI</span>
               <div class="sr-mbar-track">
-                <div class="sr-mbar-fill" style="width:${Math.max(3, goalPct)}%;background:linear-gradient(90deg,${col},#2EB19F)"></div>
+                <div class="sr-mbar-fill" style="width:${Math.max(3, goalPct)}%;background:linear-gradient(90deg,${col},#14B8A6)"></div>
               </div>
               <span class="sr-mbar-val">${r.callsInPeriod}/${periodCallTarget}</span>
             </div>
@@ -1026,7 +1026,7 @@
           <div class="sr-multibar-group">
             <div class="sr-mbar-line">
               <span>📞 Cuộc gọi</span>
-              <div class="sr-mbar-track"><div class="sr-mbar-fill" style="width:${r.callsInPeriod > 0 ? Math.max(5, cPct) : 0}%;background:linear-gradient(90deg,#3D9A8B,#63C2D2)"></div></div>
+              <div class="sr-mbar-track"><div class="sr-mbar-fill" style="width:${r.callsInPeriod > 0 ? Math.max(5, cPct) : 0}%;background:linear-gradient(90deg,#0F766E,#0B2A24)"></div></div>
               <span class="sr-mbar-val">${r.callsInPeriod}</span>
             </div>
             <div class="sr-mbar-line">
@@ -1036,7 +1036,7 @@
             </div>
             <div class="sr-mbar-line">
               <span>🎉 Đơn Won</span>
-              <div class="sr-mbar-track"><div class="sr-mbar-fill" style="width:${r.wonCount > 0 ? Math.max(5, wPct) : 0}%;background:linear-gradient(90deg,#10B981,#2EB19F)"></div></div>
+              <div class="sr-mbar-track"><div class="sr-mbar-fill" style="width:${r.wonCount > 0 ? Math.max(5, wPct) : 0}%;background:linear-gradient(90deg,#10B981,#14B8A6)"></div></div>
               <span class="sr-mbar-val">${r.wonCount}</span>
             </div>
           </div>
@@ -1059,14 +1059,14 @@
         title: "1. Khách đã gọi / Tương tác",
         count: cur.uniqueContactedCount,
         pct: 100,
-        grad: "linear-gradient(90deg, #3D9A8B, #63C2D2)"
+        grad: "linear-gradient(90deg, #0F766E, #0B2A24)"
       },
       {
         stage: "low",
         title: "2. Đã kết nối gặp tiệm",
         count: cur.connectedCount,
         pct: Math.round((cur.connectedCount / base) * 100),
-        grad: "linear-gradient(90deg, #63C2D2, #2EB19F)"
+        grad: "linear-gradient(90deg, #0B2A24, #14B8A6)"
       },
       {
         stage: "warm",
@@ -1225,7 +1225,7 @@
                 </span>
               </div>
               <div class="sr-funnel-track">
-                <div class="sr-funnel-fill" style="width:${Math.max(8, Math.round((s.touched / maxTouch) * 100))}%;background:linear-gradient(90deg,#3D9A8B,#2EB19F)"></div>
+                <div class="sr-funnel-fill" style="width:${Math.max(8, Math.round((s.touched / maxTouch) * 100))}%;background:linear-gradient(90deg,#0F766E,#14B8A6)"></div>
               </div>
             </div>
           `).join("")}
@@ -1269,7 +1269,7 @@
       const bh = (h.calls / maxCalls) * plotH;
       const by = baseY - bh;
       const isPeak = bestHour && bestHour.hour === h.hour;
-      const fill = isPeak ? "#F97316" : (h.interested > 0 ? "#2EB19F" : "#63C2D2");
+      const fill = isPeak ? "#F97316" : (h.interested > 0 ? "#14B8A6" : "#0B2A24");
 
       if (h.calls > 0) {
         svgParts += `<rect x="${(cx - barW / 2).toFixed(1)}" y="${by.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(3, bh).toFixed(1)}" rx="3" fill="${fill}" />`;
