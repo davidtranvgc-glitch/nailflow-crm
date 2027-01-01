@@ -10,7 +10,11 @@
 
   const LS_TRACK_REV = "simplecrm_mail_track_rev_v1";
   const LS_SEEN_INBOUND_MAIL = "simplecrm_seen_inbound_mail_v1";
+  const LS_UNREAD_REPLIES = "simplecrm_unread_mail_replies_v1";
+  const LS_REPLY_PUSH_ENABLED = "simplecrm_mail_reply_push_enabled_v1";
   const LS_COMMISSION_CFG = "simplecrm_commission_cfg_v1";
+  const BASE_DOC_TITLE = document.title || "Simple CRM";
+  const replyAlertChannel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("simplecrm_mail_reply_alerts_v1") : null;
 
   let bridge = null;
   let endpoints = {
@@ -22,9 +26,12 @@
   };
 
   let trackedMessages = [];
+  let unreadReplies = [];
+  let replyPushEnabled = true;
   let lastTrackRevision = 0;
   let trackPollTimer = null;
   let inboxSyncTimer = null;
+  let isCheckingInboxNow = false;
   let audioCtx = null;
 
   let commSettings = {
@@ -148,21 +155,282 @@
     } catch (_) {}
   }
 
-  function fireDesktopAlert(title, body, leadId) {
-    if (!("Notification" in window) || Notification.permission !== "granted") return;
+  function playCustomerReplyChime() {
     try {
-      const n = new Notification(title, {
-        body,
-        icon: "assets/logo.webp",
-        tag: `simplecrm_hot_${leadId || "mail"}_${Date.now()}`,
-        renotify: true
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      if (!audioCtx) audioCtx = new AudioCtx();
+      if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+      const now = audioCtx.currentTime;
+      // Âm báo 3 nốt trong trẻo đặc trưng cho Email khách phản hồi (F5 -> A5 -> C6)
+      [698.46, 880.0, 1046.5].forEach((freq, idx) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "triangle";
+        const t = now + idx * 0.11;
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.exponentialRampToValueAtTime(0.16, t + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(t);
+        osc.stop(t + 0.45);
       });
+    } catch (_) {}
+  }
+
+  async function fireDesktopAlert(title, body, leadId, extraOpts) {
+    if (!("Notification" in window) || Notification.permission !== "granted") return;
+    const opts = extraOpts || {};
+    const notifOptions = {
+      body,
+      icon: "assets/logo.webp",
+      badge: "assets/logo.webp",
+      tag: opts.tag || `simplecrm_hot_${leadId || "mail"}_${Date.now()}`,
+      renotify: true,
+      requireInteraction: Boolean(opts.requireInteraction),
+      data: { leadId: leadId || "", replyEmail: opts.replyEmail || "", replySubject: opts.replySubject || "" }
+    };
+    try {
+      if ("serviceWorker" in navigator) {
+        const reg = await navigator.serviceWorker.getRegistration();
+        if (reg && typeof reg.showNotification === "function") {
+          await reg.showNotification(title, notifOptions);
+          return;
+        }
+      }
+    } catch (_) {}
+    try {
+      const n = new Notification(title, notifOptions);
       n.onclick = () => {
         try { window.focus(); } catch (_) {}
         n.close();
-        if (leadId && bridge && bridge.openCallDrawer) bridge.openCallDrawer(leadId);
+        if (opts.onClick) {
+          opts.onClick();
+        } else if (opts.replyEmail && bridge && bridge.openHostingerMail) {
+          bridge.openHostingerMail({
+            leadId: leadId || null,
+            mode: "compose",
+            toEmail: opts.replyEmail,
+            subjectOverride: formatReplySubject(opts.replySubject)
+          });
+        } else if (leadId && bridge && bridge.openCallDrawer) {
+          bridge.openCallDrawer(leadId);
+        }
       };
     } catch (_) {}
+  }
+
+  function formatReplySubject(subj) {
+    const clean = String(subj || "").trim();
+    if (!clean || clean === "(Không tiêu đề)") return "Re: Simple Marketing US";
+    return /^re:/i.test(clean) ? clean : `Re: ${clean}`;
+  }
+
+  function isIgnoredSystemSender(emailAddr) {
+    const em = String(emailAddr || "").trim().toLowerCase();
+    if (!em || em === "info@simplemarketingus.com") return true;
+    return /^(no-?reply|donotreply|do-not-reply|mailer-daemon|postmaster|bounce|notifications?|newsletter|updates|automated|support@hostinger|billing@hostinger)/i.test(em);
+  }
+
+  function stripSubjectPrefix(subj) {
+    return String(subj || "").replace(/^\s*((re|fwd|fw)\s*:\s*)+/i, "").trim().toLowerCase();
+  }
+
+  function findLeadForInboundEmail(fromEmail, subjectStr) {
+    const byDirect = findLeadByIdOrEmail("", fromEmail);
+    if (byDirect) return byDirect;
+    const cleanFrom = extractCleanEmail(fromEmail);
+    const normSubj = stripSubjectPrefix(subjectStr);
+    if (Array.isArray(trackedMessages) && trackedMessages.length > 0) {
+      for (const m of trackedMessages) {
+        if (!m) continue;
+        if (cleanFrom && extractCleanEmail(m.to) === cleanFrom) {
+          const hit = findLeadByIdOrEmail(m.leadId, m.to);
+          if (hit) return hit;
+        }
+        if (normSubj && normSubj.length >= 8 && stripSubjectPrefix(m.subject) === normSubj) {
+          const hit = findLeadByIdOrEmail(m.leadId, m.to);
+          if (hit) return hit;
+        }
+      }
+    }
+    return null;
+  }
+
+  function loadUnreadRepliesLocal() {
+    try {
+      const savedPref = localStorage.getItem(LS_REPLY_PUSH_ENABLED);
+      replyPushEnabled = savedPref === null ? true : savedPref !== "0";
+      const raw = localStorage.getItem(LS_UNREAD_REPLIES);
+      if (raw) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr)) unreadReplies = arr.slice(0, 40);
+      }
+    } catch (_) {}
+    renderUnreadReplyBadges();
+  }
+
+  function saveUnreadRepliesLocal(broadcast) {
+    try {
+      localStorage.setItem(LS_UNREAD_REPLIES, JSON.stringify(unreadReplies.slice(0, 40)));
+    } catch (_) {}
+    renderUnreadReplyBadges();
+    if (broadcast && replyAlertChannel) {
+      try { replyAlertChannel.postMessage({ type: "UNREAD_REPLIES_SYNC", items: unreadReplies.slice(0, 40) }); } catch (_) {}
+    }
+  }
+
+  function addUnreadReplyEntry(entry) {
+    if (!entry || !entry.key) return;
+    if (unreadReplies.some((r) => r.key === entry.key)) return;
+    unreadReplies.unshift(Object.assign({ read: false }, entry));
+    if (unreadReplies.length > 40) unreadReplies.length = 40;
+    saveUnreadRepliesLocal(true);
+  }
+
+  function markReplyRead(replyKey) {
+    let changed = false;
+    for (const r of unreadReplies) {
+      if (!replyKey || r.key === replyKey) {
+        if (!r.read) {
+          r.read = true;
+          changed = true;
+        }
+      }
+    }
+    if (changed) saveUnreadRepliesLocal(true);
+  }
+
+  function renderUnreadReplyBadges() {
+    const activeUnread = unreadReplies.filter((r) => !r.read);
+    const cnt = activeUnread.length;
+
+    // 1. Gắn huy hiệu đỏ nổi trên nút "✉️ Mail Hostinger" ở thanh điều hướng trái
+    const mailBtn = document.getElementById("btnOpenMailHeader");
+    if (mailBtn) {
+      let badge = document.getElementById("mailReplyUnreadBadge");
+      if (!badge) {
+        badge = document.createElement("span");
+        badge.id = "mailReplyUnreadBadge";
+        badge.className = "mail-reply-unread-badge";
+        badge.hidden = true;
+        mailBtn.appendChild(badge);
+      }
+      badge.hidden = cnt === 0;
+      badge.textContent = cnt > 99 ? "99+" : String(cnt);
+      badge.title = cnt > 0 ? `Có ${cnt} phản hồi Email mới từ khách hàng!` : "";
+      mailBtn.classList.toggle("has-unread-mail-reply", cnt > 0);
+    }
+
+    // 2. Nhấp nháy số phản hồi trên tiêu đề tab trình duyệt để Sale nhận biết ngay khi ở tab khác
+    if (cnt > 0) {
+      document.title = `(${cnt}) 📩 Khách phản hồi Email — Simple CRM`;
+    } else if (document.title.includes("Khách phản hồi Email")) {
+      document.title = BASE_DOC_TITLE;
+    }
+
+    // 3. Banner danh sách phản hồi mới ngay đầu cửa sổ Mail Hostinger
+    renderMailModalUnreadBanner(activeUnread);
+    updateReplyPushPermissionLabels();
+  }
+
+  function renderMailModalUnreadBanner(activeUnread) {
+    const mailCard = document.querySelector("#mailModalBackdrop .mail-composer-card");
+    const tabsBar = document.getElementById("mailCenterTabs");
+    if (!mailCard || !tabsBar) return;
+
+    let banner = document.getElementById("mailUnreadRepliesBanner");
+    if (!activeUnread || activeUnread.length === 0) {
+      if (banner) banner.hidden = true;
+      return;
+    }
+    if (!banner) {
+      banner = document.createElement("div");
+      banner.id = "mailUnreadRepliesBanner";
+      banner.className = "mail-unread-replies-banner";
+      tabsBar.insertAdjacentElement("afterend", banner);
+      banner.addEventListener("click", (e) => {
+        if (e.target.closest("#btnMarkAllRepliesRead")) {
+          markReplyRead("");
+          return;
+        }
+        const repBtn = e.target.closest("[data-banner-reply-key]");
+        if (repBtn) {
+          const k = repBtn.getAttribute("data-banner-reply-key");
+          const item = unreadReplies.find((x) => x.key === k);
+          markReplyRead(k);
+          if (item && bridge && bridge.openHostingerMail) {
+            bridge.openHostingerMail({
+              leadId: item.leadId || null,
+              mode: "compose",
+              toEmail: item.fromEmail,
+              subjectOverride: formatReplySubject(item.subject)
+            });
+          }
+        }
+      });
+    }
+    banner.hidden = false;
+    banner.innerHTML = `
+      <div class="murb-head">
+        <strong>📩 ${activeUnread.length} Khách Hàng Vừa Phản Hồi Email!</strong>
+        <button type="button" class="btn btn-ghost btn-xs" id="btnMarkAllRepliesRead">✓ Đánh dấu đã đọc tất cả</button>
+      </div>
+      <div class="murb-list">
+        ${activeUnread.slice(0, 4).map((r) => `
+          <div class="murb-item">
+            <div class="murb-meta">
+              <strong>${esc(r.salonName || r.fromEmail)}</strong>
+              <span>— ${esc(r.subject || "(Không tiêu đề)")}</span>
+              <small>(${esc(fmtDateTimeShort(r.at))})</small>
+            </div>
+            <button type="button" class="btn btn-primary-save btn-xs" data-banner-reply-key="${esc(r.key)}">✉️ Trả lời ngay</button>
+          </div>
+        `).join("")}
+      </div>
+    `;
+  }
+
+  function updateReplyPushPermissionLabels() {
+    const perm = ("Notification" in window) ? Notification.permission : "unsupported";
+    const statusText = !replyPushEnabled
+      ? "🔕 Thông báo phản hồi Email: Đang tắt"
+      : perm === "granted"
+      ? "🔔 Thông báo phản hồi Email: Đang bật (OS + Trong App)"
+      : perm === "denied"
+      ? "⚠️ Trình duyệt chặn OS Push (Đang bật Thông báo nổi trong App)"
+      : "🔔 Bật Thông báo đẩy Desktop khi khách phản hồi Email";
+    document.querySelectorAll("[data-email-reply-push-toggle]").forEach((btn) => {
+      btn.textContent = statusText;
+      btn.classList.toggle("is-active", replyPushEnabled && perm === "granted");
+    });
+  }
+
+  async function toggleOrEnableEmailReplyPush() {
+    if ("Notification" in window && Notification.permission === "default") {
+      try {
+        const perm = await Notification.requestPermission();
+        replyPushEnabled = true;
+        try { localStorage.setItem(LS_REPLY_PUSH_ENABLED, "1"); } catch (_) {}
+        updateReplyPushPermissionLabels();
+        if (bridge && bridge.toast) {
+          bridge.toast(
+            perm === "granted"
+              ? "✅ Đã bật Thông báo đẩy Desktop + Chuông báo ngay khi khách hàng trả lời Email!"
+              : "ℹ️ Đã bật Thông báo nổi trong ứng dụng khi khách trả lời Email."
+          );
+        }
+        return;
+      } catch (_) {}
+    }
+    replyPushEnabled = !replyPushEnabled;
+    try { localStorage.setItem(LS_REPLY_PUSH_ENABLED, replyPushEnabled ? "1" : "0"); } catch (_) {}
+    updateReplyPushPermissionLabels();
+    if (bridge && bridge.toast) {
+      bridge.toast(replyPushEnabled ? "🔔 Đã BẬT thông báo đẩy khi khách phản hồi Email." : "🔕 Đã tạm tắt thông báo đẩy phản hồi Email.");
+    }
   }
 
   function findLeadByIdOrEmail(leadId, emailAddr) {
@@ -185,33 +453,39 @@
   // ==========================================================================
   // 1. ĐỒNG BỘ EMAIL 2 CHIỀU & THEO DÕI MỞ THƯ / NHẤP LINK TỨC THÌ
   // ==========================================================================
-  function showInstantEmailSignalCard({ lead, kind, subject, detailText, toEmail }) {
+  function showInstantEmailSignalCard({ lead, kind, subject, detailText, toEmail, replyKey, snippet }) {
     const stack = document.getElementById("pushAlertStack");
     if (!stack) return;
 
     const card = document.createElement("div");
-    card.className = "push-alert-card push-mail-hot";
     const isClick = kind === "click";
     const isReply = kind === "reply";
+    card.className = "push-alert-card " + (isReply ? "push-mail-reply" : "push-mail-hot");
 
     const badgeTitle = isClick
       ? "🔗🔥 KHÁCH VỪA NHẤP VÀO LINK TRONG EMAIL!"
-      : (isReply ? "📩 KHÁCH VỪA TRẢ LỜI EMAIL!" : "👁️🔥 KHÁCH VỪA MỞ EMAIL CỦA BẠN!");
+      : (isReply ? "📩🔥 KHÁCH HÀNG VỪA PHẢN HỒI EMAIL!" : "👁️🔥 KHÁCH VỪA MỞ EMAIL CỦA BẠN!");
     const salonTitle = (lead && (lead.salonName || lead._formattedPhone)) || toEmail || "Khách hàng";
-    const phoneInfo = lead ? `${lead._formattedPhone || lead.phone}` : "";
+    const phoneInfo = lead ? `${lead._formattedPhone || lead.phone}` : (toEmail ? toEmail : "");
 
     card.innerHTML = `
       <div class="push-alert-head">
-        <span class="push-alert-badge is-mail-hot">${esc(badgeTitle)}</span>
+        <span class="push-alert-badge ${isReply ? "is-mail-reply" : "is-mail-hot"}">${esc(badgeTitle)}</span>
         <span class="push-alert-time">Vừa xong</span>
       </div>
-      <div class="push-alert-salon">${esc(salonTitle)} ${phoneInfo ? `<span class="push-raw">(${esc(phoneInfo)})</span>` : ""}</div>
-      <div class="push-alert-note"><strong>Tiêu đề:</strong> ${esc(subject || "(Không tiêu đề)")}${detailText ? `<br/>${esc(detailText)}` : ""}</div>
+      <div class="push-alert-salon">${esc(salonTitle)} ${phoneInfo && phoneInfo !== salonTitle ? `<span class="push-raw">(${esc(phoneInfo)})</span>` : ""}</div>
+      <div class="push-alert-note">
+        <strong>Tiêu đề:</strong> ${esc(subject || "(Không tiêu đề)")}
+        ${detailText ? `<br/>${esc(detailText)}` : ""}
+        ${snippet ? `<div class="push-reply-snippet">“${esc(snippet)}”</div>` : ""}
+      </div>
       <div class="push-alert-actions">
-        ${lead ? `<button type="button" class="btn-push-call" data-mhot-act="call" data-lead-id="${esc(lead.id)}">🟠📞 Gọi RingCentral</button>` : ""}
-        ${lead ? `<button type="button" class="btn-push-rcsms" data-mhot-act="rcsms" data-lead-id="${esc(lead.id)}">🟠💬 Nhắn RC</button>` : ""}
-        ${lead ? `<button type="button" class="btn-push-snooze" data-mhot-act="open" data-lead-id="${esc(lead.id)}">📝 Hồ sơ</button>` : ""}
-        <button type="button" class="btn-push-dismiss" data-mhot-act="dismiss">✕</button>
+        ${isReply ? `<button type="button" class="btn-push-reply-now" data-mhot-act="reply_now" data-lead-id="${esc(lead ? lead.id : "")}" data-reply-email="${esc(toEmail || (lead && lead.email) || "")}" data-reply-subj="${esc(subject || "")}" data-reply-key="${esc(replyKey || "")}">✉️ Trả lời ngay</button>` : ""}
+        ${isReply ? `<button type="button" class="btn-push-inbox" data-mhot-act="open_inbox" data-reply-key="${esc(replyKey || "")}">📥 Hộp thư</button>` : ""}
+        ${lead ? `<button type="button" class="btn-push-call" data-mhot-act="call" data-lead-id="${esc(lead.id)}" data-reply-key="${esc(replyKey || "")}">🟠📞 Gọi RC</button>` : ""}
+        ${lead && !isReply ? `<button type="button" class="btn-push-rcsms" data-mhot-act="rcsms" data-lead-id="${esc(lead.id)}">🟠💬 Nhắn RC</button>` : ""}
+        ${lead ? `<button type="button" class="btn-push-snooze" data-mhot-act="open" data-lead-id="${esc(lead.id)}" data-reply-key="${esc(replyKey || "")}">📝 Hồ sơ</button>` : ""}
+        <button type="button" class="btn-push-dismiss" data-mhot-act="dismiss" data-reply-key="${esc(replyKey || "")}" title="Đánh dấu đã xem">${isReply ? "✓ Đã xem" : "✕"}</button>
       </div>
     `;
 
@@ -220,10 +494,23 @@
       if (!btn) return;
       const act = btn.getAttribute("data-mhot-act");
       const lid = btn.getAttribute("data-lead-id") || "";
+      const rEmail = btn.getAttribute("data-reply-email") || "";
+      const rSubj = btn.getAttribute("data-reply-subj") || "";
+      const rKey = btn.getAttribute("data-reply-key") || "";
       const targetLead = lid && bridge && bridge.getLeadById ? bridge.getLeadById(lid) : null;
+      if (rKey) markReplyRead(rKey);
       card.remove();
 
-      if (act === "call" && targetLead && window.SimpleCRMSalesPowerTools) {
+      if (act === "reply_now" && bridge && bridge.openHostingerMail) {
+        bridge.openHostingerMail({
+          leadId: targetLead ? targetLead.id : null,
+          mode: "compose",
+          toEmail: rEmail || (targetLead && targetLead.email) || "",
+          subjectOverride: formatReplySubject(rSubj)
+        });
+      } else if (act === "open_inbox" && bridge && bridge.openHostingerMail) {
+        bridge.openHostingerMail({ leadId: targetLead ? targetLead.id : null, mode: "inbox" });
+      } else if (act === "call" && targetLead && window.SimpleCRMSalesPowerTools) {
         window.SimpleCRMSalesPowerTools.triggerVoipCall(targetLead, e);
         if (bridge.openCallDrawer) bridge.openCallDrawer(targetLead.id);
       } else if (act === "rcsms" && targetLead && window.SimpleCRMSalesPowerTools) {
@@ -234,9 +521,72 @@
     });
 
     stack.prepend(card);
-    setTimeout(() => {
-      if (card.parentNode) card.remove();
-    }, 35000);
+    // Phản hồi Email của khách hàng GIỮ GHIM trên màn hình cho tới khi Sale bấm xem/trả lời (chỉ tự ẩn sau 35s với thông báo mở thư/click)
+    if (!isReply) {
+      setTimeout(() => {
+        if (card.parentNode) card.remove();
+      }, 35000);
+    }
+  }
+
+  async function dispatchCustomerReplyPush({ lead, fromEmail, subject, snippet, msgKey, atIso, isTestOnly }) {
+    if (!replyPushEnabled && !isTestOnly) return;
+    const nowIso = atIso || new Date().toISOString();
+    const key = msgKey || `rep_${fromEmail}_${Date.now()}`;
+    const salonLbl = (lead && (lead.salonName || lead._formattedPhone)) || fromEmail || "Khách hàng";
+
+    addUnreadReplyEntry({
+      key,
+      fromEmail: fromEmail || (lead && lead.email) || "",
+      subject: subject || "(Không tiêu đề)",
+      snippet: snippet || "",
+      leadId: lead ? lead.id : "",
+      salonName: salonLbl,
+      at: nowIso
+    });
+
+    if (lead && !isTestOnly) {
+      lead.lastInboundEmailAt = nowIso;
+      lead.lastInboundEmailSubject = subject || "(Không tiêu đề)";
+      if (!Array.isArray(lead.callLogs)) lead.callLogs = [];
+      if (!lead.callLogs.some((lg) => lg.inboundMsgKey === key)) {
+        lead.callLogs.unshift({
+          id: `log_inmail_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+          inboundMsgKey: key,
+          at: nowIso,
+          by: "Hostinger 2-Way Mail",
+          note: `📩 [Khách Trả Lời Email] Từ ${fromEmail} — Tiêu đề: "${subject || ""}"`,
+          tags: Array.isArray(lead.tags) ? [...lead.tags] : [],
+          stageTo: lead.status,
+          isSystemOnly: true
+        });
+      }
+      if (bridge && bridge.persistLead) await bridge.persistLead(lead);
+    }
+
+    playCustomerReplyChime();
+    showInstantEmailSignalCard({
+      lead,
+      kind: "reply",
+      subject: subject || "(Không tiêu đề)",
+      toEmail: fromEmail,
+      replyKey: key,
+      snippet: snippet || "",
+      detailText: isTestOnly
+        ? `Mô phỏng phản hồi từ ${fromEmail} — Bấm "✉️ Trả lời ngay" để mở trình soạn thư phản hồi 1 chạm!`
+        : `Từ: ${fromEmail} → Hộp thư info@simplemarketingus.com`
+    });
+    fireDesktopAlert(
+      `📩 ${salonLbl} vừa phản hồi Email!`,
+      `Tiêu đề: ${subject || "(Không tiêu đề)"}${snippet ? `\n"${snippet}"` : ""}\nBấm để mở & trả lời ngay!`,
+      lead ? lead.id : "",
+      {
+        tag: `simplecrm_reply_${key}`,
+        requireInteraction: true,
+        replyEmail: fromEmail,
+        replySubject: subject || ""
+      }
+    );
   }
 
   async function pollEmailTrackingFeed(isInitialBoot) {
@@ -276,7 +626,19 @@
       syncTrackedCountsOntoLeads(trackedMessages);
 
       for (const ev of freshEvents) {
-        const lead = findLeadByIdOrEmail(ev.leadId, ev.to);
+        const lead = findLeadByIdOrEmail(ev.leadId, ev.from || ev.to);
+        if (ev.type === "reply") {
+          await dispatchCustomerReplyPush({
+            lead,
+            fromEmail: ev.from || ev.to || "owner@nailsalon.com",
+            subject: ev.subject,
+            snippet: ev.snippet || "",
+            msgKey: `trk_reply_${ev.tid}_${ev.rev}`,
+            atIso: ev.at || new Date().toISOString(),
+            isTestOnly: String(ev.tid || "").startsWith("trk_sim_")
+          });
+          continue;
+        }
         const isClick = ev.type === "click";
         const nowIso = ev.at || new Date().toISOString();
 
@@ -359,10 +721,12 @@
     }
   }
 
-  // Quét đồng bộ chiều nhận (INBOX Hostinger -> Tự khớp Email khách hàng trong CRM)
+  // Quét đồng bộ chiều nhận (INBOX Hostinger -> Khớp 3 tầng & Bắn thông báo đẩy tức thì khi khách phản hồi Email)
   async function syncInboundHostingerEmailsQuietly() {
+    if (isCheckingInboxNow) return;
     await detectHubEndpoints();
     if (!endpoints.inboxUrl || !bridge || !bridge.getAllLeads) return;
+    isCheckingInboxNow = true;
     try {
       const sep = endpoints.inboxUrl.includes("?") ? "&" : "?";
       const res = await fetch(`${endpoints.inboxUrl}${sep}folder=INBOX`, { cache: "no-store" });
@@ -376,57 +740,45 @@
       } catch (_) {}
       const isFirstInit = Object.keys(seenMap).length === 0;
       let hasNewSeen = false;
+      const nowMs = Date.now();
 
       for (const em of data.emails) {
         const fromClean = extractCleanEmail(em.from);
-        if (!fromClean || fromClean === "info@simplemarketingus.com") continue;
-        const msgKey = `${fromClean}|${em.subject || ""}|${em.date || em.seq}`;
+        if (isIgnoredSystemSender(fromClean)) continue;
+        const msgKey = em.msgKey || `${fromClean}|${em.subject || ""}|${em.date || em.seq}`;
         if (seenMap[msgKey]) continue;
 
-        seenMap[msgKey] = Date.now();
+        seenMap[msgKey] = nowMs;
         hasNewSeen = true;
 
-        const lead = findLeadByIdOrEmail("", fromClean);
-        if (!lead) continue;
+        const lead = findLeadForInboundEmail(fromClean, em.subject);
+        const msgTsMs = em.timestampEpoch ? Number(em.timestampEpoch) * 1000 : parseTimestampMs(em.date);
+        const isFreshUnreadOnFirstBoot = isFirstInit && em.seen === false && msgTsMs > 0 && (nowMs - msgTsMs) <= 30 * 60 * 1000;
 
-        if (!isFirstInit) {
-          const nowIso = new Date().toISOString();
-          lead.lastInboundEmailAt = nowIso;
-          lead.lastInboundEmailSubject = em.subject || "(Không tiêu đề)";
-          if (!Array.isArray(lead.callLogs)) lead.callLogs = [];
-          lead.callLogs.unshift({
-            id: `log_inmail_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
-            at: nowIso,
-            by: "Hostinger 2-Way Mail",
-            note: `📩 [Khách Trả Lời Email] Từ ${fromClean} — Tiêu đề: "${em.subject || ""}"`,
-            tags: Array.isArray(lead.tags) ? [...lead.tags] : [],
-            stageTo: lead.status,
-            isSystemOnly: true
-          });
-          if (bridge.persistLead) await bridge.persistLead(lead);
-
-          playHotSignalChime();
-          showInstantEmailSignalCard({
+        if (!isFirstInit || isFreshUnreadOnFirstBoot) {
+          await dispatchCustomerReplyPush({
             lead,
-            kind: "reply",
-            subject: em.subject,
-            toEmail: fromClean,
-            detailText: `Khách hàng vừa gửi Email phản hồi về hộp thư info@simplemarketingus.com!`
+            fromEmail: fromClean,
+            subject: em.subject || "(Không tiêu đề)",
+            snippet: em.snippet || "",
+            msgKey,
+            atIso: msgTsMs > 0 ? new Date(msgTsMs).toISOString() : new Date().toISOString(),
+            isTestOnly: false
           });
-          fireDesktopAlert(
-            `📩 ${lead.salonName || fromClean} vừa trả lời Email!`,
-            `Tiêu đề: ${em.subject || ""}`,
-            lead.id
-          );
-        } else {
+        } else if (lead) {
           lead.lastInboundEmailSubject = em.subject || "";
         }
       }
 
       if (hasNewSeen) {
-        try { localStorage.setItem(LS_SEEN_INBOUND_MAIL, JSON.stringify(seenMap)); } catch (_) {}
+        // Giữ 300 khóa mới nhất để localStorage luôn nhẹ
+        const entries = Object.entries(seenMap).sort((a, b) => Number(b[1]) - Number(a[1])).slice(0, 300);
+        try { localStorage.setItem(LS_SEEN_INBOUND_MAIL, JSON.stringify(Object.fromEntries(entries))); } catch (_) {}
       }
-    } catch (_) {}
+    } catch (_) {
+    } finally {
+      isCheckingInboxNow = false;
+    }
   }
 
   function mountMailModalTrackingTab() {
@@ -449,11 +801,13 @@
     trackPane.hidden = true;
     trackPane.innerHTML = `
       <div class="mailbox-toolbar" style="flex-wrap:wrap;gap:8px;">
-        <span id="mailTrackSummaryText" class="mailbox-summary-text">📡 Theo dõi thời gian thực khi khách hàng Mở Email hoặc Nhấp vào Link báo giá / thanh toán.</span>
+        <span id="mailTrackSummaryText" class="mailbox-summary-text">📡 Theo dõi thời gian thực khi khách hàng <strong>Phản hồi Email</strong>, Mở Email hoặc Nhấp Link báo giá (tự kiểm tra mỗi 20 giây).</span>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-soft-blue btn-xs" data-email-reply-push-toggle="1">🔔 Thông báo phản hồi Email</button>
+          <button type="button" class="btn btn-danger-soft btn-xs" id="btnSimEmailReply">📩 Test Báo Phản Hồi Email</button>
           <button type="button" class="btn btn-soft-emerald btn-xs" id="btnSimEmailOpen">⚡ Test Báo Mở Thư</button>
           <button type="button" class="btn btn-soft-blue btn-xs" id="btnSimEmailClick">⚡ Test Báo Click Link</button>
-          <button type="button" class="btn btn-ghost btn-xs" id="btnRefreshTrackFeed">🔄 Làm mới</button>
+          <button type="button" class="btn btn-ghost btn-xs" id="btnRefreshTrackFeed">🔄 Quét hộp thư ngay</button>
         </div>
       </div>
       <div id="mailTrackingListContainer" class="mailbox-items-list"></div>
@@ -481,8 +835,17 @@
     }, true);
 
     trackPane.addEventListener("click", async (e) => {
+      if (e.target.closest("[data-email-reply-push-toggle]")) {
+        await toggleOrEnableEmailReplyPush();
+        return;
+      }
       if (e.target.closest("#btnRefreshTrackFeed")) {
-        await pollEmailTrackingFeed(false);
+        await Promise.all([pollEmailTrackingFeed(false), syncInboundHostingerEmailsQuietly()]);
+        if (bridge && bridge.toast) bridge.toast("🔄 Đã quét hộp thư Hostinger INBOX & cập nhật phản hồi mới nhất!");
+        return;
+      }
+      if (e.target.closest("#btnSimEmailReply")) {
+        await triggerSimulatedEmailEvent("reply");
         return;
       }
       if (e.target.closest("#btnSimEmailOpen")) {
@@ -504,12 +867,26 @@
   }
 
   async function triggerSimulatedEmailEvent(evType) {
-    await detectHubEndpoints();
-    if (!endpoints.trackFeedUrl) return;
     const activeLeadId = bridge && bridge.getActiveDrawerLeadId ? bridge.getActiveDrawerLeadId() : "";
     const sampleLead = (activeLeadId && bridge.getLeadById ? bridge.getLeadById(activeLeadId) : null)
       || (trackedMessages[0] && findLeadByIdOrEmail(trackedMessages[0].leadId, trackedMessages[0].to))
       || null;
+
+    if (evType === "reply") {
+      await dispatchCustomerReplyPush({
+        lead: sampleLead,
+        fromEmail: (sampleLead && sampleLead.email) || "owner@bellanails-us.com",
+        subject: "Re: Bảng giá gói 50 Google Reviews & Marketing — Simple Marketing US",
+        snippet: "Chào em, chị đã xem bảng giá rồi, chiều nay 3 giờ gọi lại cho chị chốt gói 6 tháng nhé!",
+        msgKey: `sim_reply_${Date.now()}`,
+        atIso: new Date().toISOString(),
+        isTestOnly: true
+      });
+      return;
+    }
+
+    await detectHubEndpoints();
+    if (!endpoints.trackFeedUrl) return;
     try {
       await fetch(endpoints.trackFeedUrl, {
         method: "POST",
@@ -1782,9 +2159,55 @@
   function init(appBridge) {
     bridge = appBridge || {};
     loadCommissionSettingsLocal();
+    loadUnreadRepliesLocal();
     mountMailModalTrackingTab();
     mountDealRescueToolbarAndModal();
     mountCommissionKpiAndModals();
+
+    // Gắn nút bật & test Thông báo đẩy phản hồi Email vào modal Cài đặt (ngay cạnh nút Test SLA)
+    const slaTestBtn = document.getElementById("btnTestSlaOverduePush");
+    if (slaTestBtn && slaTestBtn.parentNode && !document.getElementById("btnTestMailReplyPushSettings")) {
+      const toggleBtn = document.createElement("button");
+      toggleBtn.type = "button";
+      toggleBtn.className = "btn btn-soft-blue btn-xs";
+      toggleBtn.setAttribute("data-email-reply-push-toggle", "1");
+      toggleBtn.addEventListener("click", () => toggleOrEnableEmailReplyPush());
+
+      const testReplyBtn = document.createElement("button");
+      testReplyBtn.type = "button";
+      testReplyBtn.id = "btnTestMailReplyPushSettings";
+      testReplyBtn.className = "btn btn-soft-emerald btn-xs";
+      testReplyBtn.textContent = "📩 Test Push Phản Hồi Email";
+      testReplyBtn.title = "Kiểm thử ngay Thông báo đẩy nổi, âm báo, huy hiệu chưa đọc và OS Web Push khi khách trả lời Email";
+      testReplyBtn.addEventListener("click", () => triggerSimulatedEmailEvent("reply"));
+
+      slaTestBtn.insertAdjacentElement("afterend", testReplyBtn);
+      slaTestBtn.insertAdjacentElement("afterend", toggleBtn);
+      updateReplyPushPermissionLabels();
+    }
+
+    if (replyAlertChannel) {
+      replyAlertChannel.onmessage = (ev) => {
+        if (ev && ev.data && ev.data.type === "UNREAD_REPLIES_SYNC" && Array.isArray(ev.data.items)) {
+          unreadReplies = ev.data.items;
+          renderUnreadReplyBadges();
+        }
+      };
+    }
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.addEventListener("message", (event) => {
+        const msg = event && event.data;
+        if (msg && msg.type === "NAILFLOW_NOTIFICATION_ACTION" && msg.replyEmail && bridge && bridge.openHostingerMail) {
+          bridge.openHostingerMail({
+            leadId: msg.leadId || null,
+            mode: "compose",
+            toEmail: msg.replyEmail,
+            subjectOverride: formatReplySubject(msg.replySubject)
+          });
+        }
+      });
+    }
 
     refreshCommissionKpiAndModals();
     refreshRescueBadgeCount();
@@ -1800,10 +2223,22 @@
       pollEmailTrackingFeed(false);
     }, 15000);
 
+    // Quét hộp thư đến Hostinger mỗi 20 giây để phát hiện & đẩy thông báo phản hồi khách hàng gần như tức thì
     if (inboxSyncTimer) clearInterval(inboxSyncTimer);
     inboxSyncTimer = setInterval(() => {
       syncInboundHostingerEmailsQuietly();
-    }, 45000);
+    }, 20000);
+
+    window.addEventListener("focus", () => {
+      syncInboundHostingerEmailsQuietly();
+      pollEmailTrackingFeed(false);
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") {
+        syncInboundHostingerEmailsQuietly();
+        pollEmailTrackingFeed(false);
+      }
+    });
 
     // Theo dõi khi hộp thư INBOX / Sent render xong để gắn huy hiệu khớp CRM
     const mboxContainer = document.getElementById("mailboxItemsContainer");
@@ -1827,6 +2262,9 @@
     applyPendingWonCommissionOverride,
     openCommissionModal,
     openDealRescueModal,
+    triggerTestEmailReplyPush: () => triggerSimulatedEmailEvent("reply"),
+    checkInboundEmailRepliesNow: () => syncInboundHostingerEmailsQuietly(),
+    toggleEmailReplyPush: toggleOrEnableEmailReplyPush,
     onDataChanged: () => {
       refreshCommissionKpiAndModals();
       refreshRescueBadgeCount();

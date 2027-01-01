@@ -6120,7 +6120,7 @@
           getSalesTeam: () => getMergedSalesTeam(),
           toast: (msg) => showSimpleToast(msg),
           openCallDrawer: (id) => openCallDrawer(id),
-          openHostingerMail: (leadId) => openHostingerMailModal({ leadId }),
+          openHostingerMail: (optsOrId) => openHostingerMailModal(optsOrId && typeof optsOrId === "object" ? optsOrId : { leadId: optsOrId }),
           rerenderTable: () => renderTablePage(),
           appendQuickLog: async (leadId, noteText, isSystemOnly) => {
             const lead = state.leadMap.get(leadId);

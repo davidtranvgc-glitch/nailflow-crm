@@ -14152,6 +14152,129 @@ html, body {
   .rbac-add-form { grid-template-columns: 1fr 1fr; }
 }
 
+/* ==========================================================================
+   CUSTOMER EMAIL REPLY REAL-TIME PUSH NOTIFICATION & UNREAD COUNTER BADGE
+   ========================================================================== */
+.mail-reply-unread-badge {
+  margin-left: auto;
+  min-width: 21px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #E11D48;
+  color: #FFFFFF;
+  font-size: 11px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.22);
+  animation: mailReplyPulse 1.8s ease-in-out infinite;
+}
+.mail-reply-unread-badge[hidden] { display: none !important; }
+
+@keyframes mailReplyPulse {
+  0%, 100% { box-shadow: 0 0 0 2px rgba(225, 29, 72, 0.22); }
+  50% { box-shadow: 0 0 0 6px rgba(225, 29, 72, 0.08); }
+}
+
+.left-task-sidebar .header-actions .btn.has-unread-mail-reply {
+  background: #FFF1F2 !important;
+  border-color: #FECDD3 !important;
+  color: #9F1239 !important;
+}
+
+.push-alert-card.push-mail-reply {
+  border: 1.5px solid #0F766E !important;
+  border-left: 4px solid #E11D48 !important;
+  background: linear-gradient(135deg, #FFFFFF 0%, #F0FDFA 100%) !important;
+  box-shadow: 0 14px 36px rgba(11, 42, 36, 0.22) !important;
+}
+.push-alert-badge.is-mail-reply {
+  background: #E11D48 !important;
+  color: #FFFFFF !important;
+  font-weight: 800 !important;
+  padding: 3px 9px !important;
+  border-radius: 6px !important;
+}
+.push-reply-snippet {
+  margin-top: 6px;
+  padding: 6px 9px;
+  border-radius: 7px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  color: #334155;
+  font-size: 12.2px;
+  font-style: italic;
+  line-height: 1.4;
+}
+.btn-push-reply-now {
+  background: #0B2A24;
+  color: #FFFFFF;
+  border: none;
+  border-radius: 7px;
+  padding: 6px 11px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.btn-push-reply-now:hover { background: #0F766E; }
+.btn-push-inbox {
+  background: #F0FDFA;
+  color: #0F766E;
+  border: 1px solid #99F6E4;
+  border-radius: 7px;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.btn-push-inbox:hover { background: #CCFBF1; }
+
+.mail-unread-replies-banner {
+  margin: 0 18px 8px;
+  padding: 10px 13px;
+  border-radius: 10px;
+  background: #FFF1F2;
+  border: 1px solid #FECDD3;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.mail-unread-replies-banner[hidden] { display: none !important; }
+.murb-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  color: #9F1239;
+}
+.murb-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.murb-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: #FFFFFF;
+  border: 1px solid #FFE4E6;
+  border-radius: 7px;
+  padding: 6px 10px;
+  font-size: 12.5px;
+}
+.murb-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  color: #334155;
+}
+.murb-meta small { color: #94A3B8; }
+
 
 
 

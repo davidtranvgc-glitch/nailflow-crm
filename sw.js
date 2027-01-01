@@ -21,7 +21,9 @@ self.addEventListener("notificationclick", (event) => {
           client.postMessage({
             type: "NAILFLOW_NOTIFICATION_ACTION",
             action: action,
-            leadId: data.leadId || ""
+            leadId: data.leadId || "",
+            replyEmail: data.replyEmail || "",
+            replySubject: data.replySubject || ""
           });
           return;
         }
