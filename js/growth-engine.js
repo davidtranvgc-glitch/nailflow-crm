@@ -385,7 +385,7 @@
     // 1. Thử gọi Gemini AI thật qua api.php?action=ai_analyze_reviews (nếu có Gemini API key)
     if (isPhpMode()) {
       try {
-        const localKey = localStorage.getItem("simplecrm_ai_api_key") || "";
+        const localKey = localStorage.getItem("simplecrm_ai_local_key_v1") || localStorage.getItem("simplecrm_ai_api_key") || "";
         const resp = await fetch("api.php?action=ai_analyze_reviews", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -538,14 +538,28 @@
     if (w) { w.document.open(); w.document.write(html); w.document.close(); }
   }
 
-  function openAuditModal(leadId) {
+  function openAuditModal(leadId, prefill) {
     ensureAuditModalDOM();
     activeAuditLeadId = leadId || null;
     const lead = leadId && ctx && ctx.getLeadById ? ctx.getLeadById(leadId) : null;
-    document.getElementById("audSalonName").value = (lead && lead.salonName) || "";
-    document.getElementById("audMapsUrl").value = (lead && lead.googleMapsUrl) || "";
-    document.getElementById("audRawReviewsInput").value = "";
-    document.getElementById("audReviewCountHint").textContent = "0 reviews đã dán";
+    const pf = prefill && typeof prefill === "object" ? prefill : {};
+    document.getElementById("audSalonName").value = pf.salonName || (lead && lead.salonName) || "";
+    document.getElementById("audMapsUrl").value = pf.googleMapsUrl || (lead && lead.googleMapsUrl) || "";
+    if (pf.rating !== undefined && pf.rating !== null && Number(pf.rating) > 0) {
+      document.getElementById("audRating").value = String(pf.rating);
+    }
+    if (pf.reviewCount !== undefined && pf.reviewCount !== null && Number(pf.reviewCount) >= 0) {
+      document.getElementById("audReviewCount").value = String(pf.reviewCount);
+    }
+    if (pf.competitorReviews !== undefined && pf.competitorReviews !== null && Number(pf.competitorReviews) > 0) {
+      document.getElementById("audCompReviews").value = String(pf.competitorReviews);
+    }
+    if (typeof pf.hasWebsite === "boolean") {
+      document.getElementById("audHasWebsite").checked = pf.hasWebsite;
+    }
+    const rawTa = document.getElementById("audRawReviewsInput");
+    rawTa.value = pf.rawReviewsText || "";
+    rawTa.dispatchEvent(new Event("input"));
     document.getElementById("audResultPreviewBox").hidden = true;
     ["btnAudCopyLink", "btnAudPreviewPage", "btnAudSendRcSms", "btnAudOpenProposal"].forEach((id) => {
       const el = document.getElementById(id);
@@ -553,7 +567,7 @@
     });
 
     // Khôi phục bản Audit gần nhất của tiệm nếu đã tạo trước đó
-    if (lead && lead.lastAuditToken) {
+    if (lead && lead.lastAuditToken && !pf.salonName) {
       try {
         const map = JSON.parse(localStorage.getItem(LS_AUDITS_LOCAL) || "{}") || {};
         if (map[lead.lastAuditToken]) {
@@ -568,6 +582,9 @@
     }
 
     document.getElementById("salonAuditModalBackdrop").hidden = false;
+    if (pf.autoRun) {
+      setTimeout(() => runAiFullReviewAudit(), 60);
+    }
   }
 
   // ==========================================================================
@@ -765,12 +782,15 @@
     if (w) { w.document.open(); w.document.write(html); w.document.close(); }
   }
 
-  function openProposalModal(leadId) {
+  function openProposalModal(leadId, prefill) {
     ensureProposalModalDOM();
     activeProposalLeadId = leadId || null;
     const lead = leadId && ctx && ctx.getLeadById ? ctx.getLeadById(leadId) : null;
-    document.getElementById("propSalonName").value = (lead && lead.salonName) || "";
-    document.getElementById("propOwnerName").value = (lead && lead.ownerName) || "";
+    const pf = prefill && typeof prefill === "object" ? prefill : {};
+    document.getElementById("propSalonName").value = pf.salonName || (lead && lead.salonName) || "";
+    document.getElementById("propOwnerName").value = pf.ownerName || (lead && lead.ownerName) || "";
+    if (pf.packageName) document.getElementById("propPkgName").value = pf.packageName;
+    if (pf.dealValue !== undefined && Number(pf.dealValue) > 0) document.getElementById("propPrice").value = String(pf.dealValue);
     try {
       const defZelle = localStorage.getItem(LS_ZELLE_DEFAULT) || "";
       if (defZelle && !document.getElementById("propZelle").value) {
