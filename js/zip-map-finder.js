@@ -525,10 +525,13 @@ ${params.rawReviewsText ? `Reviews khách dán từ Maps:\n${params.rawReviewsTe
 Trả về DUY NHẤT 1 khối JSON hợp lệ (không thêm chữ thừa ngoài JSON). Lưu ý recommendedPackage BẮT BUỘC chọn 1 trong 6 gói thật của Simple Marketing US (50 Reviews $149, 100 Reviews $279, Marketing 3 Tháng $397, Website & SEO $499, Combo 6 Tháng + Ello POS $749, VIP 12 Tháng + Ello POS $1,399):
 {"foundOnline":true,"verifiedSalonName":"","address":"","phone":"","websiteUrl":"","hasWebsite":false,"rating":4.3,"reviewCount":85,"competitorAvgReviews":200,"priceLevel":"$$","healthScore":62,"missedClientsPerMonth":38,"opportunityLevel":"Rất Cao 🔥","sentiment":{"positivePct":74,"neutralPct":10,"negativePct":16},"executiveSummaryVi":"","strengths":[{"title":"","evidence":""}],"weaknesses":[{"title":"","evidence":"","fixSuggestion":""}],"recommendedPackage":{"name":"Gói Marketing Tổng Thể 3 Tháng","priceUsd":397,"reason":""},"coldCallHookVi":"","smsPitchVi":""}`;
 
-      for (const mCand of ["gemini-2.5-flash", "gemini-2.0-flash"]) {
+      const bestM = (localStorage.getItem("simplecrm_ai_best_model_v1") || "").trim();
+      const zipModels = [bestM, "gemini-3-flash-preview", "gemini-2.5-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-pro", "gemini-2.0-flash"]
+        .filter((v, idx, arr) => v && arr.indexOf(v) === idx);
+      for (const mCand of zipModels) {
         try {
           const resp = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models/${mCand}:generateContent?key=${encodeURIComponent(localKey)}`,
+            `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(mCand)}:generateContent?key=${encodeURIComponent(localKey)}`,
             {
               method: "POST",
               headers: { "Content-Type": "application/json" },

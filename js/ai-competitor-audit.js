@@ -14,8 +14,19 @@
 
   const LS_KEY_MAIN = "simplecrm_ai_local_key_v1";
   const LS_KEY_ALT = "simplecrm_ai_api_key";
+  const LS_BEST_MODEL = "simplecrm_ai_best_model_v1";
   const LS_CACHE_MAP = "simplecrm_competitor_audit_cache_v1";
   const MAX_LOCAL_CACHE = 80;
+  const DEFAULT_GEMINI_MODELS = [
+    "gemini-3-flash-preview",
+    "gemini-2.5-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
+    "gemini-2.5-pro",
+    "gemini-2.0-flash"
+  ];
+
+  let discoveredModelsCache = { keyHash: "", models: [], at: 0 };
 
   let ctx = null;
   let activeLeadId = null;
@@ -344,33 +355,105 @@ BẮT BUỘC trả về DUY NHẤT 1 khối JSON hợp lệ (KHÔNG thêm markdo
     }, salonName, zipcode, cityState);
   }
 
-  // ==================== 1. GEMINI API WITH SEARCH GROUNDING (MULTI-TIER) ====================
+  // ==================== 1. GEMINI API WITH SEARCH GROUNDING (DYNAMIC MODEL DISCOVERY + MULTI-TIER) ====================
+  function getSavedBestModel() {
+    try { return (localStorage.getItem(LS_BEST_MODEL) || "").trim(); } catch (_) { return ""; }
+  }
+
+  function saveBestModel(mName) {
+    if (!mName) return;
+    try { localStorage.setItem(LS_BEST_MODEL, String(mName).replace(/^models\//, "").trim()); } catch (_) {}
+  }
+
+  async function discoverWorkingGeminiModels(apiKey) {
+    const k = String(apiKey || "").trim();
+    const cachedBest = getSavedBestModel();
+    const baseList = [];
+    if (cachedBest) baseList.push(cachedBest);
+    for (const m of DEFAULT_GEMINI_MODELS) {
+      if (!baseList.includes(m)) baseList.push(m);
+    }
+    if (!k) return baseList;
+
+    const kTag = k.slice(0, 6) + "_" + k.slice(-4);
+    if (discoveredModelsCache.keyHash === kTag && (Date.now() - discoveredModelsCache.at) < 600000 && discoveredModelsCache.models.length > 0) {
+      return discoveredModelsCache.models;
+    }
+
+    try {
+      const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), 7000) : null;
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models?pageSize=100&key=${encodeURIComponent(k)}`,
+        { signal: ctrl ? ctrl.signal : undefined }
+      );
+      if (timer) clearTimeout(timer);
+      if (res.ok) {
+        const d = await res.json();
+        const rawList = Array.isArray(d && d.models) ? d.models : [];
+        const genNames = rawList
+          .filter((m) => m && m.name && Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes("generateContent"))
+          .map((m) => String(m.name).replace(/^models\//, "").trim())
+          .filter((n) => /^gemini-/i.test(n) && !/(embedding|imagen|veo|tts|aqa|robotics|computer-use|image-generation)/i.test(n));
+
+        if (genNames.length > 0) {
+          const ordered = [];
+          if (cachedBest && genNames.includes(cachedBest)) ordered.push(cachedBest);
+          for (const pref of DEFAULT_GEMINI_MODELS) {
+            if (genNames.includes(pref) && !ordered.includes(pref)) ordered.push(pref);
+          }
+          // Thêm các model flash/pro mới khác mà Key hỗ trợ
+          for (const n of genNames) {
+            if (/flash/i.test(n) && !ordered.includes(n)) ordered.push(n);
+          }
+          for (const n of genNames) {
+            if (!ordered.includes(n)) ordered.push(n);
+          }
+          const finalModels = ordered.slice(0, 8);
+          discoveredModelsCache = { keyHash: kTag, models: finalModels, at: Date.now() };
+          return finalModels;
+        }
+      }
+    } catch (_) {}
+
+    return baseList;
+  }
+
   async function runGeminiSearchGroundingAudit(salonName, zipcode, cityState) {
     const localKey = getStoredGeminiKey();
     const prompt = buildAuditPrompt(salonName, zipcode, cityState);
 
     // Tầng 1: Gọi trực tiếp Google Gemini REST API từ trình duyệt nếu đã nhập API Key (bật Search Grounding)
     if (localKey) {
-      const models = ["gemini-2.5-flash", "gemini-2.0-flash"];
+      const models = await discoverWorkingGeminiModels(localKey);
       const toolConfigs = [
         [{ google_search: {} }],
-        [{ googleSearch: {} }]
+        [{ googleSearch: {} }],
+        null
       ];
       for (const mCand of models) {
+        let modelReturned404 = false;
         for (const toolsArr of toolConfigs) {
+          if (modelReturned404) break;
           try {
+            const reqBody = {
+              contents: [{ role: "user", parts: [{ text: prompt }] }],
+              generationConfig: { temperature: 0.2, maxOutputTokens: 4096 }
+            };
+            if (toolsArr) reqBody.tools = toolsArr;
+
             const resp = await fetch(
-              `https://generativelanguage.googleapis.com/v1beta/models/${mCand}:generateContent?key=${encodeURIComponent(localKey)}`,
+              `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(mCand)}:generateContent?key=${encodeURIComponent(localKey)}`,
               {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  contents: [{ role: "user", parts: [{ text: prompt }] }],
-                  tools: toolsArr,
-                  generationConfig: { temperature: 0.2, maxOutputTokens: 4096 }
-                })
+                body: JSON.stringify(reqBody)
               }
             );
+            if (resp.status === 404) {
+              modelReturned404 = true;
+              continue;
+            }
             if (!resp.ok) continue;
             const dec = await resp.json();
             const cand = dec && dec.candidates && dec.candidates[0];
@@ -379,6 +462,7 @@ BẮT BUỘC trả về DUY NHẤT 1 khối JSON hợp lệ (KHÔNG thêm markdo
             const rawText = parts.filter((p) => !p.thought).map((p) => p.text || "").join("");
             const parsed = extractJsonSafe(rawText);
             if (parsed && typeof parsed === "object") {
+              saveBestModel(mCand);
               const chunks = (cand.groundingMetadata && cand.groundingMetadata.groundingChunks) || [];
               parsed.grounding_sources = chunks
                 .filter((c) => c && c.web && c.web.uri)
@@ -573,7 +657,7 @@ BẮT BUỘC trả về DUY NHẤT 1 khối JSON hợp lệ (KHÔNG thêm markdo
     if (testBtn && inp) {
       testBtn.addEventListener("click", async () => {
         const testKey = (inp.value || getStoredGeminiKey()).trim();
-        if (!testKey) {
+        if (!testKey && !serverHasKey) {
           if (msgEl) {
             msgEl.hidden = false;
             msgEl.className = "aisoi-test-msg is-err";
@@ -582,29 +666,99 @@ BẮT BUỘC trả về DUY NHẤT 1 khối JSON hợp lệ (KHÔNG thêm markdo
           return;
         }
         testBtn.disabled = true;
-        testBtn.textContent = "⏳ Đang thử...";
+        testBtn.textContent = "⏳ Đang tự dò model & kiểm tra...";
         try {
-          const r = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(testKey)}`,
-            {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                contents: [{ role: "user", parts: [{ text: "Reply strictly: OK" }] }],
-                generationConfig: { maxOutputTokens: 16 }
-              })
+          let workingModel = "";
+          let lastStatus = 0;
+          let lastErrDetail = "";
+
+          // Bước 1: Dò danh sách model khả dụng trực tiếp từ Google Gemini API cho đúng Key này (hỗ trợ cả AIza* và AQ.*)
+          if (testKey) {
+            discoveredModelsCache = { keyHash: "", models: [], at: 0 };
+            const candidates = await discoverWorkingGeminiModels(testKey);
+            for (const mName of candidates) {
+              try {
+                const r = await fetch(
+                  `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(mName)}:generateContent?key=${encodeURIComponent(testKey)}`,
+                  {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      contents: [{ role: "user", parts: [{ text: "Reply strictly: OK" }] }],
+                      generationConfig: { maxOutputTokens: 16 }
+                    })
+                  }
+                );
+                lastStatus = r.status;
+                if (r.ok) {
+                  workingModel = mName;
+                  break;
+                }
+                try {
+                  const errBody = await r.json();
+                  if (errBody && errBody.error && errBody.error.message) {
+                    lastErrDetail = errBody.error.message;
+                  }
+                } catch (_) {}
+                // Nếu lỗi 401/403 (Key sai/bị khóa quyền) thì dừng sớm không cần thử thêm model khác
+                if (r.status === 401 || r.status === 403) break;
+              } catch (netErr) {
+                lastErrDetail = netErr.message || String(netErr);
+              }
             }
-          );
+          }
+
+          // Bước 2: Fallback kiểm tra qua máy chủ nội bộ (/api/ai-config hoặc api.php?action=ai_config) nếu trình duyệt bị chặn CORS/mạng
+          if (!workingModel) {
+            const cfgUrl = isPhpMode()
+              ? "api.php?action=ai_config"
+              : (isLocalPsMode() ? "/api/ai-config" : "");
+            if (cfgUrl) {
+              try {
+                const sr = await fetch(cfgUrl, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ provider: "gemini_ultra", apiKey: testKey, verify: true })
+                });
+                if (sr.ok) {
+                  const sd = await sr.json();
+                  if (sd && sd.verified) {
+                    workingModel = sd.bestModel || "gemini-3-flash-preview";
+                    if (sd.hasServerKey) {
+                      serverHasKey = true;
+                      serverMaskedKey = sd.maskedKey || serverMaskedKey;
+                    }
+                  } else if (sd && sd.verifyError && !lastErrDetail) {
+                    lastErrDetail = sd.verifyError;
+                  }
+                }
+              } catch (_) {}
+            }
+          }
+
           if (msgEl) {
             msgEl.hidden = false;
-            if (r.ok) {
-              saveStoredGeminiKey(testKey);
+            if (workingModel) {
+              if (testKey) saveStoredGeminiKey(testKey);
+              saveBestModel(workingModel);
               updateSettingsKeyBadge();
+              // Đồng bộ luôn Key mới lên máy chủ nếu có
+              const syncUrl = isPhpMode() ? "api.php?action=ai_config" : (isLocalPsMode() ? "/api/ai-config" : "");
+              if (syncUrl && testKey) {
+                try {
+                  await fetch(syncUrl, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ provider: "gemini_ultra", apiKey: testKey })
+                  });
+                } catch (_) {}
+              }
               msgEl.className = "aisoi-test-msg is-ok";
-              msgEl.textContent = "✅ Kết nối Gemini API thành công! Sẵn sàng bật Search Grounding tra cứu trực tuyến.";
+              msgEl.textContent = `✅ Kết nối Gemini API thành công! (Model: ${workingModel}) — Sẵn sàng bật Search Grounding tra cứu trực tuyến.`;
             } else {
               msgEl.className = "aisoi-test-msg is-err";
-              msgEl.textContent = `❌ Gemini API trả lỗi HTTP ${r.status} — vui lòng kiểm tra lại Key hoặc Quota.`;
+              const detailTxt = lastErrDetail ? ` (${String(lastErrDetail).slice(0, 140)})` : "";
+              msgEl.textContent = `❌ Không kết nối được Gemini API${lastStatus ? ` (HTTP ${lastStatus})` : ""}${detailTxt} — vui lòng kiểm tra lại Key hoặc Quota.`;
             }
           }
         } catch (err) {
