@@ -214,7 +214,7 @@
       "followUpAt", "region", "stateCode", "zipCode", "city", "address",
       "dealValue", "dealPackage",
       "wonAt", "paymentStatus", "callCount", "lastCalledAt", "lastCaredAt",
-      "aiClosingScore", "aiClassification", "aiAuditCachedAt", "dnc_or_invalid",
+      "aiClosingScore", "aiClassification", "dnc_or_invalid",
       "customCommissionAmount", "emailOpenCount", "emailClickCount", "lastInboundEmailAt",
       "updatedAt"
     ];

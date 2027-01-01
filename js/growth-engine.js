@@ -1,19 +1,17 @@
 // ==========================================================================
-// Simple CRM — Revenue Growth Engine (4 Breakthrough Modules)
-//   1. 📊 Salon Mini-Audit (audit.php) + AI Đọc Toàn Bộ Reviews Phân Tích Điểm Mạnh / Điểm Yếu
-//   2. ✍️ Interactive Mobile Proposal & 1-Tap Digital Signature (proposal.php -> Auto Won + Ops)
-//   3. 🗓️ Smart 4-Step Follow-Up Playbook (Day 0/2/5/14) + Tự Xoay Khung Giờ Vàng + Ngủ Đông 30 Ngày
-//   4. 📈 Executive Revenue Forecast (Sale + Ops) & Bản Đồ Giờ Vàng Tự Học Theo Bang Mỹ (Admin)
+// Simple CRM — Revenue Growth Engine (3 Core Modules)
+//   1. ✍️ Interactive Mobile Proposal & 1-Tap Digital Signature (proposal.php -> Auto Won + Ops)
+//   2. 🗓️ Smart 4-Step Follow-Up Playbook (Day 0/2/5/14) + Tự Xoay Khung Giờ Vàng + Ngủ Đông 30 Ngày
+//   3. 📈 Executive Revenue Forecast (Sale + Ops) & Bản Đồ Giờ Vàng Tự Học Theo Bang Mỹ (Admin)
 // ==========================================================================
 (function () {
   "use strict";
 
-  const LS_AUDITS_LOCAL = "simplecrm_salon_audits_v1";
   const LS_PROPOSALS_LOCAL = "simplecrm_salon_proposals_v1";
   const LS_ZELLE_DEFAULT = "simplecrm_proposal_zelle_default_v1";
 
   const PLAYBOOK_STEPS = [
-    { idx: 0, day: 0, short: "Ngày 0", title: "Gọi + Gửi Mini-Audit & Bảng giá SMS", channel: "RingCentral SMS", offsetDays: 0 },
+    { idx: 0, day: 0, short: "Ngày 0", title: "Gọi + Gửi Bảng giá & Thông tin dịch vụ SMS", channel: "RingCentral SMS", offsetDays: 0 },
     { idx: 1, day: 2, short: "Ngày 2", title: "Gọi lại lệch khung giờ + Case Study cùng bang", channel: "Call (Lệch giờ)", offsetDays: 2 },
     { idx: 2, day: 5, short: "Ngày 5", title: "Gửi Email Hostinger + Link Báo giá ký tay", channel: "Email + Proposal", offsetDays: 3 },
     { idx: 3, day: 14, short: "Ngày 14", title: "Tin nhắn Break-up nhẹ nhàng kích thích phản hồi", channel: "SMS Follow-up", offsetDays: 9 }
@@ -28,8 +26,6 @@
   ];
 
   let ctx = null;
-  let activeAuditLeadId = null;
-  let lastAuditObj = null;
   let activeProposalLeadId = null;
   let lastProposalObj = null;
 
@@ -76,519 +72,7 @@
   }
 
   // ==========================================================================
-  // 1. BUILT-IN US NAIL SALON NLP FULL-REVIEW ANALYZER (AI + LOCAL FALLBACK)
-  // ==========================================================================
-  function splitRawReviewsText(rawText) {
-    const cleaned = String(rawText || "").replace(/\r\n/g, "\n").trim();
-    if (!cleaned) return [];
-    // Hỗ trợ tách review dán trực tiếp từ Google Maps (phân cách bằng dòng trống, gạch ngang hoặc đánh số)
-    let chunks = cleaned.split(/\n\s*\n+|\n(?=(?:\d+[\).]\s|★|⭐|\d\s*star))/i)
-      .map((s) => s.replace(/\s+/g, " ").trim())
-      .filter((s) => s.length >= 12);
-    if (chunks.length <= 1 && cleaned.includes("\n")) {
-      chunks = cleaned.split("\n").map((s) => s.trim()).filter((s) => s.length >= 12);
-    }
-    return chunks.slice(0, 300);
-  }
-
-  function analyzeReviewsLocallyNLP({ salonName, stateCode, rating, reviewCount, hasWebsite, rawReviewsText, competitorReviews }) {
-    const reviews = splitRawReviewsText(rawReviewsText);
-    const rNum = Number(rating) || 0;
-    const revCnt = Number(reviewCount) || 0;
-    const compCnt = Math.max(revCnt + 40, Number(competitorReviews) || 180);
-
-    const STRENGTH_PATTERNS = [
-      { key: "quality", title: "Tay nghề làm móng kỹ, bền và đẹp", re: /\b(great job|amazing|beautiful|best nail|love my nails|perfect|lasted|clean shape|neat|skilled|gorgeous|flawless|đẹp|bền|kỹ|tỉ mỉ|ưng ý)\b/i },
-      { key: "clean", title: "Không gian tiệm sạch sẽ, thư giãn & vệ sinh tốt", re: /\b(very clean|super clean|spotless|sanitary|hygienic|nice atmosphere|relaxing|modern|spacious|sạch sẽ|thoáng|sang)\b/i },
-      { key: "friendly", title: "Nhân viên & chủ tiệm thân thiện, nhiệt tình", re: /\b(friendly|sweet|kind|welcoming|nice staff|polite|attentive|amazing customer service|thân thiện|vui vẻ|nhiệt tình|dễ thương)\b/i },
-      { key: "pedicure", title: "Dịch vụ Pedicure & Massage chân được khách đánh giá rất cao", re: /\b(pedicure|massage|spa chair|foot rub|relaxing pedi|chân|massage)\b/i },
-      { key: "price", title: "Giá cả hợp lý, tương xứng chất lượng", re: /\b(reasonable price|affordable|worth the price|great price|fair price|giá hợp lý|phải chăng)\b/i }
-    ];
-
-    const WEAKNESS_PATTERNS = [
-      { key: "wait", title: "Khách phàn nàn phải chờ lâu / Quá tải giờ cao điểm", re: /\b(long wait|waited|waiting|took forever|too long|appointment.*late|overbooked|understaffed|chờ lâu|đợi lâu)\b/i, fix: "Tích hợp hệ thống POS Check-in & đặt lịch Online để phân bổ thợ mượt mà, giảm phàn nàn chờ đợi." },
-      { key: "rushed", title: "Bị khách chê làm vội, thiếu tỉ mỉ vào ngày đông", re: /\b(rushed|hurried|sloppy|uneven|thick|bubbly|messy|cut my cuticle|bleed|hurt|làm ẩu|vội|chảy máu|đau)\b/i, fix: "Đẩy luồng Review 5★ mới từ khách hài lòng & quy trình xin feedback riêng trước khi khách rời tiệm." },
-      { key: "peel", title: "Độ bền sơn Gel / Dip / Acrylic bị phàn nàn nhanh bong", re: /\b(chipped|peeled|broke|fell off|lifted|didn't last|within a day|next day|bong|gãy|tróc)\b/i, fix: "Tối ưu phản hồi chuyên nghiệp ngay dưới review 1–3★ để khách mới thấy tiệm bảo hành tận tâm." },
-      { key: "rude", title: "Thái độ lễ tân / giao tiếp chưa thân thiện gây mất điểm", re: /\b(rude|attitude|unfriendly|ignored|unprofessional|talking about me|rolled eyes|thái độ|khó chịu|lạnh nhạt)\b/i, fix: "Kịch bản phản hồi review 1★ chuẩn Mỹ giúp hóa giải ấn tượng xấu và kéo điểm sao lên nhanh." },
-      { key: "price_surprise", title: "Khách băn khoăn về bảng giá / phụ phí chưa rõ ràng", re: /\b(overcharged|expensive|hidden fee|extra charge|price.*high|not worth|ripped off|đắt|tính thêm tiền|chặt chém)\b/i, fix: "Xây dựng Website + Bảng giá Menu Online minh bạch hiển thị ngay trên Google Maps." }
-    ];
-
-    const posWordRe = /\b(love|great|best|amazing|wonderful|clean|friendly|awesome|excellent|perfect|recommend|5 star|5\/5|tuyệt|đẹp|thích)\b/i;
-    const negWordRe = /\b(worst|terrible|horrible|rude|never going back|waste of money|dirty|chipped|broke|rushed|waited|overcharged|1 star|1\/5|2 star|tệ|chán|không quay lại)\b/i;
-
-    let posCnt = 0, negCnt = 0, neuCnt = 0;
-    const strHits = new Map();
-    const wkHits = new Map();
-
-    for (const rv of reviews) {
-      const isNeg = negWordRe.test(rv) || /\b[12]\s*(star|\/5|★)/i.test(rv);
-      const isPos = posWordRe.test(rv) || /\b[45]\s*(star|\/5|★)/i.test(rv);
-      if (isNeg && !isPos) negCnt++;
-      else if (isPos && !isNeg) posCnt++;
-      else if (isNeg && isPos) { negCnt++; }
-      else neuCnt++;
-
-      for (const sp of STRENGTH_PATTERNS) {
-        if (sp.re.test(rv) && !isNeg) {
-          const cur = strHits.get(sp.key) || { title: sp.title, count: 0, evidence: rv.slice(0, 145) };
-          cur.count++;
-          strHits.set(sp.key, cur);
-        }
-      }
-      for (const wp of WEAKNESS_PATTERNS) {
-        if (wp.re.test(rv)) {
-          const cur = wkHits.get(wp.key) || { title: wp.title, count: 0, evidence: rv.slice(0, 145), fixSuggestion: wp.fix };
-          cur.count++;
-          wkHits.set(wp.key, cur);
-        }
-      }
-    }
-
-    const totalAnalyzed = reviews.length;
-    let positivePct = 72, neutralPct = 14, negativePct = 14;
-    if (totalAnalyzed > 0) {
-      positivePct = Math.round((posCnt / totalAnalyzed) * 100);
-      negativePct = Math.round((negCnt / totalAnalyzed) * 100);
-      neutralPct = Math.max(0, 100 - positivePct - negativePct);
-    } else if (rNum > 0) {
-      positivePct = Math.min(96, Math.max(35, Math.round((rNum / 5) * 95)));
-      negativePct = Math.max(4, Math.round((5 - rNum) * 28));
-      neutralPct = Math.max(0, 100 - positivePct - negativePct);
-    }
-
-    // Tính Điểm Sức Khỏe Google Maps (0-100)
-    let score = 42;
-    if (rNum >= 4.7) score += 26;
-    else if (rNum >= 4.4) score += 20;
-    else if (rNum >= 4.0) score += 12;
-    else if (rNum > 0) score += 5;
-
-    if (revCnt >= 200) score += 20;
-    else if (revCnt >= 100) score += 14;
-    else if (revCnt >= 50) score += 8;
-    else score += 2;
-
-    if (hasWebsite) score += 10;
-    if (negativePct >= 25) score -= 12;
-    else if (negativePct >= 15) score -= 6;
-    score = Math.max(24, Math.min(94, score));
-
-    const gapReviews = Math.max(20, compCnt - revCnt);
-    const missedClientsPerMonth = Math.max(12, Math.min(95, Math.round((100 - score) * 0.75 + (hasWebsite ? 0 : 12))));
-
-    const strengths = Array.from(strHits.values())
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 4)
-      .map((s) => ({ title: `${s.title} (${s.count} lượt nhắc)`, evidence: s.evidence }));
-
-    const weaknesses = Array.from(wkHits.values())
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 4)
-      .map((w) => ({ title: `${w.title} (${w.count} lượt nhắc)`, evidence: w.evidence, fixSuggestion: w.fixSuggestion }));
-
-    if (strengths.length === 0) {
-      strengths.push(
-        { title: "Có tệp khách quen địa phương & vị trí tiềm năng", evidence: rNum >= 4.3 ? `Điểm trung bình ${rNum.toFixed(1)}★ chứng tỏ chất lượng tay nghề được khách tin tưởng.` : "Tiệm có sẵn hồ sơ trên Google Maps, dễ tối ưu bứt phá Top 3 khu vực." }
-      );
-    }
-    if (revCnt < compCnt) {
-      weaknesses.push({
-        title: `Lượng đánh giá (${revCnt} reviews) đang thấp hơn đối thủ Top 3 (~${compCnt}+ reviews)`,
-        evidence: `Chênh lệch khoảng ${gapReviews} reviews khiến Google Maps ưu tiên hiển thị đối thủ trước khi khách tìm "nail salon near me".`,
-        fixSuggestion: "Triển khai gói đẩy 50–100 Review 5★ tự nhiên & tối ưu từ khóa Local SEO trong 30 ngày."
-      });
-    }
-    if (!hasWebsite) {
-      weaknesses.push({
-        title: "Chưa có Website chuẩn Mỹ & Bảng giá dịch vụ rõ ràng trên Google",
-        evidence: "Hơn 68% khách Mỹ kiểm tra Menu giá & hình ảnh tiệm trước khi quyết định ghé hoặc đặt lịch.",
-        fixSuggestion: "Xây dựng Website chuẩn di động kèm bảng giá & nút Booking gắn trực tiếp lên Google Maps."
-      });
-    }
-
-    const topWeakTitle = weaknesses[0] ? weaknesses[0].title : "lượng review còn thấp hơn đối thủ";
-    const sLabel = salonName || "tiệm Nail";
-
-    return {
-      healthScore: score,
-      missedClientsPerMonth,
-      reviewsAnalyzedCount: totalAnalyzed,
-      sentiment: { positivePct, neutralPct, negativePct },
-      executiveSummaryVi: `${sLabel} đạt ${score}/100 điểm sức khỏe Google Maps${totalAnalyzed > 0 ? ` (AI đã đọc & phân tích ${totalAnalyzed} đánh giá thực tế)` : ""}. Tiệm đang có thế mạnh về dịch vụ nhưng bị điểm trừ ở "${topWeakTitle}", ước tính bỏ lỡ ~${missedClientsPerMonth} khách mới mỗi tháng vào tay các tiệm đứng Top quanh khu vực.`,
-      executiveSummaryEn: `${sLabel} scores ${score}/100 on Google Maps visibility${totalAnalyzed > 0 ? ` based on ${totalAnalyzed} analyzed customer reviews` : ""}. Addressing "${topWeakTitle}" and growing 5-star review velocity can recover an estimated ~${missedClientsPerMonth} local nail clients per month.`,
-      strengths,
-      weaknesses,
-      actionPlan: [
-        `Đẩy mạnh thêm 50–100 đánh giá 5★ thật kèm hình ảnh & từ khóa dịch vụ mũi nhọn (Gel-X, Dip, Pedicure) để vượt mốc ${compCnt}+ reviews.`,
-        "Phản hồi chuyên nghiệp toàn bộ đánh giá 1–3★ cũ để tạo thiện cảm tức thì với khách mới tìm trên Google.",
-        hasWebsite ? "Tối ưu tốc độ Website & liên kết nút đặt lịch trực tiếp từ Google Business Profile." : "Xây dựng Website chuẩn di động + Bảng giá Menu minh bạch gắn trực tiếp lên hồ sơ Google Maps.",
-        "Thiết lập hệ thống Check-in POS / SMS tự động kéo khách cũ quay lại đều đặn vào các ngày trong tuần."
-      ],
-      salesHookVi: `Dạ chào anh/chị chủ ${sLabel}, em vừa dùng AI đọc phân tích hồ sơ Google Maps & reviews của tiệm mình (${score}/100 điểm). Tiệm được khách khen kỹ nhưng đang bị hụt ~${missedClientsPerMonth} khách/tháng do ${topWeakTitle.toLowerCase()}. Em gửi anh/chị xem bản báo cáo phân tích chi tiết miễn phí tại đây nhé:`,
-      salesHookEn: `Hi ${sLabel} owner, we just ran a quick AI Google Maps & Reviews Audit for your salon (${score}/100 score) — customers love your work, but you're missing ~${missedClientsPerMonth} local clients/mo compared to top nearby salons. Here is your free diagnostic report:`
-    };
-  }
-
-  // ==========================================================================
-  // 2. MODAL 1: SALON MINI-AUDIT & AI FULL-REVIEW SWOT ANALYZER
-  // ==========================================================================
-  function ensureAuditModalDOM() {
-    if (document.getElementById("salonAuditModalBackdrop")) return;
-    const bd = document.createElement("div");
-    bd.id = "salonAuditModalBackdrop";
-    bd.className = "modal-backdrop";
-    bd.hidden = true;
-    bd.innerHTML = `
-      <div class="modal-card modal-lg grw-modal-card" role="dialog" aria-modal="true" aria-labelledby="auditModalTitle">
-        <div class="modal-header">
-          <div>
-            <h2 id="auditModalTitle">📊 Chẩn Đoán Google Maps &amp; AI Đọc Toàn Bộ Reviews (SWOT)</h2>
-            <p class="modal-sub">Nhập nhanh chỉ số Maps + dán toàn bộ Reviews của tiệm → AI phân tích Điểm Mạnh / Điểm Yếu &amp; xuất Link gửi chốt Sale trong 10 giây.</p>
-          </div>
-          <button type="button" class="drawer-close" id="btnCloseAuditModal">✕</button>
-        </div>
-
-        <div class="modal-body grw-modal-body">
-          <div class="grw-form-grid-4">
-            <label>
-              <span>Tên tiệm Nail (*)</span>
-              <input type="text" id="audSalonName" placeholder="VD: Luxury Nails &amp; Spa" />
-            </label>
-            <label>
-              <span>Điểm sao hiện tại (★)</span>
-              <input type="number" id="audRating" step="0.1" min="1" max="5" value="4.3" />
-            </label>
-            <label>
-              <span>Tổng số Review tiệm</span>
-              <input type="number" id="audReviewCount" min="0" value="42" />
-            </label>
-            <label>
-              <span>Review đối thủ Top quanh đó</span>
-              <input type="number" id="audCompReviews" min="0" value="180" />
-            </label>
-          </div>
-
-          <div class="grw-form-row-inline">
-            <label style="flex:1;min-width:220px;">
-              <span>Link Google Maps của tiệm</span>
-              <input type="url" id="audMapsUrl" placeholder="https://maps.google.com/..." />
-            </label>
-            <label class="grw-check-inline">
-              <input type="checkbox" id="audHasWebsite" />
-              <span>Đã có Website &amp; Menu rõ giá</span>
-            </label>
-            <button type="button" class="btn btn-soft-blue btn-xs" id="btnAudOpenMapsToCopy">🗺️ Mở Maps tiệm lấy Reviews</button>
-          </div>
-
-          <div class="grw-reviews-paste-box">
-            <div class="grw-reviews-head">
-              <strong>🤖 Dán toàn bộ Reviews khách hàng của tiệm tại đây (Copy trực tiếp từ Google Maps — 10 đến 200+ reviews):</strong>
-              <label class="btn btn-ghost btn-xs" style="cursor:pointer;">
-                📂 Nạp từ file .TXT / .CSV
-                <input type="file" id="audReviewsFileInput" accept=".txt,.csv,.json" hidden />
-              </label>
-            </div>
-            <textarea id="audRawReviewsInput" rows="5" placeholder="Dán toàn bộ các bình luận Review của khách trên Google Maps vào đây (cả review 5★ và review 1-3★)... AI sẽ đọc hết để bóc tách chính xác Điểm Mạnh, Điểm Yếu và câu chốt Sale thuyết phục nhất!"></textarea>
-            <div class="grw-reviews-actions">
-              <span id="audReviewCountHint" class="grw-hint-txt">0 reviews đã dán</span>
-              <button type="button" class="btn btn-primary-save" id="btnRunAiReviewAudit">🤖 AI Đọc Toàn Bộ Reviews &amp; Chấm Điểm Ngay</button>
-            </div>
-          </div>
-
-          <div id="audResultPreviewBox" class="grw-audit-result" hidden></div>
-        </div>
-
-        <div class="modal-actions grw-modal-footer">
-          <button type="button" class="btn btn-ghost" id="btnAudOpenProposal" hidden>✍️ Chuyển Tạo Báo Giá Ký Tay →</button>
-          <button type="button" class="btn btn-soft-blue" id="btnAudPreviewPage" hidden>👁️ Xem Trang Audit</button>
-          <button type="button" class="btn btn-soft-emerald" id="btnAudCopyLink" hidden>🔗 Copy Link Audit (audit.php)</button>
-          <button type="button" class="btn btn-primary-save" id="btnAudSendRcSms" hidden>🟠 Gửi SMS RingCentral Kèm Link</button>
-        </div>
-      </div>
-    `;
-    document.body.appendChild(bd);
-
-    document.getElementById("btnCloseAuditModal").addEventListener("click", () => { bd.hidden = true; });
-    bd.addEventListener("click", (e) => { if (e.target === bd) bd.hidden = true; });
-
-    const rawTa = document.getElementById("audRawReviewsInput");
-    rawTa.addEventListener("input", () => {
-      const cnt = splitRawReviewsText(rawTa.value).length;
-      document.getElementById("audReviewCountHint").textContent = `${cnt} đoạn review đã dán (${rawTa.value.length.toLocaleString("vi-VN")} ký tự)`;
-    });
-
-    document.getElementById("audReviewsFileInput").addEventListener("change", async (e) => {
-      const f = e.target.files && e.target.files[0];
-      if (!f) return;
-      const txt = await f.text();
-      rawTa.value = txt;
-      rawTa.dispatchEvent(new Event("input"));
-      e.target.value = "";
-    });
-
-    document.getElementById("btnAudOpenMapsToCopy").addEventListener("click", () => {
-      const sName = (document.getElementById("audSalonName").value || "").trim();
-      const lead = activeAuditLeadId && ctx && ctx.getLeadById ? ctx.getLeadById(activeAuditLeadId) : null;
-      const q = sName ? `${sName} ${lead && lead.stateCode ? lead.stateCode : ""}`.trim() : `Nail Salon ${lead && lead.zipCode ? lead.zipCode : (lead && lead.region ? lead.region : "")}`;
-      window.open(`https://www.google.com/maps/search/${encodeURIComponent(q)}`, "GoogleMapsReviewsCopy", "width=540,height=840,right=20,top=40");
-    });
-
-    document.getElementById("btnRunAiReviewAudit").addEventListener("click", runAiFullReviewAudit);
-    document.getElementById("btnAudCopyLink").addEventListener("click", async () => {
-      if (!lastAuditObj || !lastAuditObj.auditUrl) return;
-      if (ctx && ctx.copyText) ctx.copyText(lastAuditObj.auditUrl, document.getElementById("btnAudCopyLink"));
-      if (ctx && ctx.toast) ctx.toast("🔗 Đã copy Link Mini-Audit (audit.php) để gửi khách!");
-    });
-    document.getElementById("btnAudPreviewPage").addEventListener("click", () => {
-      if (!lastAuditObj) return;
-      openAuditPreviewWindow(lastAuditObj);
-    });
-    document.getElementById("btnAudSendRcSms").addEventListener("click", (e) => {
-      if (!lastAuditObj) return;
-      const lead = activeAuditLeadId && ctx && ctx.getLeadById ? ctx.getLeadById(activeAuditLeadId) : null;
-      const hook = (lastAuditObj.aiAnalysis && lastAuditObj.aiAnalysis.salesHookVi) || "";
-      const fullSms = `${hook}\n${lastAuditObj.auditUrl || ""}`.trim();
-      if (lead && window.SimpleCRMSalesPowerTools && window.SimpleCRMSalesPowerTools.launchRingCentralSmsDirect) {
-        window.SimpleCRMSalesPowerTools.launchRingCentralSmsDirect(lead, fullSms, e);
-      } else if (ctx && ctx.copyText) {
-        ctx.copyText(fullSms);
-        if (ctx.toast) ctx.toast("📋 Đã copy tin nhắn kèm Link Mini-Audit!");
-      }
-    });
-    document.getElementById("btnAudOpenProposal").addEventListener("click", () => {
-      bd.hidden = true;
-      openProposalModal(activeAuditLeadId);
-    });
-  }
-
-  async function runAiFullReviewAudit() {
-    const btn = document.getElementById("btnRunAiReviewAudit");
-    const resBox = document.getElementById("audResultPreviewBox");
-    const lead = activeAuditLeadId && ctx && ctx.getLeadById ? ctx.getLeadById(activeAuditLeadId) : null;
-    const salonName = (document.getElementById("audSalonName").value || "").trim() || (lead && lead.salonName) || "Tiệm Nail Khách Hàng";
-    const rating = parseFloat(document.getElementById("audRating").value) || 0;
-    const reviewCount = parseInt(document.getElementById("audReviewCount").value, 10) || 0;
-    const competitorReviews = parseInt(document.getElementById("audCompReviews").value, 10) || 180;
-    const hasWebsite = Boolean(document.getElementById("audHasWebsite").checked);
-    const googleMapsUrl = (document.getElementById("audMapsUrl").value || "").trim();
-    const rawReviewsText = (document.getElementById("audRawReviewsInput").value || "").trim();
-    const stateCode = (lead && lead.stateCode) || "US";
-
-    btn.disabled = true;
-    btn.textContent = "⏳ AI đang đọc toàn bộ Reviews & phân tích Điểm Mạnh / Yếu...";
-    resBox.hidden = false;
-    resBox.innerHTML = `<div class="grw-loading-box">🤖 Đang đọc &amp; bóc tách cảm xúc khách hàng cho <strong>${esc(salonName)}</strong>...</div>`;
-
-    let aiResult = null;
-    let usedEngine = "Built-in Nail AI NLP";
-
-    // 1. Thử gọi Gemini AI thật qua api.php?action=ai_analyze_reviews (nếu có Gemini API key)
-    if (isPhpMode()) {
-      try {
-        const localKey = localStorage.getItem("simplecrm_ai_local_key_v1") || localStorage.getItem("simplecrm_ai_api_key") || "";
-        const resp = await fetch("api.php?action=ai_analyze_reviews", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ salonName, stateCode, rating, reviewCount, hasWebsite, rawReviewsText, apiKey: localKey })
-        });
-        if (resp.ok) {
-          const data = await resp.json();
-          if (data && data.ok && data.analysis) {
-            aiResult = data.analysis;
-            usedEngine = `Gemini AI (${data.modelUsed || "2.5-flash"})`;
-          }
-        }
-      } catch (_) {}
-    }
-
-    // 2. Fallback thông minh phân tích trực tiếp từng review ngành Nail (chạy 100% mọi lúc không cần API Key)
-    if (!aiResult) {
-      aiResult = analyzeReviewsLocallyNLP({ salonName, stateCode, rating, reviewCount, hasWebsite, rawReviewsText, competitorReviews });
-    }
-
-    const token = (lead && lead.lastAuditToken) || genToken24();
-    const auditRecord = {
-      token,
-      leadId: lead ? lead.id : "",
-      salonName,
-      stateCode,
-      rating,
-      reviewCount,
-      competitorReviews,
-      hasWebsite,
-      googleMapsUrl,
-      healthScore: aiResult.healthScore,
-      missedClientsPerMonth: aiResult.missedClientsPerMonth,
-      proposalToken: (lead && lead.lastProposalToken) || "",
-      aiAnalysis: aiResult,
-      engine: usedEngine,
-      createdAt: new Date().toISOString()
-    };
-
-    let auditUrl = buildPublicCrmPageUrl("audit.php", token, "vi");
-    if (isPhpMode()) {
-      try {
-        const sv = await fetch("api.php?action=salon_audits", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(auditRecord)
-        });
-        if (sv.ok) {
-          const sd = await sv.json();
-          if (sd && sd.ok && sd.auditUrl) auditUrl = sd.auditUrl;
-        }
-      } catch (_) {}
-    }
-    auditRecord.auditUrl = auditUrl;
-    lastAuditObj = auditRecord;
-
-    try {
-      const map = JSON.parse(localStorage.getItem(LS_AUDITS_LOCAL) || "{}") || {};
-      map[token] = auditRecord;
-      localStorage.setItem(LS_AUDITS_LOCAL, JSON.stringify(map));
-    } catch (_) {}
-
-    if (lead && ctx && ctx.persistLead) {
-      lead.lastAuditToken = token;
-      lead.lastAuditScore = aiResult.healthScore;
-      lead.lastAuditUrl = auditUrl;
-      if (salonName && !lead.salonName) lead.salonName = salonName;
-      if (!Array.isArray(lead.callLogs)) lead.callLogs = [];
-      lead.callLogs.unshift({
-        id: "log_aud_" + Date.now(),
-        at: new Date().toISOString(),
-        by: "AI Audit Engine",
-        note: `📊 [AI Audit Google Maps] ${salonName}: ${aiResult.healthScore}/100 điểm (đọc ${aiResult.reviewsAnalyzedCount || 0} reviews) • Ước hụt ~${aiResult.missedClientsPerMonth} khách/tháng`,
-        stageTo: lead.status,
-        isSystemOnly: true
-      });
-      await ctx.persistLead(lead);
-    }
-
-    renderAuditResultPreview(auditRecord);
-    btn.disabled = false;
-    btn.textContent = "🤖 Chạy lại phân tích AI Reviews";
-    ["btnAudCopyLink", "btnAudPreviewPage", "btnAudSendRcSms", "btnAudOpenProposal"].forEach((id) => {
-      const el = document.getElementById(id);
-      if (el) el.hidden = false;
-    });
-    if (ctx && ctx.toast) ctx.toast(`✅ Đã phân tích xong Google Maps & Reviews (${aiResult.healthScore}/100 điểm)!`);
-  }
-
-  function renderAuditResultPreview(aud) {
-    const box = document.getElementById("audResultPreviewBox");
-    if (!box || !aud || !aud.aiAnalysis) return;
-    const ai = aud.aiAnalysis;
-    const sent = ai.sentiment || { positivePct: 70, neutralPct: 15, negativePct: 15 };
-    const strs = Array.isArray(ai.strengths) ? ai.strengths : [];
-    const wks = Array.isArray(ai.weaknesses) ? ai.weaknesses : [];
-
-    box.hidden = false;
-    box.innerHTML = `
-      <div class="grw-aud-hero">
-        <div class="grw-score-badge">${esc(ai.healthScore)}<span>/100</span></div>
-        <div style="flex:1;">
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
-            <strong style="font-size:15px;color:#0B2A24;">${esc(aud.salonName)}</strong>
-            <span class="ent-tel-chip is-primary">🤖 ${esc(aud.engine || "AI Analyzer")} • Đã đọc ${esc(ai.reviewsAnalyzedCount || 0)} reviews</span>
-            <span class="ent-tel-chip">📉 Ước hụt ~${esc(ai.missedClientsPerMonth)} khách/tháng</span>
-          </div>
-          <div style="font-size:12.8px;color:#334155;line-height:1.48;">${esc(ai.executiveSummaryVi || "")}</div>
-          <div class="grw-sent-strip">
-            <div style="width:${sent.positivePct}%;background:#0F766E;"></div>
-            <div style="width:${sent.neutralPct}%;background:#94A3B8;"></div>
-            <div style="width:${sent.negativePct}%;background:#E11D48;"></div>
-          </div>
-          <div style="font-size:11.6px;color:#64748B;font-weight:700;">
-            🟢 Tích cực: ${sent.positivePct}% • ⚪ Trung lập: ${sent.neutralPct}% • 🔴 Phàn nàn: ${sent.negativePct}%
-          </div>
-        </div>
-      </div>
-
-      <div class="grw-swot-cols">
-        <div class="grw-swot-box is-str">
-          <strong>✅ Điểm Mạnh Nổi Bật (${strs.length})</strong>
-          ${strs.map((s) => `<div class="grw-swot-li"><strong>• ${esc(s.title)}</strong>${s.evidence ? `<small>“${esc(s.evidence)}”</small>` : ""}</div>`).join("")}
-        </div>
-        <div class="grw-swot-box is-wk">
-          <strong>⚠️ Điểm Yếu / Nguyên Nhân Mất Khách (${wks.length})</strong>
-          ${wks.map((w) => `<div class="grw-swot-li"><strong>• ${esc(w.title)}</strong>${w.evidence ? `<small>“${esc(w.evidence)}”</small>` : ""}${w.fixSuggestion ? `<div class="grw-fix-line">💡 ${esc(w.fixSuggestion)}</div>` : ""}</div>`).join("")}
-        </div>
-      </div>
-
-      <div class="grw-hook-box">
-        <strong>💬 Câu mở lời / SMS chốt khách dựa trên điểm yếu thật:</strong>
-        <div style="margin-top:4px;font-size:12.8px;color:#0B2A24;">${esc(ai.salesHookVi || "")}</div>
-        <code class="grw-link-code">${esc(aud.auditUrl || "")}</code>
-      </div>
-    `;
-  }
-
-  function openAuditPreviewWindow(aud) {
-    if (isPhpMode() && aud.auditUrl && /^https?:\/\//i.test(aud.auditUrl)) {
-      window.open(aud.auditUrl, "_blank", "noopener");
-      return;
-    }
-    const ai = aud.aiAnalysis || {};
-    const sent = ai.sentiment || { positivePct: 70, neutralPct: 15, negativePct: 15 };
-    const strs = (ai.strengths || []).map((s) => `<div style="background:#fff;border-radius:8px;padding:10px;margin-bottom:7px;font-size:13px;"><strong>${esc(s.title)}</strong>${s.evidence ? `<div style="font-style:italic;color:#475569;margin-top:4px;">“${esc(s.evidence)}”</div>` : ""}</div>`).join("");
-    const wks = (ai.weaknesses || []).map((w) => `<div style="background:#fff;border-radius:8px;padding:10px;margin-bottom:7px;font-size:13px;"><strong>${esc(w.title)}</strong>${w.evidence ? `<div style="font-style:italic;color:#475569;margin-top:4px;">“${esc(w.evidence)}”</div>` : ""}${w.fixSuggestion ? `<div style="color:#0F766E;font-weight:700;margin-top:4px;">💡 ${esc(w.fixSuggestion)}</div>` : ""}</div>`).join("");
-    const html = `<!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(aud.salonName)} — Google Maps AI Audit</title><style>body{margin:0;background:#F6F8F8;color:#0F172A;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Inter',sans-serif;padding:20px 14px 44px;}.w{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:14px;}.c{background:#fff;border:1px solid #E2E8F0;border-radius:14px;padding:18px 20px;}.hero{background:#0B2A24;color:#fff;border-radius:14px;padding:22px;display:flex;gap:20px;align-items:center;flex-wrap:wrap;}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}@media(max-width:700px){.grid{grid-template-columns:1fr;}}</style></head><body><div class="w"><div class="c" style="border-top:3px solid #0B2A24;"><div style="font-size:11px;font-weight:800;color:#0F766E;letter-spacing:.06em;">SIMPLE MARKETING US • GOOGLE MAPS &amp; AI REVIEWS AUDIT</div><h1 style="margin:4px 0 0;font-size:21px;color:#0B2A24;">${esc(aud.salonName)}</h1></div><div class="hero"><div style="font-size:44px;font-weight:800;color:#CCFBF1;padding:12px 20px;border:2px solid #14B8A6;border-radius:14px;">${esc(ai.healthScore)}/100</div><div style="flex:1;"><div style="font-size:17px;font-weight:800;">Ước tính bỏ lỡ ~${esc(ai.missedClientsPerMonth)} khách/tháng (~$${(Number(ai.missedClientsPerMonth || 30) * 55).toLocaleString("en-US")}/tháng)</div><div style="font-size:13.5px;color:#CCFBF1;margin-top:6px;">${esc(ai.executiveSummaryVi || "")}</div></div></div><div class="c"><h2 style="margin:0 0 12px;font-size:16px;color:#0B2A24;">🤖 AI Phân Tích Điểm Mạnh &amp; Điểm Yếu (${esc(ai.reviewsAnalyzedCount || 0)} Reviews • ${sent.positivePct}% Tích cực / ${sent.negativePct}% Phàn nàn)</h2><div class="grid"><div style="background:#F0FDFA;border:1px solid #99F6E4;border-radius:10px;padding:13px;"><h3 style="margin:0 0 8px;font-size:14px;color:#0F766E;">✅ Điểm Mạnh</h3>${strs}</div><div style="background:#FFF1F2;border:1px solid #FECDD3;border-radius:10px;padding:13px;"><h3 style="margin:0 0 8px;font-size:14px;color:#BE123C;">⚠️ Điểm Yếu &amp; Giải Pháp</h3>${wks}</div></div></div></div></body></html>`;
-    const w = window.open("", "_blank", "width=920,height=820");
-    if (w) { w.document.open(); w.document.write(html); w.document.close(); }
-  }
-
-  function openAuditModal(leadId, prefill) {
-    ensureAuditModalDOM();
-    activeAuditLeadId = leadId || null;
-    const lead = leadId && ctx && ctx.getLeadById ? ctx.getLeadById(leadId) : null;
-    const pf = prefill && typeof prefill === "object" ? prefill : {};
-    document.getElementById("audSalonName").value = pf.salonName || (lead && lead.salonName) || "";
-    document.getElementById("audMapsUrl").value = pf.googleMapsUrl || (lead && lead.googleMapsUrl) || "";
-    if (pf.rating !== undefined && pf.rating !== null && Number(pf.rating) > 0) {
-      document.getElementById("audRating").value = String(pf.rating);
-    }
-    if (pf.reviewCount !== undefined && pf.reviewCount !== null && Number(pf.reviewCount) >= 0) {
-      document.getElementById("audReviewCount").value = String(pf.reviewCount);
-    }
-    if (pf.competitorReviews !== undefined && pf.competitorReviews !== null && Number(pf.competitorReviews) > 0) {
-      document.getElementById("audCompReviews").value = String(pf.competitorReviews);
-    }
-    if (typeof pf.hasWebsite === "boolean") {
-      document.getElementById("audHasWebsite").checked = pf.hasWebsite;
-    }
-    const rawTa = document.getElementById("audRawReviewsInput");
-    rawTa.value = pf.rawReviewsText || "";
-    rawTa.dispatchEvent(new Event("input"));
-    document.getElementById("audResultPreviewBox").hidden = true;
-    ["btnAudCopyLink", "btnAudPreviewPage", "btnAudSendRcSms", "btnAudOpenProposal"].forEach((id) => {
-      const el = document.getElementById(id);
-      if (el) el.hidden = true;
-    });
-
-    // Khôi phục bản Audit gần nhất của tiệm nếu đã tạo trước đó
-    if (lead && lead.lastAuditToken && !pf.salonName) {
-      try {
-        const map = JSON.parse(localStorage.getItem(LS_AUDITS_LOCAL) || "{}") || {};
-        if (map[lead.lastAuditToken]) {
-          lastAuditObj = map[lead.lastAuditToken];
-          renderAuditResultPreview(lastAuditObj);
-          ["btnAudCopyLink", "btnAudPreviewPage", "btnAudSendRcSms", "btnAudOpenProposal"].forEach((id) => {
-            const el = document.getElementById(id);
-            if (el) el.hidden = false;
-          });
-        }
-      } catch (_) {}
-    }
-
-    document.getElementById("salonAuditModalBackdrop").hidden = false;
-    if (pf.autoRun) {
-      setTimeout(() => runAiFullReviewAudit(), 60);
-    }
-  }
-
-  // ==========================================================================
-  // 3. MODAL 2: INTERACTIVE MOBILE PROPOSAL & 1-TAP DIGITAL SIGNATURE
+  // 1. MODAL 1: INTERACTIVE MOBILE PROPOSAL & 1-TAP DIGITAL SIGNATURE
   // ==========================================================================
   function ensureProposalModalDOM() {
     if (document.getElementById("salonProposalModalBackdrop")) return;
@@ -860,9 +344,7 @@
         const curLead = lid && ctx && ctx.getLeadById ? ctx.getLeadById(lid) : null;
         if (!curLead) return;
 
-        if (e.target.closest("[data-grw-open-audit]")) {
-          openAuditModal(curLead.id);
-        } else if (e.target.closest("[data-grw-open-proposal]")) {
+        if (e.target.closest("[data-grw-open-proposal]")) {
           openProposalModal(curLead.id);
         } else if (e.target.closest("[data-grw-start-playbook]")) {
           const rot = computeOppositeGoldenSlotIso(curLead, 2);
@@ -940,7 +422,6 @@
       <div class="grw-drawer-top">
         <strong>🚀 Công Cụ Chốt Sale Vượt Trội &amp; Chuỗi Chăm Sóc Tự Động</strong>
         <div class="grw-drawer-btns">
-          <button type="button" class="btn btn-soft-blue btn-xs" data-grw-open-audit="1">📊 Audit AI Reviews${lead.lastAuditScore ? ` (${lead.lastAuditScore}/100)` : ""}</button>
           <button type="button" class="btn btn-soft-emerald btn-xs" data-grw-open-proposal="1">✍️ Báo Giá Ký Tay</button>
         </div>
       </div>
@@ -1198,21 +679,6 @@
       execBtn.addEventListener("click", openExecutiveForecastModal);
       teamBtn.insertAdjacentElement("beforebegin", execBtn);
     }
-
-    const smsHeaderBtn = document.getElementById("btnOpenSmsTemplatesHeader");
-    if (smsHeaderBtn && !document.getElementById("btnOpenAuditHeader")) {
-      const audBtn = document.createElement("button");
-      audBtn.type = "button";
-      audBtn.id = "btnOpenAuditHeader";
-      audBtn.className = "btn btn-soft-emerald";
-      audBtn.title = "Chẩn đoán Google Maps & AI đọc toàn bộ Reviews tiệm Nail phân tích Điểm Mạnh / Yếu";
-      audBtn.innerHTML = `<span class="sb-nav-ico">🤖</span> <span>Audit Reviews AI</span>`;
-      audBtn.addEventListener("click", () => {
-        const activeId = ctx && ctx.getActiveDrawerLeadId ? ctx.getActiveDrawerLeadId() : null;
-        openAuditModal(activeId);
-      });
-      smsHeaderBtn.insertAdjacentElement("afterend", audBtn);
-    }
   }
 
   function init(options) {
@@ -1222,10 +688,8 @@
 
   window.SimpleCRMGrowthEngine = {
     init,
-    openAuditModal,
     openProposalModal,
     openExecutiveForecastModal,
-    renderDrawerGrowthSection,
-    analyzeReviewsLocallyNLP
+    renderDrawerGrowthSection
   };
 })();

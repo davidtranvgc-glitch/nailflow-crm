@@ -648,8 +648,6 @@
               <button type="button" class="pd-btn-sec" id="pdBtnCopyPhone">📋 Copy</button>
               <button type="button" class="pd-btn-sec" id="pdBtnSmsTemplate">💬 Mẫu SMS</button>
               <button type="button" class="pd-btn-sec is-rc" id="pdBtnRcSms">🟠 RC SMS</button>
-              <button type="button" class="pd-btn-sec" id="pdBtnAiSoiTiem" title="AI tra cứu trực tuyến tiệm này & 3–5 đối thủ cùng Zipcode">⚡ AI Soi Tiệm</button>
-              <button type="button" class="pd-btn-sec" id="pdBtnAuditAi" title="Chẩn đoán Google Maps & AI đọc toàn bộ Reviews của tiệm">📊 Audit AI</button>
               <button type="button" class="pd-btn-sec" id="pdBtnProposal" title="Tạo Link Báo Giá Ký Tay Online 1 chạm">✍️ Báo Giá</button>
             </div>
 
@@ -791,24 +789,6 @@
         window.SimpleCRMSalesPowerTools.launchRingCentralSmsDirect(lead, "", e);
       } else {
         window.location.assign(`rcapp://r/sms?type=new&number=+1${lead.phone}`);
-      }
-    });
-
-    document.getElementById("pdBtnAiSoiTiem").addEventListener("click", () => {
-      const lead = getActivePdLead();
-      if (!lead) return;
-      cancelPdCountdown();
-      if (window.SimpleCRMAiCompetitorAudit && window.SimpleCRMAiCompetitorAudit.openForLead) {
-        window.SimpleCRMAiCompetitorAudit.openForLead(lead.id);
-      }
-    });
-
-    document.getElementById("pdBtnAuditAi").addEventListener("click", () => {
-      const lead = getActivePdLead();
-      if (!lead) return;
-      cancelPdCountdown();
-      if (window.SimpleCRMGrowthEngine && window.SimpleCRMGrowthEngine.openAuditModal) {
-        window.SimpleCRMGrowthEngine.openAuditModal(lead.id);
       }
     });
 
