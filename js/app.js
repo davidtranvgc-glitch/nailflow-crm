@@ -1260,6 +1260,9 @@
                 <a href="${l.dnc_or_invalid ? "#" : (window.SimpleCRMSalesPowerTools && window.SimpleCRMSalesPowerTools.buildVoipSmsHref ? escapeHtml(window.SimpleCRMSalesPowerTools.buildVoipSmsHref(l.phone)) : ("rcapp://r/sms?type=new&number=+1" + escapeHtml(l.phone)))}" class="ot-btn ot-rc-sms ${l.dnc_or_invalid ? "is-dnc-btn" : ""}" data-action="rc-sms-direct" data-id="${escapeHtml(l.id)}" title="Nhắn tin SMS trực tiếp cho khách này qua ứng dụng RingCentral (+1${escapeHtml(l.phone)})">
                   🟠 RC
                 </a>
+                <button type="button" class="ot-btn ot-ai-soi ${l.aiSalonCompetitorAudit ? "has-cache" : ""}" data-action="ai-soi-tiem" data-id="${escapeHtml(l.id)}" title="${l.aiSalonCompetitorAudit ? "Mở ngay bản AI Soi Tiệm & Đối Thủ đã lưu đệm (0 tốn Quota)" : "AI tra cứu trực tuyến điểm sao, review & 3–5 đối thủ cùng Zipcode của tiệm này"}">
+                  ⚡ AI Soi Tiệm${l.aiSalonCompetitorAudit ? " ✓" : ""}
+                </button>
               </div>
             </div>
           </td>
@@ -4507,6 +4510,11 @@
         if (targetLead && window.SimpleCRMSalesPowerTools) {
           window.SimpleCRMSalesPowerTools.launchRingCentralSmsDirect(targetLead, "", e);
         }
+      } else if (action === "ai-soi-tiem") {
+        e.preventDefault();
+        if (window.SimpleCRMAiCompetitorAudit) {
+          window.SimpleCRMAiCompetitorAudit.openForLead(actionEl.dataset.id);
+        }
       } else if (action === "open-drawer" || action === "open-sla-care") {
         openCallDrawer(actionEl.dataset.id);
       } else if (action === "open-invoice") {
@@ -6295,6 +6303,29 @@
           getAllLeads: () => state.allLeads,
           getLeadById: (id) => state.leadMap.get(id) || null,
           getActiveDrawerLeadId: () => state.activeDrawerLeadId,
+          copyText: (txt, btnEl) => copyTextWithFeedback(txt, btnEl),
+          toast: (msg) => showSimpleToast(msg),
+          persistLead: async (lead) => {
+            if (!lead) return;
+            enrichLeadRuntime(lead);
+            await window.NailCRMDB.putLead(lead);
+            refreshDashboardAndTabs([lead.status, "raw", "callback", "low", "warm", "hot", "won", "lost", "follow"]);
+            if (state.activeTab !== "zipmap") applyFiltersAndRender();
+            if (state.activeDrawerLeadId === lead.id) renderDrawerContent();
+            if (window.SimpleCRMSlaEngine) {
+              window.SimpleCRMSlaEngine.onLeadsChanged();
+            }
+          }
+        });
+      }
+
+      // Khởi tạo AI Đánh Giá Nhanh Tiệm Nail & Đối Thủ Khu Vực (Search Grounding + Slide-over + Lead Cache)
+      if (window.SimpleCRMAiCompetitorAudit && typeof window.SimpleCRMAiCompetitorAudit.init === "function") {
+        window.SimpleCRMAiCompetitorAudit.init({
+          getAllLeads: () => state.allLeads,
+          getLeadById: (id) => state.leadMap.get(id) || null,
+          getActiveDrawerLeadId: () => state.activeDrawerLeadId,
+          openCallDrawer: (id) => openCallDrawer(id),
           copyText: (txt, btnEl) => copyTextWithFeedback(txt, btnEl),
           toast: (msg) => showSimpleToast(msg),
           persistLead: async (lead) => {
