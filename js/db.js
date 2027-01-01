@@ -255,6 +255,14 @@
   let pollTimer = null;
   let isSyncing = false;
   let lastKnownRevision = 0;
+  let syncTelemetry = {
+    storageEngine: "indexeddb",
+    lastSyncMs: 0,
+    lastPullWasDelta: false,
+    deltaPullCount: 0,
+    conflictsMerged: 0,
+    lastSyncedAt: ""
+  };
 
   function normalizeTeamRoster(rawList) {
     const out = [];
@@ -428,6 +436,7 @@
     if (copy.assignedTo === undefined) copy.assignedTo = "";
     if (!Array.isArray(copy.tags)) copy.tags = [];
     if (!Array.isArray(copy.callLogs)) copy.callLogs = [];
+    copy.row_version = Math.max(1, Number(copy.row_version) || 1);
     return copy;
   }
 
@@ -1100,6 +1109,21 @@
             if (data && typeof data.revision === "number") {
               lastKnownRevision = Math.max(lastKnownRevision, data.revision);
             }
+            if (data && data.storageEngine) {
+              syncTelemetry.storageEngine = data.storageEngine;
+            }
+            if (data && Number(data.conflictsMerged) > 0) {
+              syncTelemetry.conflictsMerged += Number(data.conflictsMerged);
+            }
+            if (data && data.mergedRows && typeof data.mergedRows === "object") {
+              const mergedList = Object.values(data.mergedRows).filter((r) => r && r.id);
+              if (mergedList.length > 0) {
+                await putLeadsBatchLocalOnly(mergedList);
+                if (typeof remoteChangeCallback === "function") {
+                  remoteChangeCallback({ upserted: mergedList, deletedIds: [] });
+                }
+              }
+            }
             pushedSuccess = true;
           } else {
             pushedSuccess = false;
@@ -1129,9 +1153,24 @@
 
       if (syncMode === "server_ps" || syncMode === "server_php") {
         const sep = serverEndpoints.sync.includes("?") ? "&" : "?";
-        const res = await fetch(`${serverEndpoints.sync}${sep}since=${forceApply ? 0 : lastKnownRevision}`, { cache: "no-store" });
+        const useDelta = !forceApply && lastKnownRevision > 0;
+        const deltaParam = useDelta ? "&delta=1" : "";
+        const t0 = typeof performance !== "undefined" ? performance.now() : Date.now();
+        const res = await fetch(`${serverEndpoints.sync}${sep}since=${forceApply ? 0 : lastKnownRevision}${deltaParam}`, { cache: "no-store" });
+        const elapsedMs = Math.max(1, Math.round((typeof performance !== "undefined" ? performance.now() : Date.now()) - t0));
         if (!res.ok) return { changed: false, pushedCount: 0, pulledCount: 0 };
         remotePayload = await res.json();
+        syncTelemetry.lastSyncMs = elapsedMs;
+        syncTelemetry.lastSyncedAt = new Date().toISOString();
+        syncTelemetry.lastPullWasDelta = Boolean(remotePayload && remotePayload.isDelta);
+        if (remotePayload && remotePayload.storageEngine) {
+          syncTelemetry.storageEngine = remotePayload.storageEngine;
+        } else if (syncMode === "server_ps") {
+          syncTelemetry.storageEngine = "local_server_delta";
+        }
+        if (remotePayload && remotePayload.isDelta) {
+          syncTelemetry.deltaPullCount++;
+        }
         if (remotePayload && remotePayload.serverInfo) serverEndpoints.info = remotePayload.serverInfo;
         if (remotePayload && remotePayload.upToDate && !forceApply) return { changed: false, pushedCount: 0, pulledCount: 0 };
       } else if (syncMode === "firebase" && cloudConfig.dbUrl) {
@@ -1971,7 +2010,7 @@
     deleteMediaFolder,
     saveMediaItem,
     deleteMediaItem,
-    getSyncState: () => ({ mode: syncMode, serverInfo: serverEndpoints.info, cloudConfig, wsConnected: fbListenersAttached, internalConnected: Boolean(internalMirrorSyncUrl), baseUrl: serverEndpoints.base || "" }),
+    getSyncState: () => ({ mode: syncMode, serverInfo: serverEndpoints.info, cloudConfig, wsConnected: fbListenersAttached, internalConnected: Boolean(internalMirrorSyncUrl), baseUrl: serverEndpoints.base || "", telemetry: Object.assign({}, syncTelemetry) }),
     getServerBaseUrl: () => serverEndpoints.base || "",
     onRemoteChange: (cb) => { remoteChangeCallback = cb; },
     onSyncStatusChange: (cb) => { syncStatusCallback = cb; },

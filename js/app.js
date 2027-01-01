@@ -2896,14 +2896,15 @@
         el.dailyBackupsListWrap.innerHTML = `<div class="daily-backup-empty">Chưa có bản chụp ngày nào — bấm "💾 Lưu bản hôm nay ngay" để tạo ngay!</div>`;
         return;
       }
-      el.dailyBackupsListWrap.innerHTML = items.slice(0, 14).map((b, idx) => {
+      el.dailyBackupsListWrap.innerHTML = items.slice(0, 30).map((b, idx) => {
         const isToday = idx === 0;
         const sizeKb = Math.max(1, Math.round((Number(b.sizeBytes) || 0) / 1024));
         const revStr = b.totalRevenue > 0 ? ` • 💰 ${formatCurrencyUSD(b.totalRevenue)}` : "";
+        const gzTag = b.compressed ? ' <span class="daily-today-tag" style="background:#CCFBF1;color:#0F766E;">.json.gz</span>' : "";
         return `
           <div class="daily-backup-row ${isToday ? "is-today" : ""}">
             <div class="daily-backup-meta">
-              <strong>📅 Ngày ${escapeHtml(b.date)} ${isToday ? '<span class="daily-today-tag">Mới nhất</span>' : ""}</strong>
+              <strong>📅 Ngày ${escapeHtml(b.date)} ${isToday ? '<span class="daily-today-tag">Mới nhất</span>' : ""}${gzTag}</strong>
               <span>${Number(b.leadsCount || 0).toLocaleString("vi-VN")} khách cập nhật • 🎉 ${Number(b.wonCount || 0)} đơn chốt${revStr} • ${sizeKb} KB</span>
             </div>
             <div class="daily-backup-btns">
@@ -4364,6 +4365,10 @@
     el.btnStartPowerCall.addEventListener("click", () => {
       if (state.filteredLeads.length === 0) {
         showSimpleToast("Danh sách hiện tại đang trống!");
+        return;
+      }
+      if (window.SimpleCRMEnterprise && typeof window.SimpleCRMEnterprise.openPowerDialer === "function") {
+        window.SimpleCRMEnterprise.openPowerDialer();
         return;
       }
       const startIndex = (state.currentPage - 1) * state.pageSize;
@@ -6246,6 +6251,29 @@
             refreshDashboardAndTabs(["raw", "follow"]);
             populateDynamicFilterOptions();
             showSimpleToast(`🗑️ Đã xóa "${lead.salonName || lead._formattedPhone}" khỏi danh sách!`);
+          }
+        });
+      }
+
+      // Khởi tạo Hệ thống Enterprise 3 Trụ cột (RBAC + Audit Log + Focus Power Dialer + Delta Sync Telemetry)
+      if (window.SimpleCRMEnterprise && typeof window.SimpleCRMEnterprise.init === "function") {
+        window.SimpleCRMEnterprise.init({
+          getFilteredLeads: () => state.filteredLeads,
+          getPageStartIndex: () => (state.currentPage - 1) * state.pageSize,
+          getLeadById: (id) => state.leadMap.get(id) || null,
+          openCallDrawer: (id) => openCallDrawer(id),
+          copyText: (txt, btnEl) => copyTextWithFeedback(txt, btnEl),
+          toast: (msg) => showSimpleToast(msg),
+          persistLead: async (lead) => {
+            if (!lead) return;
+            enrichLeadRuntime(lead);
+            await window.NailCRMDB.putLead(lead);
+            refreshDashboardAndTabs([lead.status, "raw", "callback", "warm", "hot", "lost", "follow"]);
+            if (state.activeTab !== "zipmap") applyFiltersAndRender();
+            if (state.activeDrawerLeadId === lead.id) renderDrawerContent();
+            if (window.SimpleCRMSlaEngine) {
+              window.SimpleCRMSlaEngine.onLeadsChanged();
+            }
           }
         });
       }
