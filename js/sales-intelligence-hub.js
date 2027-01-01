@@ -1426,8 +1426,10 @@
     }
     const rcDirectLink = document.getElementById("btnDrawerRcDirectSms");
     if (rcDirectLink && lead) {
-      const e164 = `+1${String(lead.phone || "").replace(/\D/g, "").slice(-10)}`;
-      rcDirectLink.href = `rcapp://r/sms?number=${encodeURIComponent(e164)}`;
+      const clean10 = String(lead.phone || "").replace(/\D/g, "").slice(-10);
+      rcDirectLink.href = (window.SimpleCRMSalesPowerTools && window.SimpleCRMSalesPowerTools.buildVoipSmsHref)
+        ? window.SimpleCRMSalesPowerTools.buildVoipSmsHref(clean10)
+        : `rcapp://r/sms?type=new&number=+1${clean10}`;
     }
 
     if (!lead) {

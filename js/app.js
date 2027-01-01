@@ -1257,7 +1257,7 @@
                 <button type="button" class="ot-btn ot-sms" data-action="quick-sms" data-id="${escapeHtml(l.id)}" title="Mở Bộ Mẫu Tin Nhắn SMS / Zalo 1-Chạm tự điền Tên tiệm & Chủ tiệm kèm Kho Ảnh">
                   💬 SMS
                 </button>
-                <a href="${l.dnc_or_invalid ? "#" : "rcapp://r/sms?number=%2B1" + escapeHtml(l.phone)}" class="ot-btn ot-rc-sms ${l.dnc_or_invalid ? "is-dnc-btn" : ""}" data-action="rc-sms-direct" data-id="${escapeHtml(l.id)}" title="Nhắn tin SMS trực tiếp cho khách này qua ứng dụng RingCentral (+1${escapeHtml(l.phone)})">
+                <a href="${l.dnc_or_invalid ? "#" : (window.SimpleCRMSalesPowerTools && window.SimpleCRMSalesPowerTools.buildVoipSmsHref ? escapeHtml(window.SimpleCRMSalesPowerTools.buildVoipSmsHref(l.phone)) : ("rcapp://r/sms?type=new&number=+1" + escapeHtml(l.phone)))}" class="ot-btn ot-rc-sms ${l.dnc_or_invalid ? "is-dnc-btn" : ""}" data-action="rc-sms-direct" data-id="${escapeHtml(l.id)}" title="Nhắn tin SMS trực tiếp cho khách này qua ứng dụng RingCentral (+1${escapeHtml(l.phone)})">
                   🟠 RC
                 </a>
               </div>

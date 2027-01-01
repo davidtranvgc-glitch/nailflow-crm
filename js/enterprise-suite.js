@@ -740,13 +740,13 @@
       }
     });
 
-    document.getElementById("pdBtnRcSms").addEventListener("click", () => {
+    document.getElementById("pdBtnRcSms").addEventListener("click", (e) => {
       const lead = getActivePdLead();
       if (!lead) return;
-      if (window.SimpleCRMSalesIntel && typeof window.SimpleCRMSalesIntel.launchRingCentralSms === "function") {
-        window.SimpleCRMSalesIntel.launchRingCentralSms(lead);
+      if (window.SimpleCRMSalesPowerTools && typeof window.SimpleCRMSalesPowerTools.launchRingCentralSmsDirect === "function") {
+        window.SimpleCRMSalesPowerTools.launchRingCentralSmsDirect(lead, "", e);
       } else {
-        window.location.href = `rcapp://r/sms?number=%2B1${lead.phone}`;
+        window.location.assign(`rcapp://r/sms?type=new&number=+1${lead.phone}`);
       }
     });
 

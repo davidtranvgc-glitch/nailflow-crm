@@ -173,6 +173,7 @@
   function getVoipSettings() {
     const def = {
       provider: "ringcentral_app",
+      smsProtocol: "rcapp_sms_new",
       autoCopyPlus1: true,
       customUriTemplate: "callto:{e164}"
     };
@@ -181,12 +182,12 @@
       const rawGlobal = localStorage.getItem(LS_VOIP_GLOBAL);
       const parsed = rawRep ? JSON.parse(rawRep) : (rawGlobal ? JSON.parse(rawGlobal) : null);
       if (!parsed) {
-        // Mặc định ban đầu: giữ tel_default nếu chưa chọn, nhưng cho phép đổi sang RingCentral 1 chạm
-        return { provider: "tel_default", autoCopyPlus1: true, customUriTemplate: "callto:{e164}" };
+        // Mặc định ban đầu: giữ tel_default nếu chưa chọn, nhưng SMS luôn dùng chuẩn rcapp://r/sms?type=new&number=+1...
+        return { provider: "tel_default", smsProtocol: "rcapp_sms_new", autoCopyPlus1: true, customUriTemplate: "callto:{e164}" };
       }
       return Object.assign({}, def, parsed);
     } catch (_) {
-      return { provider: "tel_default", autoCopyPlus1: true, customUriTemplate: "callto:{e164}" };
+      return { provider: "tel_default", smsProtocol: "rcapp_sms_new", autoCopyPlus1: true, customUriTemplate: "callto:{e164}" };
     }
   }
 
@@ -231,18 +232,34 @@
     if (!clean10) return "#";
     const e164 = `+1${clean10}`;
     const cfg = getVoipSettings();
-    const bodyEnc = encodeURIComponent(messageBody || "");
+    const smsMode = cfg.provider === "ringcentral_web" ? "rc_web" : (cfg.smsProtocol || "rcapp_sms_new");
+    const cleanText = String(messageBody || "").trim();
+    const encodedBody = cleanText ? encodeURIComponent(cleanText) : "";
+    // Tránh vượt giới hạn độ dài URI Windows khiến App RingCentral báo "Sorry, we aren't able to open the link"
+    const canAttachContent = encodedBody.length > 0 && encodedBody.length <= 520;
 
-    if (cfg.provider === "ringcentral_web") {
-      return "https://app.ringcentral.com/";
+    if (smsMode === "rc_web") {
+      return canAttachContent
+        ? `https://app.ringcentral.com/r/sms?type=new&number=${e164}&content=${encodedBody}`
+        : `https://app.ringcentral.com/r/sms?type=new&number=${e164}`;
     }
-    // Liên kết trực tiếp mặc định mọi nút gửi tin nhắn SMS với App RingCentral Desktop (rcapp://r/sms)
-    return messageBody
-      ? `rcapp://r/sms?number=${encodeURIComponent(e164)}&content=${bodyEnc}`
-      : `rcapp://r/sms?number=${encodeURIComponent(e164)}`;
+    if (smsMode === "rcmobile_sms") {
+      return `rcmobile://sms?number=${e164}`;
+    }
+    if (smsMode === "native_sms") {
+      return canAttachContent ? `sms:${e164}?&body=${encodedBody}` : `sms:${e164}`;
+    }
+    // Chuẩn chính thức RingCentral Unified Desktop App (BẮT BUỘC có type=new)
+    return canAttachContent
+      ? `rcapp://r/sms?type=new&number=${e164}&content=${encodedBody}`
+      : `rcapp://r/sms?type=new&number=${e164}`;
   }
 
-  async function launchRingCentralSmsDirect(leadOrPhone, messageBody, eventObj) {
+  function launchRingCentralSmsDirect(leadOrPhone, messageBody, eventObj) {
+    // Ngăn trình duyệt chạy link href cũ trước khi đồng bộ xong
+    if (eventObj && typeof eventObj.preventDefault === "function") {
+      eventObj.preventDefault();
+    }
     const rawPhone = typeof leadOrPhone === "object" && leadOrPhone ? leadOrPhone.phone : leadOrPhone;
     const clean10 = String(rawPhone || "").replace(/\D/g, "").slice(-10);
     if (!clean10) return;
@@ -250,39 +267,32 @@
     const text = String(messageBody || "").trim();
 
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      try { await navigator.clipboard.writeText(text || e164); } catch (_) {}
+      navigator.clipboard.writeText(text || e164).catch(() => {});
     }
 
     const cfg = getVoipSettings();
-    if (cfg.provider === "ringcentral_web") {
-      if (eventObj) eventObj.preventDefault();
-      window.open("https://app.ringcentral.com/", "SimpleCRMRingCentralWeb", "noopener");
+    const smsMode = cfg.provider === "ringcentral_web" ? "rc_web" : (cfg.smsProtocol || "rcapp_sms_new");
+    const rcSmsHref = buildVoipSmsHref(clean10, text);
+
+    if (smsMode === "rc_web") {
+      window.open(rcSmsHref, "SimpleCRMRingCentralWeb", "noopener");
       if (bridge && bridge.toast) {
-        bridge.toast(`🌐 Đã copy ${text ? "nội dung SMS" : e164} & mở RingCentral Web để dán gửi!`);
+        bridge.toast(`🌐 Đã mở khung SMS RingCentral Web tới ${e164} (Đã copy sẵn ${text ? "nội dung SMS" : "SĐT"})!`);
       }
       return;
     }
 
-    const rcSmsHref = text
-      ? `rcapp://r/sms?number=${encodeURIComponent(e164)}&content=${encodeURIComponent(text)}`
-      : `rcapp://r/sms?number=${encodeURIComponent(e164)}`;
-
-    if (eventObj) {
-      const anchor = eventObj.currentTarget || (eventObj.target && eventObj.target.closest("a"));
-      if (anchor && anchor.tagName === "A") {
-        anchor.href = rcSmsHref;
-      } else {
-        eventObj.preventDefault();
-        window.location.href = rcSmsHref;
-      }
-    } else {
+    try {
+      window.location.assign(rcSmsHref);
+    } catch (_) {
       window.location.href = rcSmsHref;
     }
 
     if (bridge && bridge.toast) {
-      bridge.toast(text
-        ? `🟠 Đang mở App RingCentral SMS tới ${e164} (Đã copy sẵn nội dung phòng khi cần Ctrl+V)!`
-        : `🟠 Đang mở khung nhắn tin App RingCentral tới ${e164}!`);
+      const longMsgNote = text && encodeURIComponent(text).length > 520
+        ? " — Tin nhắn dài đã tự Copy sẵn, bấm Ctrl+V dán vào ô chat để gửi!"
+        : (text ? " (Đã tự điền & copy sẵn nội dung phòng khi cần Ctrl+V)!" : "!");
+      bridge.toast(`🟠 Đang mở khung nhắn tin RingCentral tới ${e164}${longMsgNote}`);
     }
   }
 
@@ -391,6 +401,28 @@
     const customInput = document.getElementById("voipCustomUriInput");
     if (customInput) customInput.value = cfg.customUriTemplate || "callto:{e164}";
     if (customWrap) customWrap.hidden = cfg.provider !== "custom_uri";
+
+    // Bổ sung bộ chọn kiểu mở khung SMS RingCentral (xử lý tương thích mọi phiên bản App RingCentral Desktop/Web)
+    let smsProtoWrap = document.getElementById("voipSmsProtoWrap");
+    if (!smsProtoWrap && listEl && listEl.parentNode) {
+      smsProtoWrap = document.createElement("div");
+      smsProtoWrap.id = "voipSmsProtoWrap";
+      smsProtoWrap.className = "form-field";
+      smsProtoWrap.style.marginTop = "12px";
+      smsProtoWrap.innerHTML = `
+        <label for="voipSmsProtocolSelect">🟠 Kiểu liên kết mở khung nhắn tin SMS RingCentral:</label>
+        <select id="voipSmsProtocolSelect" class="filter-select" style="width:100%;max-width:100%;height:38px;">
+          <option value="rcapp_sms_new">🟠 RingCentral Desktop App chuẩn mới (rcapp://r/sms?type=new&amp;number=+1...)</option>
+          <option value="rcmobile_sms">📱 RingCentral Handler dự phòng (rcmobile://sms?number=+1...)</option>
+          <option value="rc_web">🌐 RingCentral Web trên trình duyệt (app.ringcentral.com — 100% không lỗi link)</option>
+          <option value="native_sms">💬 Giao thức SMS mặc định máy tính (sms:+1...)</option>
+        </select>
+        <small style="color:#64748B;font-size:12px;margin-top:4px;display:block;">Mẹo: Nếu App RingCentral trên máy bạn báo không mở được link, hãy thử chuyển sang <strong>rcmobile://</strong> hoặc <strong>RingCentral Web</strong>.</small>
+      `;
+      listEl.insertAdjacentElement("afterend", smsProtoWrap);
+    }
+    const smsProtoSel = document.getElementById("voipSmsProtocolSelect");
+    if (smsProtoSel) smsProtoSel.value = cfg.smsProtocol || "rcapp_sms_new";
 
     const chkCopy = document.getElementById("chkVoipAutoCopy");
     if (chkCopy) chkCopy.checked = Boolean(cfg.autoCopyPlus1);
@@ -1468,8 +1500,10 @@
         const prov = checked ? checked.value : "ringcentral_app";
         const chkCopy = document.getElementById("chkVoipAutoCopy");
         const customInput = document.getElementById("voipCustomUriInput");
+        const smsProtoSel = document.getElementById("voipSmsProtocolSelect");
         const saved = saveVoipSettings({
           provider: prov,
+          smsProtocol: (smsProtoSel && smsProtoSel.value) || "rcapp_sms_new",
           autoCopyPlus1: chkCopy ? chkCopy.checked : true,
           customUriTemplate: (customInput && customInput.value.trim()) || "callto:{e164}"
         });
@@ -1700,13 +1734,17 @@
     const btnLaunchSms = document.getElementById("btnLaunchNativeSms");
     if (btnLaunchSms) {
       btnLaunchSms.addEventListener("click", async (e) => {
-        if (!bridge || !smsModalState.leadId) return;
+        if (!bridge || !smsModalState.leadId) {
+          if (bridge && bridge.toast) bridge.toast("ℹ️ Hãy bấm mở Mẫu SMS từ 1 dòng khách hàng để điền sẵn SĐT gửi qua RingCentral.");
+          return;
+        }
         const lead = bridge.getLeadById(smsModalState.leadId);
         if (!lead) return;
         const ta = document.getElementById("smsPreviewTextarea");
         const text = (ta && ta.value || "").trim();
+        // Kích hoạt mở App RingCentral đồng bộ NGAY trong user gesture trước khi ghi log IndexedDB
+        launchRingCentralSmsDirect(lead, text, e);
         await recordSmsLogIfEnabled("Đã gửi SMS qua RingCentral");
-        await launchRingCentralSmsDirect(lead, text, e);
       });
     }
 
@@ -2124,6 +2162,7 @@
     buildVoipCallHref,
     buildVoipSmsHref,
     triggerVoipCall,
+    buildVoipSmsHref,
     launchRingCentralSmsDirect,
     openVoipModal,
     openQuickSmsModal,
