@@ -198,6 +198,7 @@
       "mailModalBackdrop", "mailSmtpStatusPill", "btnToggleSmtpSettings", "btnCloseMailModal",
       "mailCenterTabs", "mailComposePane", "mailMailboxPane", "mailboxFolderSummary", "btnRefreshMailbox", "mailboxItemsContainer",
       "mailLeadSearchInput", "mailLeadDropdown", "mailTemplatePills", "saleOption1Toolbar",
+      "onboardingLinkToolbar", "onboardingFormUrlInput", "btnSaveOnboardingLink", "btnTestOnboardingLink", "onboardingMailLangSelect", "onboardingLinkWarn",
       "mailSmtpSettingsBox", "smtpRelayUrlInput", "smtpUserOverrideInput", "smtpPassOverrideInput", "btnSaveSmtpSettings",
       "mailFromAddressText", "mailToInput", "btnToggleCcRow", "mailCcBccRow", "mailCcInput", "mailBccInput",
       "mailSubjectInput", "mailAttachmentsList", "mailExtraFileInput", "btnPickFromGalleryForMail", "btnAttachExtraFile", "btnJumpToInvoiceFromMail",
@@ -2000,6 +2001,128 @@
   // ==================== HOSTINGER MAIL ENGINE & AUTO-COMPOSED INVOICE EMAIL ====================
   const LS_MAIL_RELAY = "simplecrm_mail_relay_url_v1";
   const LS_MAIL_USER = "simplecrm_mail_user_v1";
+  const LS_ONBOARDING_FORM_URL = "simplecrm_onboarding_form_url_v1";
+  const LS_ONBOARDING_MAIL_LANG = "simplecrm_onboarding_mail_lang_v1";
+  const DEFAULT_ONBOARDING_FORM_URL = "https://sites.google.com/d/11Kza-gr3fvyuP4BcOPa7Cpz8lbV3gB8L/p/17CJVeIVOSAILdtusrlxkWlZKd2Igxb9S/edit";
+
+  function getOnboardingFormUrl() {
+    try {
+      const saved = (localStorage.getItem(LS_ONBOARDING_FORM_URL) || "").trim();
+      if (saved) return saved;
+    } catch (_) {}
+    return DEFAULT_ONBOARDING_FORM_URL;
+  }
+
+  function getOnboardingMailLang() {
+    try {
+      return localStorage.getItem(LS_ONBOARDING_MAIL_LANG) === "en_vi" ? "en_vi" : "en";
+    } catch (_) {
+      return "en";
+    }
+  }
+
+  // Link chế độ chỉnh sửa Google Sites (sites.google.com/d/.../edit) KHÔNG mở được với khách hàng
+  function isGoogleSitesEditorUrl(url) {
+    const u = String(url || "").trim();
+    return /sites\.google\.com\/d\//i.test(u) || /\/edit(?:[?#].*)?$/i.test(u);
+  }
+
+  function addUsBusinessDays(baseDate, days) {
+    const d = new Date(baseDate.getTime());
+    let added = 0;
+    while (added < days) {
+      d.setDate(d.getDate() + 1);
+      const wd = d.getDay();
+      if (wd !== 0 && wd !== 6) added++;
+    }
+    return d;
+  }
+
+  function buildOnboardingCtaButtonHtml(url, label) {
+    const safeUrl = escapeHtml(url);
+    return [
+      `<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:6px 0 4px;"><tr>`,
+      `<td style="border-radius:8px;background:#0F766E;">`,
+      `<a href="${safeUrl}" data-onboarding-link="1" target="_blank" rel="noopener" style="display:inline-block;padding:12px 26px;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:bold;color:#FFFFFF;text-decoration:none;border-radius:8px;">${escapeHtml(label)}</a>`,
+      `</td></tr></table>`
+    ].join("");
+  }
+
+  // Mẫu Email mời khách điền Hồ sơ Setup (Onboarding) — văn phong business chuẩn quốc tế
+  function buildOnboardingEmailTemplate(data) {
+    const d = data || {};
+    const salonClean = cleanDisplaySalonName(d.clientName || d.salonName);
+    const hasSalon = salonClean && salonClean !== "your salon";
+    const ownerRawName = String(d.clientAttn || d.ownerName || "").trim();
+    const rawGreeting = extractEnglishGreetingName(ownerRawName, salonClean);
+    const greetingName = (!ownerRawName && !hasSalon) || /your salon/i.test(rawGreeting) ? "Salon Owner" : rawGreeting;
+    const viGreeting = greetingName === "Salon Owner" ? "Anh/Chị Chủ tiệm" : `Anh/Chị ${greetingName}`;
+    const formUrl = getOnboardingFormUrl();
+    const safeUrl = escapeHtml(formUrl);
+    const pkgRaw = d.hasExplicitPackage === false ? "" : String(d.dealPackage || "").trim();
+    const pkgPhrase = pkgRaw ? `your <strong>${escapeHtml(pkgRaw)}</strong>` : "your service package";
+    const includesPos = /pos|combo|6\s*month|12\s*month|6 tháng|12 tháng/i.test(pkgRaw) || !pkgRaw;
+    const dueDate = addUsBusinessDays(new Date(), 3);
+    const dueEn = dueDate.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+    const dueVi = `${String(dueDate.getDate()).padStart(2, "0")}/${String(dueDate.getMonth() + 1).padStart(2, "0")}/${dueDate.getFullYear()}`;
+
+    const subject = hasSalon
+      ? `Welcome to Simple Marketing US – Please Complete Your Onboarding Form (${salonClean})`
+      : `Welcome to Simple Marketing US – Please Complete Your Onboarding Form`;
+
+    const en = [
+      `<div>Dear ${escapeHtml(greetingName)},</div>`,
+      `<div><br></div>`,
+      `<div>Welcome aboard, and thank you for choosing Simple Marketing US as your growth partner${hasSalon ? ` for <strong>${escapeHtml(salonClean)}</strong>` : ""}. We are delighted to begin work on ${pkgPhrase} and look forward to helping your salon attract more clients.</div>`,
+      `<div><br></div>`,
+      `<div>To ensure a smooth and timely launch, we kindly ask you to complete our short <strong>Salon Onboarding Form</strong>. It takes approximately 5–10 minutes and provides our setup team with everything required to configure your services accurately.</div>`,
+      `<div><br></div>`,
+      buildOnboardingCtaButtonHtml(formUrl, "Complete Onboarding Form →"),
+      `<div style="font-size:12px;color:#64748B;">If the button does not work, please copy and paste this link into your browser:<br><a href="${safeUrl}" data-onboarding-link="1" target="_blank" rel="noopener">${safeUrl}</a></div>`,
+      `<div><br></div>`,
+      `<div><strong>To help you complete the form quickly, please have the following ready:</strong></div>`,
+      `<div>• Business details: registered business name, address, phone number, and business hours</div>`,
+      `<div>• Current service menu and pricing (a clear photo or PDF is perfectly fine)</div>`,
+      `<div>• Salon logo, interior/exterior photos, and recent nail design photos</div>`,
+      `<div>• Google Business Profile access — we will request Manager access through Google; no password is ever required</div>`,
+      includesPos ? `<div>• Shipping address and on-site contact for POS equipment delivery (if your package includes a POS system)</div>` : "",
+      `<div><br></div>`,
+      `<div><strong>What happens next:</strong></div>`,
+      `<div>1. Our onboarding team reviews your submission within one (1) business day and confirms any missing details.</div>`,
+      `<div>2. Your dedicated Account Manager contacts you to confirm the launch plan and timeline.</div>`,
+      `<div>3. We begin setup and keep you informed of progress at every stage.</div>`,
+      `<div><br></div>`,
+      `<div>We kindly request that the form be submitted by <strong>${escapeHtml(dueEn)}</strong> so we can keep your launch on schedule.</div>`,
+      `<div><br></div>`,
+      `<div>All information you provide is kept strictly confidential and used solely for the delivery of your services. For your security, Simple Marketing US will never ask for your email, banking, or Google account passwords.</div>`,
+      `<div><br></div>`,
+      `<div>Should you have any questions or require assistance completing the form, simply reply to this email or call us at 713-972-6667. We are happy to help.</div>`,
+      `<div><br></div>`,
+      `<div>We look forward to a successful partnership.</div>`,
+      `<div><br></div>`
+    ];
+
+    const vi = getOnboardingMailLang() === "en_vi" ? [
+      `<div style="border-top:1px solid #E2E8F0;margin:14px 0 10px;"></div>`,
+      `<div style="font-size:12px;color:#0F766E;font-weight:bold;letter-spacing:.04em;">BẢN TIẾNG VIỆT</div>`,
+      `<div><br></div>`,
+      `<div>Kính gửi ${escapeHtml(viGreeting)},</div>`,
+      `<div><br></div>`,
+      `<div>Simple Marketing US xin cảm ơn Anh/Chị đã tin tưởng lựa chọn chúng tôi đồng hành${hasSalon ? ` cùng <strong>${escapeHtml(salonClean)}</strong>` : ""}. Để việc triển khai ${pkgRaw ? `<strong>${escapeHtml(pkgRaw)}</strong>` : "gói dịch vụ"} diễn ra nhanh chóng và chính xác, kính mong Anh/Chị dành khoảng 5–10 phút điền <strong>Phiếu Thông Tin Setup Tiệm</strong> tại đường link dưới đây:</div>`,
+      `<div><br></div>`,
+      buildOnboardingCtaButtonHtml(formUrl, "Điền Phiếu Thông Tin Setup →"),
+      `<div><br></div>`,
+      `<div>Anh/Chị vui lòng chuẩn bị sẵn: thông tin tiệm (tên, địa chỉ, số điện thoại, giờ mở cửa), bảng giá dịch vụ, logo và hình ảnh tiệm${includesPos ? ", địa chỉ nhận máy POS (nếu gói có kèm máy)" : ""}. Với Google Maps, chúng tôi sẽ gửi yêu cầu cấp quyền Quản lý qua Google — <strong>tuyệt đối không cần cung cấp mật khẩu</strong>.</div>`,
+      `<div><br></div>`,
+      `<div>Kính mong Anh/Chị hoàn tất trước ngày <strong>${escapeHtml(dueVi)}</strong> để đảm bảo tiến độ triển khai. Nếu cần hỗ trợ, Anh/Chị chỉ cần trả lời email này hoặc gọi 713-972-6667.</div>`,
+      `<div><br></div>`,
+      `<div>Trân trọng cảm ơn Anh/Chị.</div>`,
+      `<div><br></div>`
+    ] : [];
+
+    const html = en.concat(vi).filter(Boolean).join("") + buildCompanySignatureHtml();
+    return { subject, html };
+  }
 
   function extractEnglishGreetingName(ownerRaw, salonRaw) {
     const owner = (ownerRaw || "").trim();
@@ -2137,6 +2260,9 @@
   function buildCrmEmailTemplateByKind(kind, data) {
     if (kind === "invoice") {
       return buildAutoInvoiceEmailTemplate(data);
+    }
+    if (kind === "onboarding") {
+      return buildOnboardingEmailTemplate(data);
     }
     const d = data || {};
     const salonClean = cleanDisplaySalonName(d.clientName || d.salonName);
@@ -2325,6 +2451,7 @@
         clientAttn: lead.ownerName || "",
         clientEmail: lead.email || "",
         dealPackage: lead.dealPackage || "Nail Salon Solution - 6 Months Package",
+        hasExplicitPackage: Boolean(String(lead.dealPackage || "").trim()),
         dealValue: lead.dealValue > 0 ? lead.dealValue : 749,
         items: lead.dealPackage
           ? [{ title: lead.dealPackage, description: "", qty: 1, rate: lead.dealValue || 749 }]
@@ -2351,9 +2478,44 @@
     if (el.saleOption1Toolbar) {
       el.saleOption1Toolbar.hidden = state.mailActiveTemplate !== "invoice";
     }
+    if (el.onboardingLinkToolbar) {
+      el.onboardingLinkToolbar.hidden = state.mailActiveTemplate !== "onboarding";
+      if (state.mailActiveTemplate === "onboarding") {
+        if (el.onboardingFormUrlInput) el.onboardingFormUrlInput.value = getOnboardingFormUrl();
+        if (el.onboardingMailLangSelect) el.onboardingMailLangSelect.value = getOnboardingMailLang();
+        refreshOnboardingLinkWarning();
+      }
+    }
     const composed = buildCrmEmailTemplateByKind(state.mailActiveTemplate, getCurrentMailTemplateData());
     el.mailSubjectInput.value = composed.subject;
     el.mailEditorContent.innerHTML = composed.html;
+  }
+
+  function refreshOnboardingLinkWarning() {
+    if (!el.onboardingLinkWarn) return;
+    const val = el.onboardingFormUrlInput ? el.onboardingFormUrlInput.value : getOnboardingFormUrl();
+    el.onboardingLinkWarn.hidden = !isGoogleSitesEditorUrl(val);
+  }
+
+  function saveOnboardingLinkFromToolbar() {
+    const raw = (el.onboardingFormUrlInput && el.onboardingFormUrlInput.value || "").trim();
+    if (!/^https?:\/\//i.test(raw)) {
+      showSimpleToast("⚠️ Link Form Setup phải bắt đầu bằng https://");
+      return;
+    }
+    try { localStorage.setItem(LS_ONBOARDING_FORM_URL, raw); } catch (_) {}
+    // Cập nhật link ngay trong thư đang soạn mà không làm mất nội dung Sale đã chỉnh sửa
+    if (el.mailEditorContent) {
+      el.mailEditorContent.querySelectorAll("a[data-onboarding-link]").forEach((a) => {
+        const isPlainUrlText = /^https?:\/\//i.test((a.textContent || "").trim());
+        a.setAttribute("href", raw);
+        if (isPlainUrlText) a.textContent = raw;
+      });
+    }
+    refreshOnboardingLinkWarning();
+    showSimpleToast(isGoogleSitesEditorUrl(raw)
+      ? "💾 Đã lưu — Lưu ý: đây vẫn là link chế độ chỉnh sửa, khách sẽ không mở được!"
+      : "💾 Đã lưu link Form Setup mặc định & cập nhật vào thư!");
   }
 
   async function switchMailCenterMode(mode) {
@@ -2499,8 +2661,9 @@
       });
     }
 
+    const wonAndPaid = lead && lead.status === "won" && /đã thanh toán|paid/i.test(String(lead.paymentStatus || ""));
     const defaultTpl = o.template
-      || (o.invoicePayload ? "invoice" : (lead && lead.status === "won" ? "invoice" : (lead ? "intro" : "invoice")));
+      || (o.invoicePayload ? "invoice" : (wonAndPaid ? "onboarding" : (lead && lead.status === "won" ? "invoice" : (lead ? "intro" : "invoice"))));
 
     await switchMailCenterMode(o.mode || "compose");
     applyMailTemplateSelection(defaultTpl);
@@ -4892,6 +5055,31 @@
 
     if (el.btnInsertPayLink) {
       el.btnInsertPayLink.addEventListener("click", insertPaymentLinkIntoOption1);
+    }
+    if (el.btnSaveOnboardingLink) {
+      el.btnSaveOnboardingLink.addEventListener("click", saveOnboardingLinkFromToolbar);
+    }
+    if (el.onboardingFormUrlInput) {
+      el.onboardingFormUrlInput.addEventListener("input", refreshOnboardingLinkWarning);
+      el.onboardingFormUrlInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          saveOnboardingLinkFromToolbar();
+        }
+      });
+    }
+    if (el.btnTestOnboardingLink) {
+      el.btnTestOnboardingLink.addEventListener("click", () => {
+        const u = (el.onboardingFormUrlInput && el.onboardingFormUrlInput.value || "").trim() || getOnboardingFormUrl();
+        window.open(u, "_blank", "noopener");
+      });
+    }
+    if (el.onboardingMailLangSelect) {
+      el.onboardingMailLangSelect.addEventListener("change", () => {
+        try { localStorage.setItem(LS_ONBOARDING_MAIL_LANG, el.onboardingMailLangSelect.value === "en_vi" ? "en_vi" : "en"); } catch (_) {}
+        applyMailTemplateSelection("onboarding");
+        showSimpleToast(el.onboardingMailLangSelect.value === "en_vi" ? "🇻🇳 Đã thêm bản tiếng Việt bên dưới thư" : "🇺🇸 Thư chỉ dùng tiếng Anh");
+      });
     }
     if (el.btnInsertQrImage && el.saleQrFileInput) {
       el.btnInsertQrImage.addEventListener("click", () => el.saleQrFileInput.click());

@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=20270101clean1" />
+  <link rel="stylesheet" href="css/styles.css?v=20270101onb1" />
 </head>
 <body>
   <!-- Màn hình khởi tạo IndexedDB lần đầu -->
@@ -1496,6 +1496,7 @@
             <button type="button" class="mail-tpl-btn active" data-mtpl="invoice" title="Mẫu gửi kèm Invoice chuẩn 2 ảnh mẫu (để trống Link & QR ở Option 1)">🧾 Gửi Invoice</button>
             <button type="button" class="mail-tpl-btn" data-mtpl="intro" title="Mẫu gửi giới thiệu dịch vụ & bảng giá sau cuộc gọi Cold Call">💌 Giới thiệu &amp; Bảng giá</button>
             <button type="button" class="mail-tpl-btn" data-mtpl="followup" title="Mẫu chăm sóc & nhắc nhẹ khách phản hồi báo giá / hóa đơn">🔥 Follow-up</button>
+            <button type="button" class="mail-tpl-btn" data-mtpl="onboarding" title="Mẫu chào mừng khách mới & gửi link Form điền thông tin Setup tiệm (sau khi chốt / đã thanh toán)">📋 Form Setup</button>
             <button type="button" class="mail-tpl-btn" data-mtpl="blank" title="Soạn thư mới tự do có gắn sẵn chữ ký Simple Marketing US">✍️ Soạn tự do</button>
           </div>
         </div>
@@ -1556,6 +1557,26 @@
             <button type="button" class="btn btn-soft-blue btn-xs" id="btnInsertPayLink">🔗 Chèn Link vào Option 1</button>
             <input type="file" id="saleQrFileInput" accept="image/*" hidden />
             <button type="button" class="btn btn-soft-emerald btn-xs" id="btnInsertQrImage">📷 Chèn Ảnh Mã QR</button>
+          </div>
+        </div>
+
+        <!-- THANH CẤU HÌNH LINK FORM SETUP (chỉ hiện khi chọn mẫu 📋 Form Setup) -->
+        <div class="sale-insert-toolbar onb-link-toolbar" id="onboardingLinkToolbar" hidden>
+          <div class="sale-insert-label">
+            <span>📋 <strong>Link Form điền thông tin Setup gửi khách:</strong></span>
+            <small>Link được gắn sẵn vào nút "Complete Onboarding Form" trong thư. Sửa link rồi bấm Lưu để dùng mặc định cho các lần sau.</small>
+          </div>
+          <div class="sale-insert-controls">
+            <input type="url" id="onboardingFormUrlInput" placeholder="https://sites.google.com/view/..." />
+            <button type="button" class="btn btn-soft-blue btn-xs" id="btnSaveOnboardingLink">💾 Lưu & cập nhật vào thư</button>
+            <button type="button" class="btn btn-ghost btn-xs" id="btnTestOnboardingLink" title="Mở thử link trong tab mới">↗ Mở thử</button>
+            <select id="onboardingMailLangSelect" class="onb-lang-select" title="Ngôn ngữ nội dung thư">
+              <option value="en">🇺🇸 English</option>
+              <option value="en_vi">🇺🇸 English + 🇻🇳 Tiếng Việt</option>
+            </select>
+          </div>
+          <div class="onb-link-warn" id="onboardingLinkWarn" hidden>
+            ⚠️ Đây là link <strong>chế độ chỉnh sửa</strong> của Google Sites (<code>/d/.../edit</code>) — khách hàng sẽ bị yêu cầu đăng nhập / xin quyền và không mở được. Hãy vào Google Sites bấm <strong>Xuất bản (Publish)</strong>, copy link dạng <code>https://sites.google.com/view/...</code> rồi dán vào ô trên.
           </div>
         </div>
 
@@ -2365,6 +2386,6 @@
   <script src="js/zip-map-finder.js?v=20270101clean1"></script>
   <script src="js/enterprise-suite.js?v=20270101clean1"></script>
   <script src="js/growth-engine.js?v=20270101clean1"></script>
-  <script src="js/app.js?v=20270101clean1"></script>
+  <script src="js/app.js?v=20270101onb2"></script>
 </body>
 </html>
