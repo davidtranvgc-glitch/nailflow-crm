@@ -1689,6 +1689,172 @@ try {
                 continue
             }
 
+            if (($PathOnly -eq "/api/web-grounding" -or $PathOnly -eq "/api/ai-competitor-audit") -and $Method -eq "POST") {
+                try {
+                    $Payload = $null
+                    if ($ContentLen -gt 0 -and ($FullReq.Length -ge ($HdrEnd + $ContentLen))) {
+                        $BodyBytes = New-Object byte[] $ContentLen
+                        [System.Array]::Copy($FullReq, $HdrEnd, $BodyBytes, 0, $ContentLen)
+                        $Payload = $JsonSer.DeserializeObject([System.Text.Encoding]::UTF8.GetString($BodyBytes))
+                    }
+                    $salonName = if ($null -ne $Payload -and $Payload.ContainsKey("salonName")) { ([string]$Payload["salonName"]).Trim() } else { "" }
+                    $zipcode = if ($null -ne $Payload -and $Payload.ContainsKey("zipcode")) { (([string]$Payload["zipcode"]) -replace '\D','').Trim() } else { "" }
+                    if ($zipcode.Length -gt 5) { $zipcode = $zipcode.Substring(0, 5) }
+                    $cityState = if ($null -ne $Payload -and $Payload.ContainsKey("cityState")) { ([string]$Payload["cityState"]).Trim() } else { "" }
+                    $preferTier = if ($null -ne $Payload -and $Payload.ContainsKey("modelTier") -and $Payload["modelTier"]) { [string]$Payload["modelTier"] } else { "ultra_pro" }
+
+                    $loc = (($cityState + " " + $zipcode) -replace '\s+',' ').Trim()
+                    $ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+                    $queries = @(
+                        @{ tag = "HO SO & REVIEW TIEM MUC TIEU"; q = "`"$salonName`" $loc nail salon reviews rating address phone website" },
+                        @{ tag = "DOI CHIEU BIRDEYE / GOOGLE / YELP / CHAMBER"; q = "`"$salonName`" $zipcode birdeye OR chamberofcommerce OR bestprosintown OR yelp reviews rating" },
+                        @{ tag = "DOI THU TIEM NAIL CUNG ZIPCODE (RESULTS NEAR)"; q = $(if ($zipcode) { "nail salon near $zipcode reviews" } else { "best nail salons $loc reviews rating address" }) }
+                    )
+
+                    $evidenceBlocks = New-Object System.Collections.ArrayList
+                    $sourcesList = New-Object System.Collections.ArrayList
+                    $seenUrls = @{}
+
+                    foreach ($qObj in $queries) {
+                        $wRes = $null
+                        for ($att = 1; $att -le 2 -and $null -eq $wRes; $att++) {
+                            try {
+                                $sUrl = "https://search.yahoo.com/search?p=" + [uri]::EscapeDataString($qObj.q.Trim())
+                                $wRes = Invoke-WebRequest -Uri $sUrl -UserAgent $ua -UseBasicParsing -TimeoutSec 8
+                            } catch { Start-Sleep -Milliseconds 900 }
+                        }
+                        try {
+                            if ($null -ne $wRes -and $wRes.StatusCode -ge 200 -and $wRes.StatusCode -lt 400 -and $wRes.Content) {
+                                $rawHtml = [string]$wRes.Content
+                                $ruHits = [regex]::Matches($rawHtml, '/RU=(https?%3[aA]%2[fF]%2[fF][^/"''&]+)')
+                                foreach ($rm in $ruHits) {
+                                    $decU = [uri]::UnescapeDataString($rm.Groups[1].Value)
+                                    try {
+                                        $uHost = ([uri]$decU).Host.ToLowerInvariant()
+                                        if ($uHost -and $uHost -notmatch 'yahoo\.|bing\.|gemini\.' -and -not $seenUrls.ContainsKey($decU) -and $sourcesList.Count -lt 8) {
+                                            $seenUrls[$decU] = $true
+                                            [void]$sourcesList.Add(@{ title = ($uHost -replace '^www\.',''); url = $decU })
+                                        }
+                                    } catch {}
+                                }
+                                $cl = $rawHtml -replace '(?is)<script[\s\S]*?</script>',' ' -replace '(?is)<style[\s\S]*?</style>',' ' -replace '<[^>]+>',' '
+                                $cl = [System.Net.WebUtility]::HtmlDecode($cl)
+                                $cl = ($cl -replace '\s+',' ').Trim()
+                                $idxNear = $cl.IndexOf("Results near")
+                                $idxSr = $cl.IndexOf("Search Results")
+                                if ($qObj.tag -like "*RESULTS NEAR*" -and $idxNear -ge 0) { $cl = $cl.Substring($idxNear) }
+                                elseif ($idxSr -gt 0) { $cl = $cl.Substring($idxSr) }
+                                elseif ($idxNear -gt 0) { $cl = $cl.Substring($idxNear) }
+                                elseif ($cl.Length -gt 750) { $cl = $cl.Substring(700) }
+                                if ($cl.Length -gt 3400) { $cl = $cl.Substring(0, 3400) }
+                                if ($cl.Length -gt 40) {
+                                    [void]$evidenceBlocks.Add("=== [" + $qObj.tag + "] ===`n" + $cl)
+                                }
+                            }
+                        } catch {}
+                    }
+
+                    $evidenceText = ($evidenceBlocks -join "`n`n").Trim()
+
+                    if ($PathOnly -eq "/api/web-grounding") {
+                        $Resp = [System.Text.Encoding]::UTF8.GetBytes((Convert-ToJsonSafe ([ordered]@{
+                            ok           = ($evidenceText.Length -gt 0)
+                            evidenceText = $evidenceText
+                            sources      = [object[]]$sourcesList.ToArray()
+                        })))
+                        Send-Response -Stream $Stream -Code 200 -Text "OK" -Type "application/json; charset=utf-8" -Bytes $Resp
+                        continue
+                    }
+
+                    # /api/ai-competitor-audit -> Gọi Gemini Ultra/Pro trước + Live Web Evidence chống ảo giác 100%
+                    $savedKey = ""
+                    if (Test-Path $AiConfigFile -PathType Leaf) {
+                        try {
+                            $ac = $JsonSer.DeserializeObject([System.IO.File]::ReadAllText($AiConfigFile, [System.Text.Encoding]::UTF8))
+                            if ($null -ne $ac -and $ac.ContainsKey("apiKey") -and $ac["apiKey"]) { $savedKey = [string]$ac["apiKey"] }
+                        } catch {}
+                    }
+                    $useKey = if ($null -ne $Payload -and $Payload.ContainsKey("apiKey") -and ([string]$Payload["apiKey"]).Trim().Length -gt 0) { ([string]$Payload["apiKey"]).Trim() } else { $savedKey }
+                    if ([string]::IsNullOrWhiteSpace($useKey)) {
+                        $Resp = [System.Text.Encoding]::UTF8.GetBytes((Convert-ToJsonSafe @{ ok = $false; noKey = $true }))
+                        Send-Response -Stream $Stream -Code 200 -Text "OK" -Type "application/json; charset=utf-8" -Bytes $Resp
+                        continue
+                    }
+
+                    $customPrompt = if ($null -ne $Payload -and $Payload.ContainsKey("prompt") -and $Payload["prompt"]) { [string]$Payload["prompt"] } else { "" }
+                    $fullPrompt = $customPrompt + "`n`nQUY TAC CHONG SAI SO LIEU TUYET DOI:`n1. CHI su dung dung dia chi (kem dung Suite/Unit), so dien thoai, diem sao, so luong review va ten cac tiem doi thu CO THAT trong du lieu tra cuu truc tuyen duoi day.`n2. Khi tiem co nhieu nguon review (Google/ChamberOfCommerce/BestPros, Birdeye, Yelp), uu tien lay con so Google Reviews / Birdeye chinh xac cua dung dia chi do (KHONG nham sang chi nhanh thanh pho khac!) va ghi ro chi tiet cac nguon vao truong data_source_note.`n3. Danh sach competitors BAT BUOC lay tu khoi [DOI THU TIEM NAIL CUNG ZIPCODE (RESULTS NEAR)] (dung ten, sao, so review, dia chi that), uu tien tiem co dia chi cung Zipcode; KHONG dua chinh tiem muc tieu vao danh sach doi thu.`n4. TUYET DOI KHONG tu bia hay doan mo so lieu tu tri nho cu.`n`nDU LIEU WEB & DANH BA THUC TE VUA QUET TRUC TUYEN:`n" + $evidenceText
+
+                    $modelsOrder = if ($preferTier -eq "flash_fast") {
+                        @("gemini-3-flash-preview", "gemini-2.5-flash", "gemini-3.5-flash-lite", "gemini-3.1-pro-preview", "gemini-2.5-pro")
+                    } else {
+                        @("gemini-3.1-pro-preview", "gemini-pro-latest", "gemini-2.5-pro", "gemini-3-flash-preview", "gemini-2.5-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite")
+                    }
+
+                    $rawText = ""
+                    $usedModel = ""
+                    $usedNativeSearch = $false
+
+                    # Thử native google_search trên Pro/Ultra trước (nếu Key bật Billing Tier 1)
+                    foreach ($mCand in ($modelsOrder | Select-Object -First 3)) {
+                        try {
+                            $gUri = "https://generativelanguage.googleapis.com/v1beta/models/${mCand}:generateContent?key=" + [uri]::EscapeDataString($useKey)
+                            $gBody = [ordered]@{
+                                contents         = @( @{ role = "user"; parts = @( @{ text = $fullPrompt } ) } )
+                                tools            = @( @{ google_search = @{} } )
+                                generationConfig = @{ temperature = 0.05; maxOutputTokens = 4096 }
+                            }
+                            $gRes = Invoke-RestMethod -Uri $gUri -Method POST -ContentType "application/json; charset=utf-8" -Body ([System.Text.Encoding]::UTF8.GetBytes((Convert-ToJsonSafe $gBody))) -TimeoutSec 30
+                            if ($null -ne $gRes -and $gRes.candidates -and $gRes.candidates.Count -gt 0) {
+                                $rawText = (($gRes.candidates[0].content.parts | Where-Object { -not $_.thought } | ForEach-Object { $_.text }) -join "").Trim()
+                                if ($gRes.candidates[0].groundingMetadata -and $gRes.candidates[0].groundingMetadata.groundingChunks) {
+                                    foreach ($gc in $gRes.candidates[0].groundingMetadata.groundingChunks) {
+                                        if ($gc.web -and $gc.web.uri -and -not $seenUrls.ContainsKey([string]$gc.web.uri)) {
+                                            $seenUrls[[string]$gc.web.uri] = $true
+                                            $sourcesList.Insert(0, @{ title = [string]$gc.web.title; url = [string]$gc.web.uri })
+                                            $usedNativeSearch = $true
+                                        }
+                                    }
+                                }
+                                if ($rawText) { $usedModel = $mCand; break }
+                            }
+                        } catch {}
+                    }
+
+                    # Nếu Key Free Tier bị 429 ở native google_search -> phân tích trên dữ liệu Live Web Evidence thực tế vừa quét!
+                    if ([string]::IsNullOrWhiteSpace($rawText)) {
+                        foreach ($mCand in $modelsOrder) {
+                            try {
+                                $gUri = "https://generativelanguage.googleapis.com/v1beta/models/${mCand}:generateContent?key=" + [uri]::EscapeDataString($useKey)
+                                $gBody = [ordered]@{
+                                    contents         = @( @{ role = "user"; parts = @( @{ text = $fullPrompt } ) } )
+                                    generationConfig = @{ temperature = 0.05; maxOutputTokens = 4096 }
+                                }
+                                $gRes = Invoke-RestMethod -Uri $gUri -Method POST -ContentType "application/json; charset=utf-8" -Body ([System.Text.Encoding]::UTF8.GetBytes((Convert-ToJsonSafe $gBody))) -TimeoutSec 35
+                                if ($null -ne $gRes -and $gRes.candidates -and $gRes.candidates.Count -gt 0) {
+                                    $rawText = (($gRes.candidates[0].content.parts | Where-Object { -not $_.thought } | ForEach-Object { $_.text }) -join "").Trim()
+                                    if ($rawText) { $usedModel = $mCand; break }
+                                }
+                            } catch {}
+                        }
+                    }
+
+                    $Resp = [System.Text.Encoding]::UTF8.GetBytes((Convert-ToJsonSafe ([ordered]@{
+                        ok         = (-not [string]::IsNullOrWhiteSpace($rawText))
+                        rawJson    = $rawText
+                        modelUsed  = $usedModel
+                        grounded   = ($usedNativeSearch -or ($evidenceText.Length -gt 0))
+                        groundMode = if ($usedNativeSearch) { "google_search_native" } elseif ($evidenceText.Length -gt 0) { "live_web_verified" } else { "none" }
+                        sources    = [object[]]($sourcesList | Select-Object -First 6)
+                        evidenceText = $evidenceText
+                    })))
+                    Send-Response -Stream $Stream -Code 200 -Text "OK" -Type "application/json; charset=utf-8" -Bytes $Resp
+                } catch {
+                    $Resp = [System.Text.Encoding]::UTF8.GetBytes((Convert-ToJsonSafe @{ ok = $false; error = $_.Exception.Message }))
+                    Send-Response -Stream $Stream -Code 200 -Text "OK" -Type "application/json; charset=utf-8" -Bytes $Resp
+                }
+                continue
+            }
+
             if ($PathOnly -eq "/api/sale-sms-templates" -and ($Method -eq "GET" -or $Method -eq "POST")) {
                 try {
                     if ($Method -eq "POST" -and $ContentLen -gt 0 -and ($FullReq.Length -ge ($HdrEnd + $ContentLen))) {

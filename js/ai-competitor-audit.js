@@ -15,8 +15,14 @@
   const LS_KEY_MAIN = "simplecrm_ai_local_key_v1";
   const LS_KEY_ALT = "simplecrm_ai_api_key";
   const LS_BEST_MODEL = "simplecrm_ai_best_model_v1";
-  const LS_CACHE_MAP = "simplecrm_competitor_audit_cache_v1";
+  const LS_MODEL_TIER = "simplecrm_aisoi_model_tier_v1";
+  const LS_CACHE_MAP = "simplecrm_competitor_audit_cache_v2";
   const MAX_LOCAL_CACHE = 80;
+  const ULTRA_PRO_MODELS = [
+    "gemini-3.1-pro-preview",
+    "gemini-pro-latest",
+    "gemini-2.5-pro"
+  ];
   const DEFAULT_GEMINI_MODELS = [
     "gemini-3-flash-preview",
     "gemini-2.5-flash",
@@ -25,6 +31,18 @@
     "gemini-2.5-pro",
     "gemini-2.0-flash"
   ];
+
+  function getModelTier() {
+    try { return localStorage.getItem(LS_MODEL_TIER) === "flash_fast" ? "flash_fast" : "ultra_pro"; } catch (_) { return "ultra_pro"; }
+  }
+
+  function orderModelsByTier(list) {
+    const tier = getModelTier();
+    const uniq = [];
+    const base = tier === "ultra_pro" ? [...ULTRA_PRO_MODELS, ...list] : [...list, ...ULTRA_PRO_MODELS];
+    for (const m of base) if (m && !uniq.includes(m)) uniq.push(m);
+    return uniq;
+  }
 
   let discoveredModelsCache = { keyHash: "", models: [], at: 0 };
 
@@ -241,6 +259,7 @@
         has_website: hasWeb,
         website_status: String(ts.website_status || (hasWeb ? "Đã có website" : "Chưa có website rõ ràng")).trim(),
         website_url: String(ts.website_url || "").trim(),
+        data_source_note: String(ts.data_source_note || "").trim(),
         praise_summary: String(ts.praise_summary || "Chưa đủ dữ liệu review khen chi tiết.").trim(),
         complaint_summary: String(ts.complaint_summary || "Chưa ghi nhận phàn nàn nổi bật.").trim()
       },
@@ -257,6 +276,8 @@
       ],
       grounding_sources: Array.isArray(r.grounding_sources) ? r.grounding_sources.slice(0, 6) : [],
       _engine: String(r._engine || ""),
+      _groundMode: String(r._groundMode || ""),
+      _unverified: Boolean(r._unverified),
       _isFallback: Boolean(r._isFallback)
     };
   }
@@ -278,6 +299,7 @@ BẮT BUỘC trả về DUY NHẤT 1 khối JSON hợp lệ (KHÔNG thêm markdo
     "has_website": false,
     "website_status": "Có website đầy đủ / Website chưa tối ưu / Chưa tìm thấy website",
     "website_url": "URL website hoặc chuỗi rỗng",
+    "data_source_note": "Ghi rõ nguồn đối chiếu thực tế (VD: Google 4.2★ • 268 reviews | Birdeye 556 | Yelp 162)",
     "praise_summary": "Tóm tắt ngắn gọn 1-2 câu tiếng Việt các điểm khách khen nhiều nhất từ reviews",
     "complaint_summary": "Tóm tắt ngắn gọn 1-2 câu tiếng Việt các điểm khách phàn nàn nhiều nhất từ reviews"
   },
@@ -419,58 +441,189 @@ BẮT BUỘC trả về DUY NHẤT 1 khối JSON hợp lệ (KHÔNG thêm markdo
     return baseList;
   }
 
+  async function fetchLiveWebEvidence(salonName, zipcode, cityState) {
+    const url = isPhpMode()
+      ? "api.php?action=web_grounding"
+      : (isLocalPsMode() ? "/api/web-grounding" : "");
+    if (!url) return { evidenceText: "", sources: [] };
+    try {
+      const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), 30000) : null;
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ salonName, zipcode, cityState }),
+        signal: ctrl ? ctrl.signal : undefined
+      });
+      if (timer) clearTimeout(timer);
+      if (res.ok && (res.headers.get("content-type") || "").includes("json")) {
+        const d = await res.json();
+        if (d && d.ok && d.evidenceText) {
+          return { evidenceText: String(d.evidenceText), sources: Array.isArray(d.sources) ? d.sources : [] };
+        }
+      }
+    } catch (_) {}
+    return { evidenceText: "", sources: [] };
+  }
+
+  // Loại bỏ website / số điện thoại nếu KHÔNG xuất hiện trong dữ liệu Web thực tế đã quét (chống AI tự thêm)
+  function sanitizeAgainstEvidence(parsed, evidenceText) {
+    if (!parsed || typeof parsed !== "object" || !evidenceText) return parsed;
+    const ts = parsed.target_salon;
+    if (!ts || typeof ts !== "object") return parsed;
+    const evLower = String(evidenceText).toLowerCase();
+    const evDigits = String(evidenceText).replace(/\D/g, "");
+
+    if (ts.website_url) {
+      let host = "";
+      try { host = new URL(/^https?:\/\//i.test(ts.website_url) ? ts.website_url : `https://${ts.website_url}`).hostname.replace(/^www\./i, "").toLowerCase(); } catch (_) { host = ""; }
+      if (!host || !evLower.includes(host)) {
+        ts.website_url = "";
+        ts.has_website = false;
+        ts.website_status = "Chưa xác minh được website chính thức";
+      }
+    }
+    if (ts.phone) {
+      const pd = String(ts.phone).replace(/\D/g, "").slice(-10);
+      if (pd.length >= 7 && !evDigits.includes(pd.slice(-7))) {
+        ts.phone = "";
+      }
+    }
+    return parsed;
+  }
+
+  function buildStrictEvidencePrompt(basePrompt, evidenceText) {
+    return `${basePrompt}
+
+QUY TẮC CHỐNG SAI SỐ LIỆU TUYỆT ĐỐI:
+1. CHỈ sử dụng đúng địa chỉ (kèm đúng Suite/Unit), số điện thoại, điểm sao, số lượng review và tên các tiệm đối thủ CÓ THẬT trong DỮ LIỆU THỰC TẾ bên dưới.
+2. Nếu tiệm có nhiều nguồn review (Google / ChamberOfCommerce / BestPros / Birdeye / Yelp) thì lấy con số của đúng địa chỉ trong Zipcode (KHÔNG nhầm sang chi nhánh cùng tên ở thành phố khác) và ghi rõ từng nguồn vào data_source_note.
+3. Danh sách đối thủ phải là tiệm THẬT lấy từ khối [RESULTS NEAR] trong dữ liệu (đúng tên, sao, số review, địa chỉ), ưu tiên tiệm cùng Zipcode; không đưa chính tiệm mục tiêu vào danh sách đối thủ.
+4. TUYỆT ĐỐI KHÔNG bịa hoặc đoán con số từ trí nhớ. Chỉ số nào không có trong dữ liệu thì để 0 hoặc chuỗi rỗng.
+
+DỮ LIỆU WEB & DANH BẠ THỰC TẾ VỪA QUÉT TRỰC TUYẾN:
+${evidenceText}`;
+  }
+
+  async function callGeminiDirect(apiKey, modelName, promptText, useSearchTool) {
+    const reqBody = {
+      contents: [{ role: "user", parts: [{ text: promptText }] }],
+      generationConfig: { temperature: 0.05, maxOutputTokens: 4096 }
+    };
+    if (useSearchTool) reqBody.tools = [{ google_search: {} }];
+    const resp = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(reqBody) }
+    );
+    if (!resp.ok) return { ok: false, status: resp.status };
+    const dec = await resp.json();
+    const cand = dec && dec.candidates && dec.candidates[0];
+    const parts = cand && cand.content && cand.content.parts;
+    if (!Array.isArray(parts)) return { ok: false, status: 200 };
+    const rawText = parts.filter((p) => !p.thought).map((p) => p.text || "").join("");
+    const chunks = (cand.groundingMetadata && cand.groundingMetadata.groundingChunks) || [];
+    const sources = chunks
+      .filter((c) => c && c.web && c.web.uri)
+      .slice(0, 6)
+      .map((c) => ({ title: c.web.title || "Google Search", url: c.web.uri }));
+    return { ok: true, rawText, sources };
+  }
+
   async function runGeminiSearchGroundingAudit(salonName, zipcode, cityState) {
     const localKey = getStoredGeminiKey();
-    const prompt = buildAuditPrompt(salonName, zipcode, cityState);
+    const basePrompt = buildAuditPrompt(salonName, zipcode, cityState);
+    const tier = getModelTier();
 
-    // Tầng 1: Gọi trực tiếp Google Gemini REST API từ trình duyệt nếu đã nhập API Key (bật Search Grounding)
-    if (localKey) {
-      const models = await discoverWorkingGeminiModels(localKey);
-      const toolConfigs = [
-        [{ google_search: {} }],
-        [{ googleSearch: {} }],
-        null
-      ];
-      for (const mCand of models) {
-        let modelReturned404 = false;
-        for (const toolsArr of toolConfigs) {
-          if (modelReturned404) break;
-          try {
-            const reqBody = {
-              contents: [{ role: "user", parts: [{ text: prompt }] }],
-              generationConfig: { temperature: 0.2, maxOutputTokens: 4096 }
-            };
-            if (toolsArr) reqBody.tools = toolsArr;
+    // Tầng 1: Hostinger PHP — máy chủ tự quét Live Web Evidence + Gemini Ultra/Pro (ưu tiên) + native google_search
+    if (isPhpMode()) {
+      try {
+        const res = await fetch("api.php?action=ai_salon_competitor_audit", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ salonName, zipcode, cityState, apiKey: localKey, modelTier: tier })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.ok && data.audit) {
+            if (data.evidenceText) sanitizeAgainstEvidence(data.audit, data.evidenceText);
+            data.audit._groundMode = data.groundMode || "";
+            data.audit._engine = data.groundMode === "google_search_native"
+              ? `🌐 Google Search Grounding • ${data.modelUsed || "Gemini"}`
+              : `✅ Đối chiếu Web thực tế • ${data.modelUsed || "Gemini"}`;
+            if (data.modelUsed) saveBestModel(data.modelUsed);
+            return normalizeAuditPayload(data.audit, salonName, zipcode, cityState);
+          }
+        }
+      } catch (_) {}
+    }
 
-            const resp = await fetch(
-              `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(mCand)}:generateContent?key=${encodeURIComponent(localKey)}`,
-              {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(reqBody)
-              }
-            );
-            if (resp.status === 404) {
-              modelReturned404 = true;
-              continue;
+    // Tầng 2: Local server.ps1 — /api/ai-competitor-audit (Live Web Evidence + Gemini Ultra/Pro trên máy chủ)
+    if (isLocalPsMode()) {
+      try {
+        const r = await fetch("/api/ai-competitor-audit", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ salonName, zipcode, cityState, apiKey: localKey, modelTier: tier, prompt: basePrompt })
+        });
+        if (r.ok && (r.headers.get("content-type") || "").includes("json")) {
+          const d = await r.json();
+          if (d && d.ok && d.rawJson) {
+            const parsed = extractJsonSafe(d.rawJson);
+            if (parsed && (parsed.target_salon || parsed.competitors)) {
+              if (d.evidenceText && d.groundMode === "live_web_verified") sanitizeAgainstEvidence(parsed, d.evidenceText);
+              parsed.grounding_sources = Array.isArray(d.sources) ? d.sources : [];
+              parsed._groundMode = d.groundMode || "";
+              parsed._engine = d.groundMode === "google_search_native"
+                ? `🌐 Google Search Grounding • ${d.modelUsed || "Gemini"}`
+                : (d.groundMode === "live_web_verified"
+                  ? `✅ Đối chiếu Web thực tế • ${d.modelUsed || "Gemini"}`
+                  : `🤖 ${d.modelUsed || "Gemini"}`);
+              parsed._unverified = d.groundMode === "none";
+              if (d.modelUsed) saveBestModel(d.modelUsed);
+              return normalizeAuditPayload(parsed, salonName, zipcode, cityState);
             }
-            if (!resp.ok) continue;
-            const dec = await resp.json();
-            const cand = dec && dec.candidates && dec.candidates[0];
-            const parts = cand && cand.content && cand.content.parts;
-            if (!Array.isArray(parts)) continue;
-            const rawText = parts.filter((p) => !p.thought).map((p) => p.text || "").join("");
-            const parsed = extractJsonSafe(rawText);
+          }
+        }
+      } catch (_) {}
+    }
+
+    // Tầng 3: Gọi trực tiếp Gemini từ trình duyệt (khi mở CRM từ GitHub Pages / không có máy chủ)
+    if (localKey) {
+      const discovered = await discoverWorkingGeminiModels(localKey);
+      const models = orderModelsByTier(discovered).slice(0, 7);
+
+      // 3a. Native Google Search Grounding (chỉ hoạt động khi Key đã bật Billing / gói trả phí)
+      for (const mCand of models.slice(0, 4)) {
+        try {
+          const out = await callGeminiDirect(localKey, mCand, buildStrictEvidencePrompt(basePrompt, "(Dùng công cụ Google Search để lấy dữ liệu thực tế)"), true);
+          if (out.ok && out.sources.length > 0) {
+            const parsed = extractJsonSafe(out.rawText);
             if (parsed && typeof parsed === "object") {
               saveBestModel(mCand);
-              const chunks = (cand.groundingMetadata && cand.groundingMetadata.groundingChunks) || [];
-              parsed.grounding_sources = chunks
-                .filter((c) => c && c.web && c.web.uri)
-                .slice(0, 6)
-                .map((c) => ({ title: c.web.title || "Google Search", url: c.web.uri }));
-              parsed._engine = parsed.grounding_sources.length > 0
-                ? `🌐 Gemini Search Grounding (${mCand})`
-                : `🤖 Gemini AI (${mCand})`;
+              parsed.grounding_sources = out.sources;
+              parsed._groundMode = "google_search_native";
+              parsed._engine = `🌐 Google Search Grounding • ${mCand}`;
+              return normalizeAuditPayload(parsed, salonName, zipcode, cityState);
+            }
+          }
+        } catch (_) {}
+      }
+
+      // 3b. Có dữ liệu Live Web Evidence -> phân tích trên dữ liệu thật
+      const live = await fetchLiveWebEvidence(salonName, zipcode, cityState);
+      if (live.evidenceText) {
+        const strictPrompt = buildStrictEvidencePrompt(basePrompt, live.evidenceText);
+        for (const mCand of models) {
+          try {
+            const out = await callGeminiDirect(localKey, mCand, strictPrompt, false);
+            if (!out.ok) continue;
+            const parsed = extractJsonSafe(out.rawText);
+            if (parsed && typeof parsed === "object") {
+              saveBestModel(mCand);
+              sanitizeAgainstEvidence(parsed, live.evidenceText);
+              parsed.grounding_sources = live.sources;
+              parsed._groundMode = "live_web_verified";
+              parsed._engine = `✅ Đối chiếu Web thực tế • ${mCand}`;
               return normalizeAuditPayload(parsed, salonName, zipcode, cityState);
             }
           } catch (_) {}
@@ -478,51 +631,7 @@ BẮT BUỘC trả về DUY NHẤT 1 khối JSON hợp lệ (KHÔNG thêm markdo
       }
     }
 
-    // Tầng 2: Qua Hostinger PHP backend (api.php?action=ai_salon_competitor_audit)
-    if (isPhpMode()) {
-      try {
-        const res = await fetch("api.php?action=ai_salon_competitor_audit", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ salonName, zipcode, cityState, apiKey: localKey })
-        });
-        if (res.ok) {
-          const data = await res.json();
-          if (data && data.ok && data.audit) {
-            data.audit._engine = data.grounded
-              ? `🌐 Gemini Search Grounding (${data.modelUsed || "2.5-flash"})`
-              : `🤖 Gemini AI (${data.modelUsed || "2.5-flash"})`;
-            return normalizeAuditPayload(data.audit, salonName, zipcode, cityState);
-          }
-        }
-      } catch (_) {}
-    }
-
-    // Tầng 3: Qua Local server.ps1 (/api/ai-chat) nếu server có sẵn Gemini API Key
-    if (isLocalPsMode()) {
-      try {
-        const r = await fetch("/api/ai-chat", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            systemPrompt: "Bạn là chuyên gia phân tích đối thủ & Google Maps ngành tiệm Nail Mỹ. Chỉ trả về DUY NHẤT 1 JSON hợp lệ.",
-            messages: [{ role: "user", content: prompt }]
-          })
-        });
-        if (r.ok) {
-          const d = await r.json();
-          if (d && d.ok && d.reply) {
-            const parsed = extractJsonSafe(d.reply);
-            if (parsed && (parsed.target_salon || parsed.competitors)) {
-              parsed._engine = `🤖 Gemini AI (${d.modelUsed || "Local Server"})`;
-              return normalizeAuditPayload(parsed, salonName, zipcode, cityState);
-            }
-          }
-        }
-      } catch (_) {}
-    }
-
-    // Tầng 4: Zero-Key Smart Fallback (không bao giờ trắng trang hay treo UI)
+    // Tầng 4: Không lấy được dữ liệu thực tế -> KHÔNG để AI tự bịa số, hiển thị khung dự phòng có cảnh báo rõ ràng
     return buildZeroKeyFallbackAudit(salonName, zipcode, cityState);
   }
 
@@ -896,6 +1005,14 @@ BẮT BUỘC trả về DUY NHẤT 1 khối JSON hợp lệ (KHÔNG thêm markdo
           <input type="text" id="aisoiInputZip" maxlength="10" inputmode="numeric" placeholder="Zipcode 5 số (VD: 78738)" />
           <button type="submit" class="btn btn-primary-save btn-xs" id="btnAisoiRun">Phân tích khu vực</button>
         </form>
+        <div class="aisoi-tier-row">
+          <span>🧠 Động cơ AI:</span>
+          <select id="aisoiModelTierSelect" title="Chọn động cơ Gemini phân tích">
+            <option value="ultra_pro">💎 Gemini Ultra / Pro (Chính xác nhất)</option>
+            <option value="flash_fast">⚡ Gemini Flash (Nhanh)</option>
+          </select>
+          <small>Luôn đối chiếu dữ liệu Web thực tế trước khi phân tích — không bịa số liệu.</small>
+        </div>
 
         <div id="aisoiStatusStrip" class="aisoi-status-strip" hidden>
           <span id="aisoiCacheStatusText"></span>
@@ -918,6 +1035,15 @@ BẮT BUỘC trả về DUY NHẤT 1 khối JSON hợp lệ (KHÔNG thêm markdo
       </footer>
     `;
     document.body.appendChild(panel);
+
+    const tierSel = document.getElementById("aisoiModelTierSelect");
+    if (tierSel) {
+      tierSel.value = getModelTier();
+      tierSel.addEventListener("change", () => {
+        try { localStorage.setItem(LS_MODEL_TIER, tierSel.value); } catch (_) {}
+        if (ctx && ctx.toast) ctx.toast(tierSel.value === "ultra_pro" ? "💎 Đã chọn Gemini Ultra / Pro — bấm 🔄 Phân tích lại để áp dụng." : "⚡ Đã chọn Gemini Flash (Nhanh).");
+      });
+    }
 
     document.getElementById("btnCloseAiCompetitor").addEventListener("click", closeSlideOver);
     document.getElementById("btnAisoiOpenSettings").addEventListener("click", () => {
@@ -1012,8 +1138,8 @@ BẮT BUỘC trả về DUY NHẤT 1 khối JSON hợp lệ (KHÔNG thêm markdo
     body.innerHTML = `
       <div class="aisoi-loading-box">
         <div class="zip-skel-spinner"></div>
-        <strong>🌐 Gemini Search Grounding đang soi "${esc(salonName)}"${zipcode ? ` (ZIP ${esc(zipcode)})` : ""}...</strong>
-        <span>Đang tra cứu điểm sao, reviews, website và 3–5 tiệm Nail đối thủ nổi bật xung quanh.</span>
+        <strong>🔎 Đang quét dữ liệu Web thực tế & phân tích "${esc(salonName)}"${zipcode ? ` (ZIP ${esc(zipcode)})` : ""}...</strong>
+        <span>Bước 1: Đối chiếu Google / Birdeye / Yelp / Chamber → Bước 2: ${getModelTier() === "ultra_pro" ? "Gemini Ultra / Pro" : "Gemini Flash"} phân tích tiệm & 3–5 đối thủ thật (10–25 giây).</span>
       </div>
     `;
   }
@@ -1077,8 +1203,13 @@ BẮT BUỘC trả về DUY NHẤT 1 khối JSON hợp lệ (KHÔNG thêm markdo
     body.innerHTML = `
       ${audit._isFallback ? `
         <div class="aisoi-nokey-banner">
-          <strong>⚠️ Chưa kết nối Gemini API Key trực tuyến!</strong>
-          <span>Đang hiển thị khung đánh giá ước lượng theo khu vực Zipcode. Hãy bấm <em>"⚙️ Nhập Gemini API Key"</em> ở trên để AI tra cứu trực tiếp số sao, review &amp; đối thủ thật trên Google.</span>
+          <strong>⚠️ Chưa lấy được dữ liệu thực tế — đây là khung ước lượng, KHÔNG phải số liệu thật!</strong>
+          <span>Kiểm tra Gemini API Key trong <em>"⚙️ Cài đặt"</em> hoặc kết nối máy chủ (Hostinger / server cục bộ) rồi bấm <em>"🔄 Phân tích lại"</em>.</span>
+        </div>
+      ` : ""}
+      ${audit._unverified ? `
+        <div class="aisoi-nokey-banner">
+          <strong>⚠️ Chưa đối chiếu được nguồn Web — hãy kiểm tra lại số liệu trên Google Maps trước khi nói với khách.</strong>
         </div>
       ` : ""}
 
@@ -1099,6 +1230,7 @@ BẮT BUỘC trả về DUY NHẤT 1 khối JSON hợp lệ (KHÔNG thêm markdo
             ${webHtml}
           </div>
         </div>
+        ${ts.data_source_note ? `<div class="aisoi-source-note">📊 Nguồn đối chiếu: ${esc(ts.data_source_note)}</div>` : ""}
         <div class="aisoi-review-split">
           <div class="aisoi-rev-box is-praise">
             <strong>💚 Điểm khách khen (Reviews)</strong>
@@ -1223,6 +1355,12 @@ BẮT BUỘC trả về DUY NHẤT 1 khối JSON hợp lệ (KHÔNG thêm markdo
   }
 
   // ==================== 5. ACTIONS: RUN, CACHE, COPY SUMMARY TO CALL NOTE ====================
+  // Bản cache cũ (trước khi có cơ chế đối chiếu Web) có thể chứa số liệu AI tự đoán -> bỏ qua & phân tích lại
+  function isVerifiedAudit(a) {
+    if (!a || typeof a !== "object" || a._isFallback || a._unverified) return false;
+    return a._groundMode === "google_search_native" || a._groundMode === "live_web_verified";
+  }
+
   async function runAnalysis(salonName, zipcode, forceRefresh) {
     const mySeq = ++reqSeq;
     const cleanSalon = String(salonName || "").trim();
@@ -1232,17 +1370,17 @@ BẮT BUỘC trả về DUY NHẤT 1 khối JSON hợp lệ (KHÔNG thêm markdo
     const lead = activeLeadId && ctx && ctx.getLeadById ? ctx.getLeadById(activeLeadId) : null;
     const leadGeo = lead ? extractLeadSalonAndZip(lead) : { cityState: "" };
 
-    // Kiểm tra cache trước khi gọi API để tiết kiệm Quota tuyệt đối
+    // Kiểm tra cache trước khi gọi API để tiết kiệm Quota tuyệt đối (chỉ dùng cache đã được đối chiếu dữ liệu thực tế)
     if (!forceRefresh) {
-      if (lead && lead.aiSalonCompetitorAudit && normalizeCacheKey(lead.aiSalonCompetitorAudit.target_salon && lead.aiSalonCompetitorAudit.target_salon.name, lead.aiSalonCompetitorAudit.target_salon && lead.aiSalonCompetitorAudit.target_salon.zipcode) === normalizeCacheKey(cleanSalon, cleanZip)) {
+      if (lead && isVerifiedAudit(lead.aiSalonCompetitorAudit) && normalizeCacheKey(lead.aiSalonCompetitorAudit.target_salon && lead.aiSalonCompetitorAudit.target_salon.name, lead.aiSalonCompetitorAudit.target_salon && lead.aiSalonCompetitorAudit.target_salon.zipcode) === normalizeCacheKey(cleanSalon, cleanZip)) {
         renderAuditResult(lead.aiSalonCompetitorAudit, lead.aiAuditCachedAt || "", "lead_cache");
         return;
       }
       const localHit = findLocalCacheEntry(cleanSalon, cleanZip);
-      if (localHit && localHit.audit && !localHit.audit._isFallback) {
+      if (localHit && isVerifiedAudit(localHit.audit)) {
         renderAuditResult(localHit.audit, localHit.cachedAt, "local_cache");
         // Đồng bộ cache vào hồ sơ Lead nếu đang gắn Lead chưa có cache
-        if (lead && !lead.aiSalonCompetitorAudit && ctx && ctx.persistLead) {
+        if (lead && !isVerifiedAudit(lead.aiSalonCompetitorAudit) && ctx && ctx.persistLead) {
           lead.aiSalonCompetitorAudit = localHit.audit;
           lead.aiAuditCachedAt = localHit.cachedAt;
           if (!lead.salonName) lead.salonName = cleanSalon;
@@ -1264,12 +1402,12 @@ BẮT BUỘC trả về DUY NHẤT 1 khối JSON hợp lệ (KHÔNG thêm markdo
     if (mySeq !== reqSeq) return;
 
     const cachedAtIso = new Date().toISOString();
-    // Chỉ cache bền vững khi là kết quả thật từ AI (tránh cache đè dữ liệu fallback chưa có Key)
-    if (!result._isFallback) {
+    // Chỉ cache bền vững khi là kết quả đã đối chiếu dữ liệu thực tế (tránh lưu số liệu ước lượng)
+    if (isVerifiedAudit(result)) {
       writeLocalCacheEntry(cleanSalon, cleanZip, result, cachedAtIso);
     }
 
-    if (lead && ctx && ctx.persistLead) {
+    if (lead && ctx && ctx.persistLead && isVerifiedAudit(result)) {
       lead.aiSalonCompetitorAudit = result;
       lead.aiAuditCachedAt = cachedAtIso;
       if (!lead.salonName) lead.salonName = result.target_salon.name || cleanSalon;
@@ -1281,7 +1419,7 @@ BẮT BUỘC trả về DUY NHẤT 1 khối JSON hợp lệ (KHÔNG thêm markdo
     renderAuditResult(result, cachedAtIso, "live");
     if (ctx && ctx.toast) {
       ctx.toast(result._isFallback
-        ? "⚠️ Chưa có Gemini API Key — đã mở bản dự phòng khu vực."
+        ? "⚠️ Chưa lấy được dữ liệu thực tế — đang hiển thị khung ước lượng."
         : `✅ Đã phân tích xong "${result.target_salon.name}" & đối thủ cùng khu vực!`
       );
     }
@@ -1367,8 +1505,8 @@ BẮT BUỘC trả về DUY NHẤT 1 khối JSON hợp lệ (KHÔNG thêm markdo
 
     showSlideOver();
 
-    // 1. Nếu đã có Cache trong hồ sơ Lead & không ép làm mới -> mở 0ms tức thì!
-    if (lead && lead.aiSalonCompetitorAudit && !forceRefresh) {
+    // 1. Nếu đã có Cache đã đối chiếu dữ liệu thực tế trong hồ sơ Lead & không ép làm mới -> mở 0ms tức thì!
+    if (lead && isVerifiedAudit(lead.aiSalonCompetitorAudit) && !forceRefresh) {
       const cTs = lead.aiSalonCompetitorAudit.target_salon || {};
       if (!sInp.value && cTs.name) sInp.value = cTs.name;
       if (!zInp.value && cTs.zipcode) zInp.value = cTs.zipcode;

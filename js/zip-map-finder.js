@@ -563,17 +563,37 @@ Trả về DUY NHẤT 1 khối JSON hợp lệ (không thêm chữ thừa ngoài
       }
     }
 
-    // 3. Nếu chạy server.ps1 cục bộ có lưu Gemini key -> thử gọi /api/ai-chat để tận dụng Gemini AI!
+    // 3. Nếu chạy server.ps1 cục bộ -> quét dữ liệu Web thực tế trước, rồi mới cho Gemini phân tích (không để AI đoán số liệu)
     if (isLocalPsServerMode()) {
       try {
+        let evidenceText = "";
+        let evSources = [];
+        try {
+          const evRes = await fetch("/api/web-grounding", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ salonName: params.salonName, zipcode: params.zip, cityState: [params.city, params.stateCode].filter(Boolean).join(", ") })
+          });
+          if (evRes.ok && (evRes.headers.get("content-type") || "").includes("json")) {
+            const evD = await evRes.json();
+            if (evD && evD.ok && evD.evidenceText) {
+              evidenceText = String(evD.evidenceText);
+              evSources = Array.isArray(evD.sources) ? evD.sources.slice(0, 5) : [];
+            }
+          }
+        } catch (_) {}
+        if (!evidenceText && !params.rawReviewsText && !params.rating) return null;
+
         const prompt = `Phân tích nhanh tiệm Nail tại Mỹ: "${params.salonName}" tại ${locStr || params.query}.${params.rating ? ` Điểm: ${params.rating}★.` : ""}${params.reviewCount ? ` Reviews: ${params.reviewCount}.` : ""}${params.rawReviewsText ? `\nReviews:\n${params.rawReviewsText.slice(0, 12000)}` : ""}
+QUY TẮC: CHỈ dùng đúng địa chỉ, số điện thoại, điểm sao, số review, website có trong DỮ LIỆU THỰC TẾ bên dưới (đúng chi nhánh trong Zipcode, không nhầm sang thành phố khác). Không bịa số; thiếu thì để 0 hoặc chuỗi rỗng.
+${evidenceText ? `DỮ LIỆU WEB THỰC TẾ VỪA QUÉT:\n${evidenceText}\n` : ""}
 Lưu ý recommendedPackage BẮT BUỘC chọn 1 trong 6 gói thật của Simple Marketing US: 50 Google Reviews ($149), 100 Google Reviews ($279), Marketing 3 Tháng ($397), Website & Local SEO ($499), Combo 6 Tháng + Ello POS ($749), VIP 12 Tháng + Ello POS ($1,399).
-Trả về DUY NHẤT 1 JSON hợp lệ: {"foundOnline":false,"verifiedSalonName":"${params.salonName}","address":"${locStr}","phone":"","websiteUrl":"","hasWebsite":${Boolean(params.hasWebsite)},"rating":${Number(params.rating) || 0},"reviewCount":${Number(params.reviewCount) || 0},"competitorAvgReviews":${STATE_COMP_BENCHMARK[params.stateCode] || 190},"priceLevel":"$$","healthScore":60,"missedClientsPerMonth":35,"opportunityLevel":"Cao ⭐","sentiment":{"positivePct":74,"neutralPct":12,"negativePct":14},"executiveSummaryVi":"","strengths":[{"title":"","evidence":""}],"weaknesses":[{"title":"","evidence":"","fixSuggestion":""}],"recommendedPackage":{"name":"Gói Marketing Tổng Thể 3 Tháng","priceUsd":397,"reason":""},"coldCallHookVi":"","smsPitchVi":""}`;
+Trả về DUY NHẤT 1 JSON hợp lệ: {"foundOnline":true,"verifiedSalonName":"","address":"","phone":"","websiteUrl":"","hasWebsite":false,"rating":0,"reviewCount":0,"competitorAvgReviews":${STATE_COMP_BENCHMARK[params.stateCode] || 190},"priceLevel":"$$","healthScore":60,"missedClientsPerMonth":35,"opportunityLevel":"Cao ⭐","sentiment":{"positivePct":74,"neutralPct":12,"negativePct":14},"executiveSummaryVi":"","strengths":[{"title":"","evidence":""}],"weaknesses":[{"title":"","evidence":"","fixSuggestion":""}],"recommendedPackage":{"name":"Gói Marketing Tổng Thể 3 Tháng","priceUsd":397,"reason":""},"coldCallHookVi":"","smsPitchVi":""}`;
         const r = await fetch("/api/ai-chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            systemPrompt: "Bạn là chuyên gia kiểm toán Google Maps cho tiệm Nail tại Mỹ. Chỉ trả về đúng 1 JSON hợp lệ, không giải thích ngoài JSON.",
+            systemPrompt: "Bạn là chuyên gia kiểm toán Google Maps cho tiệm Nail tại Mỹ. Chỉ dùng số liệu có trong dữ liệu được cung cấp. Chỉ trả về đúng 1 JSON hợp lệ.",
             messages: [{ role: "user", content: prompt }]
           })
         });
@@ -583,8 +603,10 @@ Trả về DUY NHẤT 1 JSON hợp lệ: {"foundOnline":false,"verifiedSalonName
             const parsed = extractJsonFromModelText(d.reply);
             if (parsed && parsed.executiveSummaryVi) {
               return Object.assign({}, parsed, {
-                sources: [],
-                engineLabel: `🤖 Gemini AI (${d.modelUsed || "Server"})`
+                sources: evSources,
+                engineLabel: evidenceText
+                  ? `✅ Đối chiếu Web thực tế • ${d.modelUsed || "Gemini"}`
+                  : `🤖 Gemini AI (${d.modelUsed || "Server"})`
               });
             }
           }
