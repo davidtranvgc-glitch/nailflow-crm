@@ -460,22 +460,25 @@
     const card = document.createElement("div");
     const isClick = kind === "click";
     const isReply = kind === "reply";
-    card.className = "push-alert-card " + (isReply ? "push-mail-reply" : "push-mail-hot");
+    const isProposal = kind === "proposal_accepted";
+    card.className = "push-alert-card " + (isProposal ? "push-proposal-won" : (isReply ? "push-mail-reply" : "push-mail-hot"));
 
-    const badgeTitle = isClick
-      ? "🔗🔥 KHÁCH VỪA NHẤP VÀO LINK TRONG EMAIL!"
-      : (isReply ? "📩🔥 KHÁCH HÀNG VỪA PHẢN HỒI EMAIL!" : "👁️🔥 KHÁCH VỪA MỞ EMAIL CỦA BẠN!");
+    const badgeTitle = isProposal
+      ? "🎉✍️ KHÁCH VỪA KÝ TAY CHỐT ĐƠN ONLINE!"
+      : (isClick
+        ? "🔗🔥 KHÁCH VỪA NHẤP VÀO LINK TRONG EMAIL!"
+        : (isReply ? "📩🔥 KHÁCH HÀNG VỪA PHẢN HỒI EMAIL!" : "👁️🔥 KHÁCH VỪA MỞ EMAIL CỦA BẠN!"));
     const salonTitle = (lead && (lead.salonName || lead._formattedPhone)) || toEmail || "Khách hàng";
     const phoneInfo = lead ? `${lead._formattedPhone || lead.phone}` : (toEmail ? toEmail : "");
 
     card.innerHTML = `
       <div class="push-alert-head">
-        <span class="push-alert-badge ${isReply ? "is-mail-reply" : "is-mail-hot"}">${esc(badgeTitle)}</span>
+        <span class="push-alert-badge ${isProposal ? "is-proposal-won" : (isReply ? "is-mail-reply" : "is-mail-hot")}">${esc(badgeTitle)}</span>
         <span class="push-alert-time">Vừa xong</span>
       </div>
       <div class="push-alert-salon">${esc(salonTitle)} ${phoneInfo && phoneInfo !== salonTitle ? `<span class="push-raw">(${esc(phoneInfo)})</span>` : ""}</div>
       <div class="push-alert-note">
-        <strong>Tiêu đề:</strong> ${esc(subject || "(Không tiêu đề)")}
+        <strong>${isProposal ? "Gói chốt:" : "Tiêu đề:"}</strong> ${esc(subject || "(Không tiêu đề)")}
         ${detailText ? `<br/>${esc(detailText)}` : ""}
         ${snippet ? `<div class="push-reply-snippet">“${esc(snippet)}”</div>` : ""}
       </div>
@@ -483,9 +486,9 @@
         ${isReply ? `<button type="button" class="btn-push-reply-now" data-mhot-act="reply_now" data-lead-id="${esc(lead ? lead.id : "")}" data-reply-email="${esc(toEmail || (lead && lead.email) || "")}" data-reply-subj="${esc(subject || "")}" data-reply-key="${esc(replyKey || "")}">✉️ Trả lời ngay</button>` : ""}
         ${isReply ? `<button type="button" class="btn-push-inbox" data-mhot-act="open_inbox" data-reply-key="${esc(replyKey || "")}">📥 Hộp thư</button>` : ""}
         ${lead ? `<button type="button" class="btn-push-call" data-mhot-act="call" data-lead-id="${esc(lead.id)}" data-reply-key="${esc(replyKey || "")}">🟠📞 Gọi RC</button>` : ""}
-        ${lead && !isReply ? `<button type="button" class="btn-push-rcsms" data-mhot-act="rcsms" data-lead-id="${esc(lead.id)}">🟠💬 Nhắn RC</button>` : ""}
+        ${lead && !isReply && !isProposal ? `<button type="button" class="btn-push-rcsms" data-mhot-act="rcsms" data-lead-id="${esc(lead.id)}">🟠💬 Nhắn RC</button>` : ""}
         ${lead ? `<button type="button" class="btn-push-snooze" data-mhot-act="open" data-lead-id="${esc(lead.id)}" data-reply-key="${esc(replyKey || "")}">📝 Hồ sơ</button>` : ""}
-        <button type="button" class="btn-push-dismiss" data-mhot-act="dismiss" data-reply-key="${esc(replyKey || "")}" title="Đánh dấu đã xem">${isReply ? "✓ Đã xem" : "✕"}</button>
+        <button type="button" class="btn-push-dismiss" data-mhot-act="dismiss" data-reply-key="${esc(replyKey || "")}" title="Đánh dấu đã xem">${isReply || isProposal ? "✓ Đã xem" : "✕"}</button>
       </div>
     `;
 
@@ -521,8 +524,8 @@
     });
 
     stack.prepend(card);
-    // Phản hồi Email của khách hàng GIỮ GHIM trên màn hình cho tới khi Sale bấm xem/trả lời (chỉ tự ẩn sau 35s với thông báo mở thư/click)
-    if (!isReply) {
+    // Phản hồi Email & Khách ký chốt Báo giá GIỮ GHIM trên màn hình cho tới khi Sale bấm xem/trả lời
+    if (!isReply && !isProposal) {
       setTimeout(() => {
         if (card.parentNode) card.remove();
       }, 35000);
@@ -627,6 +630,27 @@
 
       for (const ev of freshEvents) {
         const lead = findLeadByIdOrEmail(ev.leadId, ev.from || ev.to);
+        if (ev.type === "proposal_accepted") {
+          playCustomerReplyChime();
+          const salonLbl = ev.salonName || (lead && (lead.salonName || lead._formattedPhone)) || "Tiệm Nail";
+          showInstantEmailSignalCard({
+            lead,
+            kind: "proposal_accepted",
+            subject: ev.subject || `${ev.packageName || "Gói dịch vụ"} ($${Number(ev.dealValue || 0).toLocaleString("en-US")})`,
+            toEmail: ev.signerName ? `Người ký: ${ev.signerName}` : salonLbl,
+            detailText: `💰 Giá trị $${Number(ev.dealValue || 0).toLocaleString("en-US")} • Đã tự động chuyển sang Closed Won & bàn giao CRM Vận Hành (/crm/ops)!`
+          });
+          fireDesktopAlert(
+            `🎉 ${salonLbl} vừa KÝ TAY CHỐT ĐƠN ONLINE!`,
+            `${ev.packageName || ""} ($${Number(ev.dealValue || 0).toLocaleString("en-US")}) — Tự đồng bộ Sale + Ops!`,
+            lead ? lead.id : "",
+            { tag: `simplecrm_prop_${ev.rev}`, requireInteraction: true }
+          );
+          if (window.NailCRMDB && typeof window.NailCRMDB.syncNow === "function") {
+            try { await window.NailCRMDB.syncNow(); } catch (_) {}
+          }
+          continue;
+        }
         if (ev.type === "reply") {
           await dispatchCustomerReplyPush({
             lead,

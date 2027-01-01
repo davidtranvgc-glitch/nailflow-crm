@@ -163,6 +163,7 @@
     const exportBtn = document.getElementById("btnOpenExport");
     const resetBtn = document.getElementById("btnToolFactoryReset");
     const clearDemoBtn = document.getElementById("btnToolClearDemo");
+    const execForecastBtn = document.getElementById("btnOpenExecForecastSidebar");
     const commEditLink = document.querySelector(".kpi-comm-edit-link");
     const commCard = document.getElementById("kpiCommissionCard");
 
@@ -183,6 +184,7 @@
     lockEl(exportBtn, "🔒 Chỉ tài khoản Admin mới được phép Export danh sách SĐT khách hàng");
     lockEl(resetBtn, "🔒 Chỉ tài khoản Admin mới được phép Reset kho dữ liệu gốc");
     lockEl(clearDemoBtn, "🔒 Chỉ tài khoản Admin mới được phép dọn kho dữ liệu");
+    lockEl(execForecastBtn, "🔒 Trung tâm Dự báo Dòng tiền & Giờ vàng chỉ dành cho tài khoản Admin");
     if (commEditLink) {
       commEditLink.textContent = admin ? "✏️ Sửa tay →" : "🔒 Chỉ Admin";
       lockEl(commEditLink, "🔒 Chỉ Admin mới có quyền chỉnh sửa mức hoa hồng thủ công");
@@ -212,7 +214,7 @@
       (e) => {
         if (isAdmin()) return;
         const lockedTarget = e.target.closest(
-          "#btnOpenExport, #btnToolFactoryReset, #btnToolClearDemo, [data-restore-daily], [data-dl-daily], #btnSaveCommissionModal, #btnAddManualCommAdj, [data-del-comm-adj]"
+          "#btnOpenExport, #btnToolFactoryReset, #btnToolClearDemo, #btnOpenExecForecastSidebar, [data-restore-daily], [data-dl-daily], #btnSaveCommissionModal, #btnAddManualCommAdj, [data-del-comm-adj]"
         );
         if (lockedTarget) {
           e.preventDefault();
@@ -646,6 +648,8 @@
               <button type="button" class="pd-btn-sec" id="pdBtnCopyPhone">📋 Copy</button>
               <button type="button" class="pd-btn-sec" id="pdBtnSmsTemplate">💬 Mẫu SMS</button>
               <button type="button" class="pd-btn-sec is-rc" id="pdBtnRcSms">🟠 RC SMS</button>
+              <button type="button" class="pd-btn-sec" id="pdBtnAuditAi" title="Chẩn đoán Google Maps & AI đọc toàn bộ Reviews của tiệm">📊 Audit AI</button>
+              <button type="button" class="pd-btn-sec" id="pdBtnProposal" title="Tạo Link Báo Giá Ký Tay Online 1 chạm">✍️ Báo Giá</button>
             </div>
 
             <div class="pd-quick-edit-grid">
@@ -786,6 +790,24 @@
         window.SimpleCRMSalesPowerTools.launchRingCentralSmsDirect(lead, "", e);
       } else {
         window.location.assign(`rcapp://r/sms?type=new&number=+1${lead.phone}`);
+      }
+    });
+
+    document.getElementById("pdBtnAuditAi").addEventListener("click", () => {
+      const lead = getActivePdLead();
+      if (!lead) return;
+      cancelPdCountdown();
+      if (window.SimpleCRMGrowthEngine && window.SimpleCRMGrowthEngine.openAuditModal) {
+        window.SimpleCRMGrowthEngine.openAuditModal(lead.id);
+      }
+    });
+
+    document.getElementById("pdBtnProposal").addEventListener("click", () => {
+      const lead = getActivePdLead();
+      if (!lead) return;
+      cancelPdCountdown();
+      if (window.SimpleCRMGrowthEngine && window.SimpleCRMGrowthEngine.openProposalModal) {
+        window.SimpleCRMGrowthEngine.openProposalModal(lead.id);
       }
     });
 

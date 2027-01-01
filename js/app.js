@@ -3080,6 +3080,9 @@
       window.SimpleCRMSalesIntelHub.renderDrawerRiskAndEmailBanner(lead);
       window.SimpleCRMSalesIntelHub.renderDrawerWonCommissionLine(lead);
     }
+    if (window.SimpleCRMGrowthEngine) {
+      window.SimpleCRMGrowthEngine.renderDrawerGrowthSection(lead);
+    }
   }
 
   async function saveDrawerFieldAuto() {
@@ -6277,6 +6280,28 @@
             enrichLeadRuntime(lead);
             await window.NailCRMDB.putLead(lead);
             refreshDashboardAndTabs([lead.status, "raw", "callback", "warm", "hot", "lost", "follow"]);
+            if (state.activeTab !== "zipmap") applyFiltersAndRender();
+            if (state.activeDrawerLeadId === lead.id) renderDrawerContent();
+            if (window.SimpleCRMSlaEngine) {
+              window.SimpleCRMSlaEngine.onLeadsChanged();
+            }
+          }
+        });
+      }
+
+      // Khởi tạo Revenue Growth Engine (Audit Reviews AI + Mobile Proposal Ký Tay + Playbook 4 Bước + Dự Báo Dòng Tiền)
+      if (window.SimpleCRMGrowthEngine && typeof window.SimpleCRMGrowthEngine.init === "function") {
+        window.SimpleCRMGrowthEngine.init({
+          getAllLeads: () => state.allLeads,
+          getLeadById: (id) => state.leadMap.get(id) || null,
+          getActiveDrawerLeadId: () => state.activeDrawerLeadId,
+          copyText: (txt, btnEl) => copyTextWithFeedback(txt, btnEl),
+          toast: (msg) => showSimpleToast(msg),
+          persistLead: async (lead) => {
+            if (!lead) return;
+            enrichLeadRuntime(lead);
+            await window.NailCRMDB.putLead(lead);
+            refreshDashboardAndTabs([lead.status, "raw", "callback", "low", "warm", "hot", "won", "lost", "follow"]);
             if (state.activeTab !== "zipmap") applyFiltersAndRender();
             if (state.activeDrawerLeadId === lead.id) renderDrawerContent();
             if (window.SimpleCRMSlaEngine) {
