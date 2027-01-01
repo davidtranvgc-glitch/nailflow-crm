@@ -14275,6 +14275,118 @@ html, body {
 }
 .murb-meta small { color: #94A3B8; }
 
+/* ==========================================================================
+   COLLAPSIBLE ENTERPRISE SIDEBAR RAIL (218PX <-> 58PX FOR 13"-14" LAPTOPS)
+   & OUTGOING WEBHOOK SETTINGS PANEL
+   ========================================================================== */
+.left-task-sidebar {
+  transition: width 0.18s ease, flex-basis 0.18s ease, padding 0.18s ease !important;
+}
+.btn-sidebar-collapse {
+  color: var(--biz-muted) !important;
+  font-size: 12.2px !important;
+}
+.crm-workspace-shell.is-sidebar-collapsed .left-task-sidebar {
+  flex: 0 0 60px !important;
+  width: 60px !important;
+  padding: 10px 6px !important;
+}
+.crm-workspace-shell.is-sidebar-collapsed .sidebar-group-label {
+  display: none !important;
+}
+.crm-workspace-shell.is-sidebar-collapsed .left-task-sidebar .header-actions .btn {
+  justify-content: center !important;
+  padding: 8px 4px !important;
+  gap: 0 !important;
+  position: relative !important;
+}
+.crm-workspace-shell.is-sidebar-collapsed .left-task-sidebar .header-actions .btn > span:not(.sb-nav-ico):not(.gallery-count-pill):not(.mail-reply-unread-badge) {
+  display: none !important;
+}
+.crm-workspace-shell.is-sidebar-collapsed #btnOpenAddLead {
+  padding: 8px 0 !important;
+  font-size: 0 !important;
+}
+.crm-workspace-shell.is-sidebar-collapsed #btnOpenAddLead::after {
+  content: "＋";
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1;
+}
+.crm-workspace-shell.is-sidebar-collapsed .left-task-sidebar .header-actions .btn .gallery-count-pill,
+.crm-workspace-shell.is-sidebar-collapsed .left-task-sidebar .header-actions .btn .mail-reply-unread-badge {
+  position: absolute !important;
+  top: 1px !important;
+  right: 1px !important;
+  min-width: 16px !important;
+  height: 16px !important;
+  padding: 0 4px !important;
+  font-size: 10px !important;
+  margin-left: 0 !important;
+}
+
+.webhook-cfg-form {
+  margin-top: 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.wh-toggle-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.6px;
+  color: var(--biz-brand-dark);
+  cursor: pointer;
+}
+.wh-toggle-row input { accent-color: var(--biz-brand); width: 15px; height: 15px; }
+.wh-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.wh-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11.6px;
+  font-weight: 700;
+  color: var(--biz-muted);
+}
+.wh-grid input {
+  height: 33px;
+  padding: 0 9px;
+  border-radius: 7px;
+  border: 1px solid var(--biz-border-strong);
+  font-size: 12.2px;
+  background: #FFFFFF;
+  color: var(--biz-ink);
+}
+.wh-events-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 12.3px;
+  font-weight: 600;
+  color: var(--biz-ink-2);
+}
+.wh-events-row label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+.wh-events-row input { accent-color: var(--biz-brand); }
+.wh-actions-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.wh-status-hint {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--biz-brand);
+}
+@media (max-width: 760px) {
+  .wh-grid { grid-template-columns: 1fr; }
+}
+
 
 
 

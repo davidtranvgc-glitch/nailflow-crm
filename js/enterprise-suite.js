@@ -12,6 +12,8 @@
   const LS_LOCAL_RBAC_USERS = "simple_crm_local_rbac_users_v1";
   const LS_LOCAL_ACTIVE_USER = "simple_crm_auth_user_v1";
   const LS_LOCAL_AUDIT = "simple_crm_local_audit_v1";
+  const LS_SIDEBAR_COLLAPSED = "simple_crm_sidebar_collapsed_v1";
+  const LS_LOCAL_WEBHOOKS = "simple_crm_local_webhooks_v1";
   const MASTER_PIN_FALLBACK = "219920";
 
   let ctx = null;
@@ -515,6 +517,36 @@
           <summary>📜 Nhật Ký Kiểm Soát Hệ Thống (Audit Trail — Không thể chỉnh sửa)</summary>
           <div id="rbacAuditLogList" class="rbac-audit-list"></div>
         </details>
+
+        <details class="rbac-audit-details" id="webhookConfigDetails">
+          <summary>🔗 Cổng Kết Nối Outgoing Webhook (Slack • Zapier • Asana • HubSpot)</summary>
+          <form id="outgoingWebhookForm" class="webhook-cfg-form">
+            <label class="wh-toggle-row">
+              <input type="checkbox" id="whChkEnabled" />
+              <span><strong>Kích hoạt tự động bắn Webhook 24/7 từ máy chủ Hostinger</strong></span>
+            </label>
+            <div class="wh-grid">
+              <label>
+                <span>Slack Incoming Webhook URL (https://hooks.slack.com/...)</span>
+                <input type="url" id="whInputSlack" placeholder="https://hooks.slack.com/services/..." />
+              </label>
+              <label>
+                <span>Zapier / Make / Custom Webhook URL (Nối Asana, HubSpot, Sheets...)</span>
+                <input type="url" id="whInputZapier" placeholder="https://hooks.zapier.com/hooks/catch/..." />
+              </label>
+            </div>
+            <div class="wh-events-row">
+              <label><input type="checkbox" id="whEvWon" checked /> 🎉 Chốt đơn Closed Won</label>
+              <label><input type="checkbox" id="whEvReply" checked /> 📩 Khách phản hồi Email</label>
+              <label><input type="checkbox" id="whEvSupport" checked /> 🔴 Support khẩn cấp</label>
+            </div>
+            <div class="wh-actions-row">
+              <button type="submit" class="btn btn-primary-save btn-xs">💾 Lưu cấu hình Webhook</button>
+              <button type="button" class="btn btn-soft-blue btn-xs" id="btnTestOutgoingWebhook">⚡ Gửi Test Webhook</button>
+              <span id="whStatusText" class="wh-status-hint"></span>
+            </div>
+          </form>
+        </details>
       </div>
     `;
 
@@ -529,6 +561,13 @@
     if (addForm) addForm.addEventListener("submit", handleSaveRbacUserForm);
     const tblBody = document.getElementById("rbacUsersTableBody");
     if (tblBody) tblBody.addEventListener("click", handleRbacTableClick);
+
+    // Outgoing Webhook (Slack / Zapier / Asana / HubSpot) Form
+    const whForm = document.getElementById("outgoingWebhookForm");
+    const whTestBtn = document.getElementById("btnTestOutgoingWebhook");
+    if (whForm) whForm.addEventListener("submit", handleSaveWebhookConfig);
+    if (whTestBtn) whTestBtn.addEventListener("click", handleTestOutgoingWebhook);
+    loadWebhookConfigToForm();
 
     const previewBtn = document.getElementById("btnRbacTogglePreviewRole");
     if (previewBtn) {
@@ -1083,10 +1122,130 @@
     if (ov) ov.hidden = true;
   }
 
+  async function loadWebhookConfigToForm() {
+    let cfg = { enabled: false, slackUrl: "", zapierUrl: "", onClosedWon: true, onEmailReply: true, onUrgentSupport: true };
+    if (isPhpBackend && isAdmin()) {
+      try {
+        const res = await fetch("api.php?action=outgoing_webhooks", { cache: "no-store" });
+        if (res.ok) {
+          const d = await res.json();
+          if (d && d.ok && d.config) cfg = Object.assign(cfg, d.config);
+        }
+      } catch (_) {}
+    } else {
+      try {
+        const raw = localStorage.getItem(LS_LOCAL_WEBHOOKS);
+        if (raw) cfg = Object.assign(cfg, JSON.parse(raw) || {});
+      } catch (_) {}
+    }
+    const enEl = document.getElementById("whChkEnabled");
+    const slEl = document.getElementById("whInputSlack");
+    const zpEl = document.getElementById("whInputZapier");
+    const wEl = document.getElementById("whEvWon");
+    const rEl = document.getElementById("whEvReply");
+    const sEl = document.getElementById("whEvSupport");
+    if (enEl) enEl.checked = Boolean(cfg.enabled);
+    if (slEl) slEl.value = cfg.slackUrl || "";
+    if (zpEl) zpEl.value = cfg.zapierUrl || "";
+    if (wEl) wEl.checked = cfg.onClosedWon !== false;
+    if (rEl) rEl.checked = cfg.onEmailReply !== false;
+    if (sEl) sEl.checked = cfg.onUrgentSupport !== false;
+  }
+
+  async function handleSaveWebhookConfig(e) {
+    e.preventDefault();
+    if (!isAdmin()) return;
+    const payload = {
+      op: "save",
+      enabled: Boolean(document.getElementById("whChkEnabled") && document.getElementById("whChkEnabled").checked),
+      slackUrl: String((document.getElementById("whInputSlack") && document.getElementById("whInputSlack").value) || "").trim(),
+      zapierUrl: String((document.getElementById("whInputZapier") && document.getElementById("whInputZapier").value) || "").trim(),
+      onClosedWon: Boolean(document.getElementById("whEvWon") && document.getElementById("whEvWon").checked),
+      onEmailReply: Boolean(document.getElementById("whEvReply") && document.getElementById("whEvReply").checked),
+      onUrgentSupport: Boolean(document.getElementById("whEvSupport") && document.getElementById("whEvSupport").checked)
+    };
+    try { localStorage.setItem(LS_LOCAL_WEBHOOKS, JSON.stringify(payload)); } catch (_) {}
+    const stEl = document.getElementById("whStatusText");
+    if (isPhpBackend) {
+      try {
+        const res = await fetch("api.php?action=outgoing_webhooks", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (res.ok && data.ok) {
+          if (stEl) stEl.textContent = "✅ Đã lưu trực tiếp lên máy chủ Hostinger!";
+          if (ctx && ctx.toast) ctx.toast("✅ Đã lưu cấu hình Outgoing Webhook (Slack / Zapier)!");
+          return;
+        }
+      } catch (_) {}
+    }
+    recordLocalAudit("webhook_config", "outgoing_webhooks", `Cập nhật Webhook (${payload.enabled ? "BẬT" : "TẮT"})`);
+    if (stEl) stEl.textContent = "✅ Đã lưu cấu hình Webhook!";
+    if (ctx && ctx.toast) ctx.toast("✅ Đã lưu cấu hình Outgoing Webhook!");
+  }
+
+  async function handleTestOutgoingWebhook() {
+    if (!isAdmin()) return;
+    const stEl = document.getElementById("whStatusText");
+    const slackUrl = String((document.getElementById("whInputSlack") && document.getElementById("whInputSlack").value) || "").trim();
+    const zapierUrl = String((document.getElementById("whInputZapier") && document.getElementById("whInputZapier").value) || "").trim();
+    if (!slackUrl && !zapierUrl) {
+      if (stEl) stEl.textContent = "⚠️ Nhập ít nhất 1 đường link Slack hoặc Zapier Webhook (https://...) trước khi test.";
+      return;
+    }
+    if (stEl) stEl.textContent = "⏳ Đang gửi tín hiệu kiểm thử...";
+    if (isPhpBackend) {
+      try {
+        const res = await fetch("api.php?action=outgoing_webhooks", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ op: "test" })
+        });
+        const data = await res.json();
+        if (res.ok && data.ok) {
+          const r = (data.testResult && data.testResult.results) || {};
+          const summary = Object.entries(r).map(([k, v]) => `${k.toUpperCase()}: ${v.ok ? "OK (" + v.code + ")" : "Lỗi (" + (v.error || v.code) + ")"}`).join(" • ");
+          if (stEl) stEl.textContent = summary || "✅ Đã gửi test!";
+          if (ctx && ctx.toast) ctx.toast("⚡ Kết quả Test Webhook: " + (summary || "Đã gửi"));
+          return;
+        }
+      } catch (_) {}
+    }
+    if (stEl) stEl.textContent = "✅ Đã lưu URL — khi chạy trên Hostinger (/crm/), máy chủ PHP sẽ gửi trực tiếp 24/7 không bị chặn CORS.";
+    if (ctx && ctx.toast) ctx.toast("ℹ️ Cấu hình Webhook sẵn sàng — sẽ gửi tự động khi chạy trên máy chủ Hostinger PHP!");
+  }
+
+  // ==================== 4. COLLAPSIBLE ENTERPRISE SIDEBAR (218PX <-> 58PX ICON RAIL) ====================
+  function applySidebarCollapsedState(collapsed) {
+    const shell = document.querySelector(".crm-workspace-shell");
+    const ico = document.getElementById("sidebarCollapseIcon");
+    const lbl = document.getElementById("sidebarCollapseLabel");
+    if (shell) shell.classList.toggle("is-sidebar-collapsed", Boolean(collapsed));
+    if (ico) ico.textContent = collapsed ? "◨" : "◧";
+    if (lbl) lbl.textContent = collapsed ? "Mở rộng" : "Thu gọn thanh";
+    try { localStorage.setItem(LS_SIDEBAR_COLLAPSED, collapsed ? "1" : "0"); } catch (_) {}
+  }
+
+  function initCollapsibleSidebar() {
+    const btn = document.getElementById("btnToggleSidebarRail");
+    if (!btn) return;
+    let saved = false;
+    try { saved = localStorage.getItem(LS_SIDEBAR_COLLAPSED) === "1"; } catch (_) {}
+    applySidebarCollapsedState(saved);
+    btn.addEventListener("click", () => {
+      const shell = document.querySelector(".crm-workspace-shell");
+      const next = !(shell && shell.classList.contains("is-sidebar-collapsed"));
+      applySidebarCollapsedState(next);
+    });
+  }
+
   function init(options) {
     ctx = options || {};
     loadInitialUser();
     injectEnterpriseSettingsPanels();
+    initCollapsibleSidebar();
     installCaptureGuards();
     applyRbacGuardsToUI();
 

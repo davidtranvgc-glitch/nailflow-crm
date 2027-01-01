@@ -34,6 +34,51 @@
     "Sale Lan": "Leon"
   };
 
+  const lazyScriptPromises = {};
+  function loadScriptOnce(src) {
+    if (lazyScriptPromises[src]) return lazyScriptPromises[src];
+    lazyScriptPromises[src] = new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = src;
+      s.async = true;
+      s.onload = () => resolve(true);
+      s.onerror = () => {
+        delete lazyScriptPromises[src];
+        reject(new Error("Không tải được thư viện: " + src));
+      };
+      document.head.appendChild(s);
+    });
+    return lazyScriptPromises[src];
+  }
+
+  async function ensureXlsxLoaded() {
+    if (window.XLSX) return window.XLSX;
+    try {
+      await loadScriptOnce("js/xlsx.full.min.js");
+      return window.XLSX || null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  async function ensureSeedPhonesLoaded() {
+    if (Array.isArray(window.RAW_7445_PHONES) && window.RAW_7445_PHONES.length > 0) {
+      return window.RAW_7445_PHONES;
+    }
+    try {
+      await loadScriptOnce("js/seed-phones.js");
+      return Array.isArray(window.RAW_7445_PHONES) ? window.RAW_7445_PHONES : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  window.SimpleCRMLazyLoader = {
+    loadScriptOnce,
+    ensureXlsxLoaded,
+    ensureSeedPhonesLoaded
+  };
+
   let dbInstance = null;
   let mediaDbInstance = null;
   let salesTeamCache = [...DEFAULT_SALES_TEAM];
@@ -1441,7 +1486,7 @@
     let existing = await getAllLeads();
 
     if (!isSeeded && (!existing || existing.length === 0)) {
-      const rawPhones = Array.isArray(window.RAW_7445_PHONES) ? window.RAW_7445_PHONES : [];
+      const rawPhones = await ensureSeedPhonesLoaded();
       const toInsert = [];
 
       // Chỉ nạp đúng 7.445 SĐT thật — Đã tắt 100% việc tự động chèn khách hàng Mẫu Demo

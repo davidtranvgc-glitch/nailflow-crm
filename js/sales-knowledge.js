@@ -545,7 +545,10 @@
   }
 
   async function extractExcelFile(file, onProgress) {
-    if (onProgress) onProgress("📊 Đang đọc bảng dữ liệu Excel...");
+    if (onProgress) onProgress("📊 Đang nạp bộ đọc bảng Excel...");
+    if (!window.XLSX && window.SimpleCRMLazyLoader) {
+      await window.SimpleCRMLazyLoader.ensureXlsxLoaded();
+    }
     const buf = await fileToArrayBuffer(file);
     if (window.XLSX) {
       const wb = window.XLSX.read(buf, { type: "array" });

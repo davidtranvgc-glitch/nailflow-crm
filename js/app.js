@@ -3596,6 +3596,10 @@
     if (!file) return;
     try {
       let matrix = [];
+      if (!/\.txt$/i.test(file.name) && !window.XLSX && window.SimpleCRMLazyLoader) {
+        showSimpleToast("⏳ Đang nạp bộ đọc file Excel/CSV...");
+        await window.SimpleCRMLazyLoader.ensureXlsxLoaded();
+      }
       if (window.XLSX && !/\.txt$/i.test(file.name)) {
         const buf = await file.arrayBuffer();
         const wb = window.XLSX.read(buf, { type: "array" });
@@ -3904,7 +3908,11 @@
     showSimpleToast(`✓ Đã xuất ${rows.length.toLocaleString("vi-VN")} khách hàng ra file CSV!`);
   }
 
-  function exportToXLSX() {
+  async function exportToXLSX() {
+    if (!window.XLSX && window.SimpleCRMLazyLoader) {
+      showSimpleToast("⏳ Đang nạp bộ xuất file Excel (.XLSX)...");
+      await window.SimpleCRMLazyLoader.ensureXlsxLoaded();
+    }
     if (!window.XLSX) {
       exportToCSV();
       return;

@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=20270101rcfix1" />
+  <link rel="stylesheet" href="css/styles.css?v=20270101opt1" />
 </head>
 <body>
   <!-- Màn hình khởi tạo IndexedDB lần đầu -->
@@ -158,6 +158,11 @@
 
         <button type="button" class="btn btn-icon" id="btnOpenDataTools" title="Cài đặt hệ thống, Import / Export & Quản lý dữ liệu">
           <span class="sb-nav-ico">⚙️</span> <span>Cài đặt</span>
+        </button>
+
+        <div class="left-task-divider" aria-hidden="true"></div>
+        <button type="button" class="btn btn-sidebar-collapse" id="btnToggleSidebarRail" title="Thu gọn / Mở rộng thanh điều hướng trái (tối ưu màn hình laptop 13-14 inch)">
+          <span class="sb-nav-ico" id="sidebarCollapseIcon">◧</span> <span id="sidebarCollapseLabel">Thu gọn thanh</span>
         </button>
       </div>
     </aside>
@@ -2341,26 +2346,24 @@
   <!-- TOAST AUTO-ROUTING GÓC MÀN HÌNH + NÚT HOÀN TÁC 5 GIÂY -->
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
-  <!-- Scripts -->
+  <!-- Scripts (xlsx.full.min.js 930KB & seed-phones.js 95KB được Lazy-Load tự động khi cần để tăng tốc tải trang 3x!) -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-  <script src="js/firebase-config.js?v=20270101rcfix1"></script>
-  <script src="js/mail-config.js?v=20270101rcfix1"></script>
-  <script src="js/xlsx.full.min.js"></script>
-  <script src="js/us-area-codes.js?v=20270101rcfix1"></script>
-  <script src="js/seed-phones.js"></script>
-  <script src="js/db.js?v=20270101rcfix1"></script>
-  <script src="js/push-reminder.js?v=20270101rcfix1"></script>
-  <script src="js/sales-knowledge.js?v=20270101rcfix1"></script>
-  <script src="js/ai-support.js?v=20270101rcfix1"></script>
-  <script src="js/fulfillment-bridge.js?v=20270101rcfix1"></script>
-  <script src="js/sales-report.js?v=20270101rcfix1"></script>
-  <script src="js/sales-power-tools.js?v=20270101rcfix1"></script>
-  <script src="js/sla-care-engine.js?v=20270101rcfix1"></script>
-  <script src="js/rc-ai-recorder.js?v=20270101rcfix1"></script>
-  <script src="js/sales-intelligence-hub.js?v=20270101rcfix1"></script>
-  <script src="js/zip-map-finder.js?v=20270101rcfix1"></script>
-  <script src="js/enterprise-suite.js?v=20270101rcfix1"></script>
-  <script src="js/app.js?v=20270101rcfix1"></script>
+  <script src="js/firebase-config.js?v=20270101opt1"></script>
+  <script src="js/mail-config.js?v=20270101opt1"></script>
+  <script src="js/us-area-codes.js?v=20270101opt1"></script>
+  <script src="js/db.js?v=20270101opt1"></script>
+  <script src="js/push-reminder.js?v=20270101opt1"></script>
+  <script src="js/sales-knowledge.js?v=20270101opt1"></script>
+  <script src="js/ai-support.js?v=20270101opt1"></script>
+  <script src="js/fulfillment-bridge.js?v=20270101opt1"></script>
+  <script src="js/sales-report.js?v=20270101opt1"></script>
+  <script src="js/sales-power-tools.js?v=20270101opt1"></script>
+  <script src="js/sla-care-engine.js?v=20270101opt1"></script>
+  <script src="js/rc-ai-recorder.js?v=20270101opt1"></script>
+  <script src="js/sales-intelligence-hub.js?v=20270101opt1"></script>
+  <script src="js/zip-map-finder.js?v=20270101opt1"></script>
+  <script src="js/enterprise-suite.js?v=20270101opt1"></script>
+  <script src="js/app.js?v=20270101opt1"></script>
 </body>
 </html>

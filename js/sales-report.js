@@ -1529,10 +1529,14 @@
   }
 
   // ==================== XUẤT BÁO CÁO RA FILE EXCEL (.XLSX) ====================
-  function exportReportToExcel() {
+  async function exportReportToExcel() {
     const cur = rptState.lastReport;
     if (!cur) return;
 
+    if (!window.XLSX && window.SimpleCRMLazyLoader) {
+      if (typeof hooks.toast === "function") hooks.toast("⏳ Đang nạp thư viện xuất Excel...");
+      await window.SimpleCRMLazyLoader.ensureXlsxLoaded();
+    }
     if (!window.XLSX) {
       if (typeof hooks.toast === "function") hooks.toast("⚠️ Thư viện Excel chưa sẵn sàng.");
       return;
