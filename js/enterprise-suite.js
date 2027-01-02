@@ -677,8 +677,10 @@
             </div>
           </section>
 
-          <!-- Cột Phải: 5 Phím Tắt Kết Quả 1-Chạm + Kịch Bản Mở Lời 10 Giây -->
+          <!-- Cột Phải: Post-Call Macro 1-Chạm + 5 Phím Tắt Kết Quả + Kịch Bản Mở Lời 10 Giây -->
           <aside class="pd-side-panel">
+            <div class="pd-disp-card pcm-pd-card" id="pdMacrosMount"></div>
+
             <div class="pd-disp-card">
               <div class="pd-disp-head">
                 <strong>⚡ Chọn Kết Quả 1-Chạm (Bấm phím số 1 → 5 trên bàn phím)</strong>
@@ -848,7 +850,16 @@
         return;
       }
       if (isTyping) return;
-      if (["1", "2", "3", "4", "5"].includes(e.key)) {
+      if (e.altKey && ["1", "2", "3", "4", "5"].includes(e.key)) {
+        const macros = window.SimpleCRMPostCallMacros ? window.SimpleCRMPostCallMacros.getMacros() : [];
+        const hit = macros[parseInt(e.key, 10) - 1];
+        if (hit) {
+          e.preventDefault();
+          runPowerDialerMacro(hit.id, e);
+          return;
+        }
+      }
+      if (!e.altKey && !e.ctrlKey && !e.metaKey && ["1", "2", "3", "4", "5"].includes(e.key)) {
         e.preventDefault();
         applyPowerDialerDisposition(e.key);
       } else if (e.key === "ArrowRight") {
@@ -988,6 +999,39 @@
     }
 
     renderPdScript(lead);
+
+    const pdMacrosMount = document.getElementById("pdMacrosMount");
+    if (pdMacrosMount && window.SimpleCRMPostCallMacros && window.SimpleCRMPostCallMacros.renderPowerDialerMacros) {
+      window.SimpleCRMPostCallMacros.renderPowerDialerMacros(pdMacrosMount, (macroId, evObj) => {
+        runPowerDialerMacro(macroId, evObj);
+      });
+    }
+  }
+
+  async function runPowerDialerMacro(macroId, eventObj) {
+    const lead = getActivePdLead();
+    if (!lead || !window.SimpleCRMPostCallMacros) return;
+    cancelPdCountdown();
+    const noteEl = document.getElementById("pdInputNote");
+    const res = await window.SimpleCRMPostCallMacros.executeMacro(macroId, lead.id, {
+      salonName: (document.getElementById("pdInputSalon") || {}).value,
+      ownerName: (document.getElementById("pdInputOwner") || {}).value,
+      extraNote: noteEl ? noteEl.value : "",
+      clearNoteEl: noteEl,
+      eventObj,
+      onAfterPersist: (updatedLead) => {
+        pdSessionStats.dialed++;
+        if (updatedLead.status === "warm" || updatedLead.status === "hot") {
+          pdSessionStats.connected++;
+          pdSessionStats.hotWarm++;
+        }
+        recordLocalAudit("power_dialer_macro", updatedLead.id, `Macro ${macroId} → ${(updatedLead.status || "").toUpperCase()}`);
+      }
+    });
+    renderPowerDialerCard();
+    if (res && !res.openedFollowupUi) {
+      startPdCountdown();
+    }
   }
 
   function cancelPdCountdown() {
@@ -1109,8 +1153,8 @@
       ctx.toast(`✅ Đã ghi kết quả & chuyển ${lead._formattedPhone || lead.phone} → ${nextStatus.toUpperCase()}`);
     }
 
-    if (shouldOpenSms && window.SimpleCRMPowerTools && typeof window.SimpleCRMPowerTools.openSmsModal === "function") {
-      window.SimpleCRMPowerTools.openSmsModal(lead.id);
+    if (shouldOpenSms && window.SimpleCRMSalesPowerTools && typeof window.SimpleCRMSalesPowerTools.openQuickSmsModal === "function") {
+      window.SimpleCRMSalesPowerTools.openQuickSmsModal(lead.id, { templateId: "tpl_pricing_50rev" });
       renderPowerDialerCard();
       return;
     }

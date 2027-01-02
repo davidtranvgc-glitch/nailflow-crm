@@ -3305,6 +3305,9 @@
     if (window.SimpleCRMGrowthEngine) {
       window.SimpleCRMGrowthEngine.renderDrawerGrowthSection(lead);
     }
+    if (window.SimpleCRMPostCallMacros) {
+      window.SimpleCRMPostCallMacros.renderDrawerMacros(lead);
+    }
   }
 
   async function saveDrawerFieldAuto() {
@@ -6593,6 +6596,28 @@
           getActiveDrawerLeadId: () => state.activeDrawerLeadId,
           openHostingerMail: (opts) => openHostingerMailModal(opts),
           copyText: (txt, btnEl) => copyTextWithFeedback(txt, btnEl),
+          toast: (msg) => showSimpleToast(msg),
+          persistLead: async (lead) => {
+            if (!lead) return;
+            enrichLeadRuntime(lead);
+            await window.NailCRMDB.putLead(lead);
+            refreshDashboardAndTabs([lead.status, "raw", "callback", "low", "warm", "hot", "won", "lost", "follow"]);
+            if (state.activeTab !== "zipmap") applyFiltersAndRender();
+            if (state.activeDrawerLeadId === lead.id) renderDrawerContent();
+            if (window.SimpleCRMSlaEngine) {
+              window.SimpleCRMSlaEngine.onLeadsChanged();
+            }
+          }
+        });
+      }
+
+      // Khởi tạo Post-Call Macro 1-Chạm (Combo tự đổi trạng thái + tag + hẹn giờ Mỹ + mở SMS/Báo giá/Mail)
+      if (window.SimpleCRMPostCallMacros && typeof window.SimpleCRMPostCallMacros.init === "function") {
+        window.SimpleCRMPostCallMacros.init({
+          getLeadById: (id) => state.leadMap.get(id) || null,
+          getActiveDrawerLeadId: () => state.activeDrawerLeadId,
+          openHostingerMail: (opts) => openHostingerMailModal(opts),
+          openWonModalForLead: (id) => requestStageChange(id, "won", { source: "macro" }),
           toast: (msg) => showSimpleToast(msg),
           persistLead: async (lead) => {
             if (!lead) return;
