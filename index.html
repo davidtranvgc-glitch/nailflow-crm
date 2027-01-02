@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=20270101onb1" />
+  <link rel="stylesheet" href="css/styles.css?v=20270102onb3" />
 </head>
 <body>
   <!-- Màn hình khởi tạo IndexedDB lần đầu -->
@@ -1564,11 +1564,13 @@
         <div class="sale-insert-toolbar onb-link-toolbar" id="onboardingLinkToolbar" hidden>
           <div class="sale-insert-label">
             <span>📋 <strong>Link Form điền thông tin Setup gửi khách:</strong></span>
-            <small>Link được gắn sẵn vào nút "Complete Onboarding Form" trong thư. Sửa link rồi bấm Lưu để dùng mặc định cho các lần sau.</small>
+            <small>Mặc định dùng Link Google Sites mới. Bấm <strong>✨ Tạo Link 1-Chạm (simplemarketingus.com)</strong> để tạo link riêng tự đồng bộ vào CRM Vận Hành giống link Báo giá!</small>
           </div>
           <div class="sale-insert-controls">
-            <input type="url" id="onboardingFormUrlInput" placeholder="https://sites.google.com/view/..." />
-            <button type="button" class="btn btn-soft-blue btn-xs" id="btnSaveOnboardingLink">💾 Lưu & cập nhật vào thư</button>
+            <input type="url" id="onboardingFormUrlInput" placeholder="https://simplemarketingus.com/crm/onboarding.php?k=..." />
+            <button type="button" class="btn btn-soft-emerald btn-xs" id="btnCreateNativeOnboardingLink" title="Tạo link Form Setup riêng trên simplemarketingus.com cho khách hàng này & gắn thẳng vào thư">✨ Tạo Link 1-Chạm (simplemarketingus.com)</button>
+            <button type="button" class="btn btn-soft-blue btn-xs" id="btnSaveOnboardingLink">💾 Lưu &amp; cập nhật</button>
+            <button type="button" class="btn btn-ghost btn-xs" id="btnUseGoogleSitesOnboardingLink" title="Đặt lại về Link Google Sites công khai">🌐 Google Sites</button>
             <button type="button" class="btn btn-ghost btn-xs" id="btnTestOnboardingLink" title="Mở thử link trong tab mới">↗ Mở thử</button>
             <select id="onboardingMailLangSelect" class="onb-lang-select" title="Ngôn ngữ nội dung thư">
               <option value="en">🇺🇸 English</option>
@@ -1576,7 +1578,7 @@
             </select>
           </div>
           <div class="onb-link-warn" id="onboardingLinkWarn" hidden>
-            ⚠️ Đây là link <strong>chế độ chỉnh sửa</strong> của Google Sites (<code>/d/.../edit</code>) — khách hàng sẽ bị yêu cầu đăng nhập / xin quyền và không mở được. Hãy vào Google Sites bấm <strong>Xuất bản (Publish)</strong>, copy link dạng <code>https://sites.google.com/view/...</code> rồi dán vào ô trên.
+            ⚠️ Đây là link <strong>chế độ chỉnh sửa</strong> của Google Sites (<code>/d/.../edit</code>) — khách hàng sẽ bị yêu cầu đăng nhập / xin quyền và không mở được. Hãy dùng link công khai dạng <code>https://sites.google.com/view/...</code> hoặc bấm <strong>✨ Tạo Link 1-Chạm (simplemarketingus.com)</strong>.
           </div>
         </div>
 
@@ -2384,8 +2386,8 @@
   <script src="js/rc-ai-recorder.js?v=20270101grw1"></script>
   <script src="js/sales-intelligence-hub.js?v=20270101grw1"></script>
   <script src="js/zip-map-finder.js?v=20270101clean1"></script>
-  <script src="js/enterprise-suite.js?v=20270101clean1"></script>
-  <script src="js/growth-engine.js?v=20270101clean1"></script>
-  <script src="js/app.js?v=20270101onb2"></script>
+  <script src="js/enterprise-suite.js?v=20270102onb3"></script>
+  <script src="js/growth-engine.js?v=20270102onb3"></script>
+  <script src="js/app.js?v=20270102onb3"></script>
 </body>
 </html>

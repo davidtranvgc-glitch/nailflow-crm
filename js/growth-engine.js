@@ -1,14 +1,17 @@
 // ==========================================================================
-// Simple CRM — Revenue Growth Engine (3 Core Modules)
+// Simple CRM — Revenue Growth Engine (4 Core Modules)
 //   1. ✍️ Interactive Mobile Proposal & 1-Tap Digital Signature (proposal.php -> Auto Won + Ops)
-//   2. 🗓️ Smart 4-Step Follow-Up Playbook (Day 0/2/5/14) + Tự Xoay Khung Giờ Vàng + Ngủ Đông 30 Ngày
-//   3. 📈 Executive Revenue Forecast (Sale + Ops) & Bản Đồ Giờ Vàng Tự Học Theo Bang Mỹ (Admin)
+//   2. 📋 1-Tap Branded Salon Onboarding Portal (onboarding.php on simplemarketingus.com -> Auto Sync Ops + Sale)
+//   3. 🗓️ Smart 4-Step Follow-Up Playbook (Day 0/2/5/14) + Tự Xoay Khung Giờ Vàng + Ngủ Đông 30 Ngày
+//   4. 📈 Executive Revenue Forecast (Sale + Ops) & Bản Đồ Giờ Vàng Tự Học Theo Bang Mỹ (Admin)
 // ==========================================================================
 (function () {
   "use strict";
 
   const LS_PROPOSALS_LOCAL = "simplecrm_salon_proposals_v1";
+  const LS_ONBOARDINGS_LOCAL = "simplecrm_salon_onboardings_v1";
   const LS_ZELLE_DEFAULT = "simplecrm_proposal_zelle_default_v1";
+  const DEFAULT_GOOGLE_SITES_ONBOARDING_URL = "https://sites.google.com/view/simplemarketing-cngngknailsalo/full-page-embed";
 
   const PLAYBOOK_STEPS = [
     { idx: 0, day: 0, short: "Ngày 0", title: "Gọi + Gửi Bảng giá & Thông tin dịch vụ SMS", channel: "RingCentral SMS", offsetDays: 0 },
@@ -28,6 +31,8 @@
   let ctx = null;
   let activeProposalLeadId = null;
   let lastProposalObj = null;
+  let activeOnboardingLeadId = null;
+  let lastOnboardingObj = null;
 
   function esc(s) {
     return String(s == null ? "" : s)
@@ -68,7 +73,7 @@
       const base = path.replace(/\/sale(?:\/.*)?$/, "");
       return `${origin}${base}/${pageFile}?k=${encodeURIComponent(token)}&lang=${cleanLang}`;
     }
-    return `../${pageFile}?k=${encodeURIComponent(token)}&lang=${cleanLang}`;
+    return `https://simplemarketingus.com/crm/${pageFile}?k=${encodeURIComponent(token)}&lang=${cleanLang}`;
   }
 
   // ==========================================================================
@@ -290,6 +295,271 @@
   }
 
   // ==========================================================================
+  // 2. MODAL 2: 1-TAP BRANDED SALON ONBOARDING PORTAL (onboarding.php on simplemarketingus.com)
+  // ==========================================================================
+  function ensureOnboardingModalDOM() {
+    if (document.getElementById("salonOnboardingModalBackdrop")) return;
+    const bd = document.createElement("div");
+    bd.id = "salonOnboardingModalBackdrop";
+    bd.className = "modal-backdrop";
+    bd.hidden = true;
+    bd.innerHTML = `
+      <div class="modal-card modal-lg grw-modal-card" role="dialog" aria-modal="true" aria-labelledby="onbModalTitle">
+        <div class="modal-header">
+          <div>
+            <h2 id="onbModalTitle">📋 Tạo Link Form Setup 1-Chạm Trên simplemarketingus.com (onboarding.php)</h2>
+            <p class="modal-sub">Khách mở link riêng trên <strong>simplemarketingus.com</strong> → Điền thông tin tiệm &amp; tải ảnh Menu/logo (hoặc chuyển sang Form Google Sites tích hợp) → Tự đổ thẳng vào Client Vault CRM Vận Hành!</p>
+          </div>
+          <button type="button" class="drawer-close" id="btnCloseOnboardingModal">✕</button>
+        </div>
+        <div class="modal-body grw-modal-body">
+          <div class="grw-form-grid-4">
+            <label><span>Tên tiệm Nail (*)</span><input type="text" id="onbSalonName" placeholder="VD: Luxury Nails &amp; Spa" /></label>
+            <label><span>Tên chủ tiệm</span><input type="text" id="onbOwnerName" placeholder="VD: Chị Lan / John Nguyen" /></label>
+            <label><span>SĐT di động chủ tiệm</span><input type="text" id="onbPhone" placeholder="(713) 000-0000" /></label>
+            <label><span>Email khách hàng</span><input type="email" id="onbEmail" placeholder="owner@salon.com" /></label>
+          </div>
+
+          <div class="grw-form-grid-4" style="grid-template-columns:1.5fr 0.9fr 1fr 1.4fr;">
+            <label><span>Gói dịch vụ khách đăng ký</span><input type="text" id="onbPkgName" placeholder="VD: Gói Combo 6 Tháng + Ello POS" /></label>
+            <label><span>Ngôn ngữ mở sẵn</span>
+              <select id="onbDefaultLang">
+                <option value="en">🇺🇸 English (Chuẩn Mỹ)</option>
+                <option value="vi">🇻🇳 Tiếng Việt</option>
+              </select>
+            </label>
+            <label class="grw-check-inline" style="margin-top:18px;">
+              <input type="checkbox" id="onbIncludesPos" />
+              <span>Có kèm giao máy POS</span>
+            </label>
+            <label><span>Link Google Sites nhúng kèm</span><input type="url" id="onbGsitesUrl" value="${esc(DEFAULT_GOOGLE_SITES_ONBOARDING_URL)}" /></label>
+          </div>
+
+          <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:#64748B;">
+            <span>Ghi chú / Lời nhắn riêng cho khách hàng hiển thị trên đầu Form (tùy chọn):</span>
+            <input type="text" id="onbCustomNote" placeholder="VD: Anh/Chị vui lòng gửi ảnh bảng giá Menu & địa chỉ nhận máy POS trước thứ 5 để team triển khai sớm nhé..." />
+          </label>
+
+          <div id="onbGeneratedBox" class="grw-hook-box" hidden>
+            <strong>🔗 Link Form Setup 1-Chạm Trên simplemarketingus.com (Song ngữ EN / VI):</strong>
+            <code id="onbGeneratedUrlCode" class="grw-link-code"></code>
+          </div>
+        </div>
+        <div class="modal-actions grw-modal-footer">
+          <button type="button" class="btn btn-soft-blue" id="btnOnbPreview" hidden>👁️ Xem Trước Trang Form</button>
+          <button type="button" class="btn btn-soft-emerald" id="btnOnbCopyLink" hidden>📋 Copy Link Setup</button>
+          <button type="button" class="btn btn-soft-blue" id="btnOnbSendRc" hidden>🟠 Gửi RingCentral SMS</button>
+          <button type="button" class="btn btn-soft-emerald" id="btnOnbSendMail" hidden>✉️ Mở Mail Nhanh (Mẫu Business)</button>
+          <button type="button" class="btn btn-primary-save" id="btnGenerateOnboarding">📋 Tạo Link Form Setup 1-Chạm Ngay</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(bd);
+
+    document.getElementById("btnCloseOnboardingModal").addEventListener("click", () => { bd.hidden = true; });
+    bd.addEventListener("click", (e) => { if (e.target === bd) bd.hidden = true; });
+
+    document.getElementById("btnGenerateOnboarding").addEventListener("click", createInteractiveOnboardingFromModal);
+    document.getElementById("btnOnbCopyLink").addEventListener("click", () => {
+      if (lastOnboardingObj && lastOnboardingObj.onboardingUrl && ctx && ctx.copyText) {
+        ctx.copyText(lastOnboardingObj.onboardingUrl, document.getElementById("btnOnbCopyLink"));
+        if (ctx.toast) ctx.toast("📋 Đã copy Link Form Setup 1-Chạm (simplemarketingus.com)!");
+      }
+    });
+    document.getElementById("btnOnbPreview").addEventListener("click", () => {
+      if (!lastOnboardingObj) return;
+      openOnboardingPreviewWindow(lastOnboardingObj);
+    });
+    document.getElementById("btnOnbSendRc").addEventListener("click", (e) => {
+      if (!lastOnboardingObj) return;
+      const lead = activeOnboardingLeadId && ctx && ctx.getLeadById ? ctx.getLeadById(activeOnboardingLeadId) : null;
+      const smsTxt = lastOnboardingObj.defaultLang === "vi"
+        ? `Dạ chào ${lastOnboardingObj.ownerName || "anh/chị"}, cảm ơn anh/chị đã tin tưởng Simple Marketing US cho ${lastOnboardingObj.salonName}! Anh/chị vui lòng bấm vào link dưới đây điền nhanh thông tin setup (chỉ 5 phút) để đội kỹ thuật triển khai ngay nhé:\n${lastOnboardingObj.onboardingUrl}`
+        : `Hi ${lastOnboardingObj.ownerName || "there"}, welcome to Simple Marketing US! Please take 5 minutes to complete your onboarding form for ${lastOnboardingObj.salonName} so our team can start setup right away:\n${lastOnboardingObj.onboardingUrl}`;
+      if (lead && window.SimpleCRMSalesPowerTools && window.SimpleCRMSalesPowerTools.launchRingCentralSmsDirect) {
+        window.SimpleCRMSalesPowerTools.launchRingCentralSmsDirect(lead, smsTxt, e);
+      } else if (ctx && ctx.copyText) {
+        ctx.copyText(smsTxt);
+        if (ctx.toast) ctx.toast("📋 Đã copy tin nhắn SMS kèm Link Form Setup!");
+      }
+    });
+    document.getElementById("btnOnbSendMail").addEventListener("click", () => {
+      if (!lastOnboardingObj) return;
+      bd.hidden = true;
+      if (ctx && typeof ctx.openHostingerMail === "function") {
+        ctx.openHostingerMail({
+          leadId: activeOnboardingLeadId || null,
+          toEmail: lastOnboardingObj.email || "",
+          template: "onboarding",
+          onboardingUrlOverride: lastOnboardingObj.onboardingUrl
+        });
+      }
+    });
+  }
+
+  async function createOnboardingLinkForLead(opts) {
+    const o = opts || {};
+    const lead = o.lead || (o.leadId && ctx && ctx.getLeadById ? ctx.getLeadById(o.leadId) : null);
+    const salonName = String(o.salonName || (lead && lead.salonName) || "Nail Salon").trim();
+    const ownerName = String(o.ownerName || (lead && lead.ownerName) || "").trim();
+    const phone = String(o.phone || (lead && lead.phone) || "").trim();
+    const email = String(o.email || (lead && lead.email) || "").trim();
+    const packageName = String(o.packageName || (lead && lead.dealPackage) || "").trim();
+    const defaultLang = o.defaultLang === "vi" ? "vi" : "en";
+    const includesPos = o.includesPos !== undefined
+      ? Boolean(o.includesPos)
+      : /pos|combo|6\s*tháng|12\s*tháng|6\s*month|12\s*month/i.test(packageName);
+    const googleSitesUrl = String(o.googleSitesUrl || DEFAULT_GOOGLE_SITES_ONBOARDING_URL).trim() || DEFAULT_GOOGLE_SITES_ONBOARDING_URL;
+    const customNote = String(o.customNote || "").trim();
+
+    const token = (o.reuseToken && lead && lead.lastOnboardingToken) || genToken24();
+    const onbObj = {
+      token,
+      leadId: lead ? lead.id : "",
+      salonName,
+      ownerName,
+      phone,
+      email,
+      address: (lead && lead.address) || "",
+      stateCode: (lead && lead.stateCode) || "CA",
+      googleMapsUrl: (lead && lead.googleMapsUrl) || "",
+      packageName,
+      includesPos,
+      defaultLang,
+      googleSitesUrl,
+      customNote,
+      salesRep: (window.NailCRMDB && window.NailCRMDB.getRepName) ? window.NailCRMDB.getRepName() : "Leon",
+      status: "pending",
+      createdAt: new Date().toISOString()
+    };
+
+    let onboardingUrl = buildPublicCrmPageUrl("onboarding.php", token, defaultLang);
+    if (isPhpMode()) {
+      try {
+        const res = await fetch("api.php?action=salon_onboarding", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(onbObj)
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.ok && data.onboardingUrl) onboardingUrl = data.onboardingUrl;
+        }
+      } catch (_) {}
+    }
+    onbObj.onboardingUrl = onboardingUrl;
+    lastOnboardingObj = onbObj;
+
+    try {
+      const map = JSON.parse(localStorage.getItem(LS_ONBOARDINGS_LOCAL) || "{}") || {};
+      map[token] = onbObj;
+      localStorage.setItem(LS_ONBOARDINGS_LOCAL, JSON.stringify(map));
+    } catch (_) {}
+
+    if (lead && ctx && ctx.persistLead) {
+      lead.lastOnboardingToken = token;
+      lead.lastOnboardingUrl = onboardingUrl;
+      if (!Array.isArray(lead.callLogs)) lead.callLogs = [];
+      lead.callLogs.unshift({
+        id: "log_onb_link_" + Date.now(),
+        at: new Date().toISOString(),
+        by: onbObj.salesRep,
+        note: `📋 [Link Form Setup 1-Chạm] Đã tạo link onboarding.php cho ${salonName}: ${onboardingUrl}`,
+        stageTo: lead.status,
+        isSystemOnly: true
+      });
+      await ctx.persistLead(lead);
+    }
+
+    return onbObj;
+  }
+
+  async function createInteractiveOnboardingFromModal() {
+    const btn = document.getElementById("btnGenerateOnboarding");
+    if (btn) btn.disabled = true;
+    try {
+      const onbObj = await createOnboardingLinkForLead({
+        leadId: activeOnboardingLeadId,
+        salonName: (document.getElementById("onbSalonName").value || "").trim(),
+        ownerName: (document.getElementById("onbOwnerName").value || "").trim(),
+        phone: (document.getElementById("onbPhone").value || "").trim(),
+        email: (document.getElementById("onbEmail").value || "").trim(),
+        packageName: (document.getElementById("onbPkgName").value || "").trim(),
+        defaultLang: document.getElementById("onbDefaultLang").value,
+        includesPos: Boolean(document.getElementById("onbIncludesPos").checked),
+        googleSitesUrl: (document.getElementById("onbGsitesUrl").value || "").trim(),
+        customNote: (document.getElementById("onbCustomNote").value || "").trim()
+      });
+
+      document.getElementById("onbGeneratedUrlCode").textContent = onbObj.onboardingUrl;
+      document.getElementById("onbGeneratedBox").hidden = false;
+      ["btnOnbPreview", "btnOnbCopyLink", "btnOnbSendRc", "btnOnbSendMail"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.hidden = false;
+      });
+      if (ctx && ctx.toast) ctx.toast("✅ Đã tạo Link Form Setup 1-Chạm trên simplemarketingus.com!");
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  function openOnboardingPreviewWindow(o) {
+    if (isPhpMode() && o.onboardingUrl && /^https?:\/\//i.test(o.onboardingUrl)) {
+      window.open(o.onboardingUrl, "_blank", "noopener");
+      return;
+    }
+    const isEn = o.defaultLang !== "vi";
+    const gUrl = o.googleSitesUrl || DEFAULT_GOOGLE_SITES_ONBOARDING_URL;
+    const html = `<!DOCTYPE html><html lang="${isEn ? "en" : "vi"}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(o.salonName)} — Salon Onboarding Form</title><style>body{margin:0;background:#F6F8F8;color:#0F172A;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Inter',sans-serif;padding:20px 14px 44px;}.w{max-width:780px;margin:0 auto;display:flex;flex-direction:column;gap:14px;}.c{background:#fff;border:1px solid #E2E8F0;border-radius:14px;padding:18px 20px;}.hero{background:linear-gradient(135deg,#0B2A24,#0F766E);color:#fff;border-radius:14px;padding:22px;}.btn{display:inline-block;padding:10px 18px;border-radius:9px;background:#0F766E;color:#fff;text-decoration:none;font-weight:700;font-size:13.5px;}</style></head><body><div class="w"><div class="c" style="border-top:3px solid #0B2A24;"><div style="font-size:11px;font-weight:800;color:#0F766E;">SIMPLE MARKETING US • ${isEn ? "CLIENT ONBOARDING PORTAL" : "CỔNG NỘP HỒ SƠ SETUP TIỆM"}</div><h1 style="margin:4px 0 0;font-size:20px;color:#0B2A24;">${esc(o.salonName)}</h1></div><div class="hero"><div style="font-size:12px;color:#CCFBF1;font-weight:700;">✓ ${isEn ? "Takes 5–10 Minutes • Strictly Confidential • No Passwords Required" : "Chỉ 5–10 phút • Bảo mật tuyệt đối • Không hỏi mật khẩu"}</div><div style="font-size:20px;font-weight:800;margin-top:6px;">${isEn ? "Salon Setup & Onboarding Form" : "Phiếu Thông Tin Setup Tiệm Nail"}</div><div style="font-size:13.5px;color:#CCFBF1;margin-top:5px;">${o.ownerName ? esc(o.ownerName) + " • " : ""}${o.packageName ? esc(o.packageName) : "Simple Marketing US"}</div></div><div class="c"><h2 style="margin:0 0 8px;font-size:15px;color:#0B2A24;">⚡ ${isEn ? "Live on simplemarketingus.com/crm/onboarding.php" : "Chạy trực tiếp trên simplemarketingus.com/crm/onboarding.php"}</h2><p style="font-size:13.5px;color:#475569;margin:0 0 12px;">${isEn ? "On Hostinger, clients fill out salon details, business hours, Google Maps, POS shipping, and upload menu/salon photos straight from their phone — synced automatically to your Ops CRM Client Vault." : "Khi chạy trên Hostinger, chủ tiệm điền thông tin tiệm, giờ mở cửa, Google Maps, địa chỉ nhận máy POS và chụp/tải ảnh Menu trực tiếp — tự đồng bộ thẳng vào Client Vault bên CRM Nội Bộ."}</p><code style="display:block;padding:8px 10px;border-radius:8px;background:#F0FDFA;border:1px solid #99F6E4;color:#0F766E;font-size:12.5px;word-break:break-all;margin-bottom:12px;">${esc(o.onboardingUrl)}</code><a class="btn" href="${esc(gUrl)}" target="_blank" rel="noopener">🌐 ${isEn ? "Open Embedded Google Sites Form →" : "Mở Form Google Sites Tích Hợp →"}</a></div></div></body></html>`;
+    const w = window.open("", "_blank", "width=860,height=800");
+    if (w) { w.document.open(); w.document.write(html); w.document.close(); }
+  }
+
+  function openOnboardingModal(leadId, prefill) {
+    ensureOnboardingModalDOM();
+    activeOnboardingLeadId = leadId || null;
+    const lead = leadId && ctx && ctx.getLeadById ? ctx.getLeadById(leadId) : null;
+    const pf = prefill && typeof prefill === "object" ? prefill : {};
+    const pkgVal = pf.packageName || (lead && lead.dealPackage) || "";
+    document.getElementById("onbSalonName").value = pf.salonName || (lead && lead.salonName) || "";
+    document.getElementById("onbOwnerName").value = pf.ownerName || (lead && lead.ownerName) || "";
+    document.getElementById("onbPhone").value = pf.phone || (lead && lead.phone) || "";
+    document.getElementById("onbEmail").value = pf.email || (lead && lead.email) || "";
+    document.getElementById("onbPkgName").value = pkgVal;
+    document.getElementById("onbDefaultLang").value = pf.defaultLang === "vi" ? "vi" : "en";
+    document.getElementById("onbIncludesPos").checked = /pos|combo|6\s*tháng|12\s*tháng|6\s*month|12\s*month/i.test(pkgVal);
+    document.getElementById("onbGsitesUrl").value = pf.googleSitesUrl || DEFAULT_GOOGLE_SITES_ONBOARDING_URL;
+    document.getElementById("onbCustomNote").value = pf.customNote || "";
+
+    if (lead && lead.lastOnboardingUrl) {
+      lastOnboardingObj = {
+        token: lead.lastOnboardingToken || "",
+        leadId: lead.id,
+        salonName: lead.salonName || "Nail Salon",
+        ownerName: lead.ownerName || "",
+        email: lead.email || "",
+        packageName: pkgVal,
+        defaultLang: "en",
+        googleSitesUrl: DEFAULT_GOOGLE_SITES_ONBOARDING_URL,
+        onboardingUrl: lead.lastOnboardingUrl
+      };
+      document.getElementById("onbGeneratedUrlCode").textContent = lead.lastOnboardingUrl;
+      document.getElementById("onbGeneratedBox").hidden = false;
+      ["btnOnbPreview", "btnOnbCopyLink", "btnOnbSendRc", "btnOnbSendMail"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.hidden = false;
+      });
+    } else {
+      document.getElementById("onbGeneratedBox").hidden = true;
+      ["btnOnbPreview", "btnOnbCopyLink", "btnOnbSendRc", "btnOnbSendMail"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.hidden = true;
+      });
+    }
+    document.getElementById("salonOnboardingModalBackdrop").hidden = false;
+  }
+
+  // ==========================================================================
   // 4. SMART 4-STEP FOLLOW-UP PLAYBOOK + AUTO GOLDEN-SLOT ROTATION + 30-DAY SNOOZE
   // ==========================================================================
   function computeOppositeGoldenSlotIso(lead, addDays) {
@@ -346,6 +616,8 @@
 
         if (e.target.closest("[data-grw-open-proposal]")) {
           openProposalModal(curLead.id);
+        } else if (e.target.closest("[data-grw-open-onboarding]")) {
+          openOnboardingModal(curLead.id);
         } else if (e.target.closest("[data-grw-start-playbook]")) {
           const rot = computeOppositeGoldenSlotIso(curLead, 2);
           curLead.cadence = {
@@ -423,6 +695,7 @@
         <strong>🚀 Công Cụ Chốt Sale Vượt Trội &amp; Chuỗi Chăm Sóc Tự Động</strong>
         <div class="grw-drawer-btns">
           <button type="button" class="btn btn-soft-emerald btn-xs" data-grw-open-proposal="1">✍️ Báo Giá Ký Tay</button>
+          <button type="button" class="btn btn-soft-blue btn-xs" data-grw-open-onboarding="1">📋 Link Form Setup${lead.lastOnboardingUrl ? " ✓" : ""}</button>
         </div>
       </div>
 
@@ -689,6 +962,8 @@
   window.SimpleCRMGrowthEngine = {
     init,
     openProposalModal,
+    openOnboardingModal,
+    createOnboardingLinkForLead,
     openExecutiveForecastModal,
     renderDrawerGrowthSection
   };

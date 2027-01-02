@@ -649,6 +649,7 @@
               <button type="button" class="pd-btn-sec" id="pdBtnSmsTemplate">💬 Mẫu SMS</button>
               <button type="button" class="pd-btn-sec is-rc" id="pdBtnRcSms">🟠 RC SMS</button>
               <button type="button" class="pd-btn-sec" id="pdBtnProposal" title="Tạo Link Báo Giá Ký Tay Online 1 chạm">✍️ Báo Giá</button>
+              <button type="button" class="pd-btn-sec" id="pdBtnOnboarding" title="Tạo Link Form Setup 1-Chạm trên simplemarketingus.com">📋 Form Setup</button>
             </div>
 
             <div class="pd-quick-edit-grid">
@@ -798,6 +799,15 @@
       cancelPdCountdown();
       if (window.SimpleCRMGrowthEngine && window.SimpleCRMGrowthEngine.openProposalModal) {
         window.SimpleCRMGrowthEngine.openProposalModal(lead.id);
+      }
+    });
+
+    document.getElementById("pdBtnOnboarding").addEventListener("click", () => {
+      const lead = getActivePdLead();
+      if (!lead) return;
+      cancelPdCountdown();
+      if (window.SimpleCRMGrowthEngine && window.SimpleCRMGrowthEngine.openOnboardingModal) {
+        window.SimpleCRMGrowthEngine.openOnboardingModal(lead.id);
       }
     });
 

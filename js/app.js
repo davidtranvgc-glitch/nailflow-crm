@@ -198,7 +198,7 @@
       "mailModalBackdrop", "mailSmtpStatusPill", "btnToggleSmtpSettings", "btnCloseMailModal",
       "mailCenterTabs", "mailComposePane", "mailMailboxPane", "mailboxFolderSummary", "btnRefreshMailbox", "mailboxItemsContainer",
       "mailLeadSearchInput", "mailLeadDropdown", "mailTemplatePills", "saleOption1Toolbar",
-      "onboardingLinkToolbar", "onboardingFormUrlInput", "btnSaveOnboardingLink", "btnTestOnboardingLink", "onboardingMailLangSelect", "onboardingLinkWarn",
+      "onboardingLinkToolbar", "onboardingFormUrlInput", "btnCreateNativeOnboardingLink", "btnSaveOnboardingLink", "btnUseGoogleSitesOnboardingLink", "btnTestOnboardingLink", "onboardingMailLangSelect", "onboardingLinkWarn",
       "mailSmtpSettingsBox", "smtpRelayUrlInput", "smtpUserOverrideInput", "smtpPassOverrideInput", "btnSaveSmtpSettings",
       "mailFromAddressText", "mailToInput", "btnToggleCcRow", "mailCcBccRow", "mailCcInput", "mailBccInput",
       "mailSubjectInput", "mailAttachmentsList", "mailExtraFileInput", "btnPickFromGalleryForMail", "btnAttachExtraFile", "btnJumpToInvoiceFromMail",
@@ -2003,12 +2003,18 @@
   const LS_MAIL_USER = "simplecrm_mail_user_v1";
   const LS_ONBOARDING_FORM_URL = "simplecrm_onboarding_form_url_v1";
   const LS_ONBOARDING_MAIL_LANG = "simplecrm_onboarding_mail_lang_v1";
-  const DEFAULT_ONBOARDING_FORM_URL = "https://sites.google.com/d/11Kza-gr3fvyuP4BcOPa7Cpz8lbV3gB8L/p/17CJVeIVOSAILdtusrlxkWlZKd2Igxb9S/edit";
+  const DEFAULT_ONBOARDING_FORM_URL = "https://sites.google.com/view/simplemarketing-cngngknailsalo/full-page-embed";
 
   function getOnboardingFormUrl() {
+    if (state.mailOnboardingUrlOverride) return state.mailOnboardingUrlOverride;
+    const lead = state.mailActiveLeadId ? state.leadMap.get(state.mailActiveLeadId) : null;
+    if (lead && lead.lastOnboardingUrl) return lead.lastOnboardingUrl;
     try {
       const saved = (localStorage.getItem(LS_ONBOARDING_FORM_URL) || "").trim();
-      if (saved) return saved;
+      if (saved && !/sites\.google\.com\/d\/11Kza-gr3fvyuP4BcOPa7Cpz8lbV3gB8L/i.test(saved)) {
+        return saved;
+      }
+      if (saved) localStorage.setItem(LS_ONBOARDING_FORM_URL, DEFAULT_ONBOARDING_FORM_URL);
     } catch (_) {}
     return DEFAULT_ONBOARDING_FORM_URL;
   }
@@ -2651,6 +2657,7 @@
     }
     state.mailActiveLeadId = lead ? lead.id : null;
     state.mailLastInvoicePayload = o.invoicePayload || null;
+    state.mailOnboardingUrlOverride = o.onboardingUrlOverride || "";
     state.mailAttachments = [];
 
     if (o.invoicePayload && o.invoicePayload.pdfBase64 && o.invoicePayload.pdfFilename) {
@@ -4981,6 +4988,7 @@
         if (lead) {
           state.mailActiveLeadId = lead.id;
           state.mailLastInvoicePayload = null;
+          state.mailOnboardingUrlOverride = "";
           if (lead.email) el.mailToInput.value = lead.email;
           applyMailTemplateSelection(state.mailActiveTemplate);
           el.mailLeadSearchInput.value = "";
@@ -5058,6 +5066,54 @@
     }
     if (el.btnSaveOnboardingLink) {
       el.btnSaveOnboardingLink.addEventListener("click", saveOnboardingLinkFromToolbar);
+    }
+    if (el.btnCreateNativeOnboardingLink) {
+      el.btnCreateNativeOnboardingLink.addEventListener("click", async () => {
+        if (!window.SimpleCRMGrowthEngine || !window.SimpleCRMGrowthEngine.createOnboardingLinkForLead) {
+          showSimpleToast("⚠️ Không tìm thấy module tạo Link Setup 1-Chạm.");
+          return;
+        }
+        el.btnCreateNativeOnboardingLink.disabled = true;
+        try {
+          const lead = state.mailActiveLeadId ? state.leadMap.get(state.mailActiveLeadId) : null;
+          const onb = await window.SimpleCRMGrowthEngine.createOnboardingLinkForLead({
+            lead,
+            email: (el.mailToInput && el.mailToInput.value || "").trim(),
+            defaultLang: getOnboardingMailLang() === "en_vi" ? "en" : "en"
+          });
+          if (onb && onb.onboardingUrl) {
+            state.mailOnboardingUrlOverride = onb.onboardingUrl;
+            if (el.onboardingFormUrlInput) el.onboardingFormUrlInput.value = onb.onboardingUrl;
+            if (el.mailEditorContent) {
+              el.mailEditorContent.querySelectorAll("a[data-onboarding-link]").forEach((a) => {
+                const isPlainUrlText = /^https?:\/\//i.test((a.textContent || "").trim());
+                a.setAttribute("href", onb.onboardingUrl);
+                if (isPlainUrlText) a.textContent = onb.onboardingUrl;
+              });
+            }
+            refreshOnboardingLinkWarning();
+            showSimpleToast("✨ Đã tạo Link Form Setup 1-Chạm trên simplemarketingus.com & gắn sẵn vào thư!");
+          }
+        } finally {
+          el.btnCreateNativeOnboardingLink.disabled = false;
+        }
+      });
+    }
+    if (el.btnUseGoogleSitesOnboardingLink) {
+      el.btnUseGoogleSitesOnboardingLink.addEventListener("click", () => {
+        state.mailOnboardingUrlOverride = DEFAULT_ONBOARDING_FORM_URL;
+        try { localStorage.setItem(LS_ONBOARDING_FORM_URL, DEFAULT_ONBOARDING_FORM_URL); } catch (_) {}
+        if (el.onboardingFormUrlInput) el.onboardingFormUrlInput.value = DEFAULT_ONBOARDING_FORM_URL;
+        if (el.mailEditorContent) {
+          el.mailEditorContent.querySelectorAll("a[data-onboarding-link]").forEach((a) => {
+            const isPlainUrlText = /^https?:\/\//i.test((a.textContent || "").trim());
+            a.setAttribute("href", DEFAULT_ONBOARDING_FORM_URL);
+            if (isPlainUrlText) a.textContent = DEFAULT_ONBOARDING_FORM_URL;
+          });
+        }
+        refreshOnboardingLinkWarning();
+        showSimpleToast("🌐 Đã gắn Link Form Google Sites vào thư!");
+      });
     }
     if (el.onboardingFormUrlInput) {
       el.onboardingFormUrlInput.addEventListener("input", refreshOnboardingLinkWarning);
@@ -6483,6 +6539,7 @@
           getAllLeads: () => state.allLeads,
           getLeadById: (id) => state.leadMap.get(id) || null,
           getActiveDrawerLeadId: () => state.activeDrawerLeadId,
+          openHostingerMail: (opts) => openHostingerMailModal(opts),
           copyText: (txt, btnEl) => copyTextWithFeedback(txt, btnEl),
           toast: (msg) => showSimpleToast(msg),
           persistLead: async (lead) => {
