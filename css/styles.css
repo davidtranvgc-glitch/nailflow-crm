@@ -14798,3 +14798,40 @@ html, body {
   border-radius: 4px;
   font-size: 11.5px;
 }
+
+/* ==========================================================================
+   ✨ GOLDEN HOUR PRIORITY SORTING (KHO DATA MỚI)
+   ========================================================================== */
+.raw-golden-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #F0FDFA;
+  border: 1px solid #99F6E4;
+  color: #0F766E;
+  font-size: 12.2px;
+  font-weight: 700;
+}
+.raw-golden-pill.is-live {
+  background: linear-gradient(90deg, #ECFDF5 0%, #FEF3C7 100%);
+  border-color: #34D399;
+  color: #065F46;
+}
+.raw-golden-pill.is-open {
+  background: #ECFDF5;
+  border-color: #6EE7B7;
+  color: #065F46;
+}
+.tz-badge.is-golden {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #ECFDF5;
+  border: 1px solid #6EE7B7;
+  color: #065F46 !important;
+  font-weight: 800 !important;
+}
+.crm-table tbody tr.is-golden-row td:first-child {
+  box-shadow: inset 3px 0 0 #10B981;
+}

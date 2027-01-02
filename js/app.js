@@ -520,17 +520,23 @@
       { el: el.clockMT, tz: "America/Denver", label: "Miền Núi (AZ/CO)" },
       { el: el.clockPT, tz: "America/Los_Angeles", label: "Bờ Tây - Cali (CA)" }
     ];
+    const sigParts = [];
     for (const z of zones) {
-      if (!z.el) continue;
       const info = window.NailAreaEngine.getLocalTimeStatus(z.tz, now);
+      sigParts.push(`${info.status}:${info.goldenRank}`);
+      if (!z.el) continue;
       const timeEl = z.el.querySelector(".clock-time");
       if (timeEl) timeEl.textContent = info.timeText;
       z.el.classList.toggle("is-open", Boolean(info.isOpenNow));
       z.el.classList.toggle("is-busy", !info.isOpenNow && info.status === "early");
       z.el.title = `${z.label}: ${info.timeText} (${info.label})`;
     }
+    const nextGoldenSig = sigParts.join("|");
+    const goldenBoundaryChanged = Boolean(state.lastGoldenSig && state.lastGoldenSig !== nextGoldenSig);
+    state.lastGoldenSig = nextGoldenSig;
     if (state.allLeads && state.allLeads.length > 0 && el.filterOpenNowCount) {
-      if (state.onlyOpenNow || state.filterTimezone === "OPEN_NOW") {
+      const usingGoldenSort = (state.activeTab === "raw" && state.sortBy === "default") || state.sortBy === "golden_first";
+      if (state.onlyOpenNow || state.filterTimezone === "OPEN_NOW" || state.filterTimezone === "GOLDEN_NOW" || (goldenBoundaryChanged && usingGoldenSort)) {
         applyFiltersAndRender();
       } else {
         // Cập nhật số lượng tiệm đang mở cửa trực tiếp mỗi 30 giây
@@ -899,6 +905,9 @@
       return tzStatusCache[k];
     };
     let openNowInScopeCount = 0;
+    let goldenNowInScopeCount = 0;
+    let soonestTzWaitMins = 9999;
+    let soonestTzLabel = "";
 
     for (let i = 0; i < state.allLeads.length; i++) {
       const l = state.allLeads[i];
@@ -944,8 +953,15 @@
 
       const area = l._area || window.NailAreaEngine.lookupAreaInfo(l.phone);
       const tzInfo = getCachedTzInfo(area.ianaTz);
+      l._tzInfo = tzInfo;
       if (tzInfo.isOpenNow) {
         openNowInScopeCount++;
+      }
+      if (tzInfo.status === "golden") {
+        goldenNowInScopeCount++;
+      } else if (tzInfo.goldenRank > 0 && tzInfo.minsToNextGolden < soonestTzWaitMins) {
+        soonestTzWaitMins = tzInfo.minsToNextGolden;
+        soonestTzLabel = area.tzLabel || area.tzShort;
       }
 
       if (onlyOpen && !tzInfo.isOpenNow) continue;
@@ -972,11 +988,24 @@
     if (el.filterOpenNowCount) {
       el.filterOpenNowCount.textContent = openNowInScopeCount.toLocaleString("vi-VN");
     }
+    state.lastGoldenCount = goldenNowInScopeCount;
+    state.lastOpenCount = openNowInScopeCount;
+    state.nextGoldenHint = soonestTzLabel && soonestTzWaitMins < 9999
+      ? `${soonestTzLabel} vào giờ vàng sau ${window.NailAreaEngine.formatMinsUntilLabel(soonestTzWaitMins)}`
+      : "";
 
     const sortMode = state.sortBy;
     const isSlaTargetTab = tab === "warm" || tab === "hot";
+    const useGoldenPrioritySort = (tab === "raw" && sortMode === "default") || sortMode === "golden_first";
     const followStagePriority = { hot: 6, warm: 5, callback: 4, low: 3, raw: 2, won: 1, lost: 0 };
     matched.sort((a, b) => {
+      // Ở Kho Data Mới: Đẩy số đã khóa DNC xuống cuối bảng
+      if (tab === "raw") {
+        const aDnc = a.dnc_or_invalid ? 1 : 0;
+        const bDnc = b.dnc_or_invalid ? 1 : 0;
+        if (aDnc !== bDnc) return aDnc - bDnc;
+      }
+
       // Ở 2 tab Tiềm Năng Vừa & Rất Tiềm Năng: Tự động đẩy các thẻ quá hạn SLA lên đầu danh sách
       if (isSlaTargetTab) {
         const aSlaOver = a._slaInfo && a._slaInfo.isOverdue ? 1 : 0;
@@ -988,11 +1017,21 @@
         }
       }
 
+      if (sortMode === "order_asc") {
+        return (a.orderIndex || 0) - (b.orderIndex || 0);
+      }
+
       const aDue = a._followUpStatus && a._followUpStatus.isDueTodayOrOverdue ? 1 : 0;
       const bDue = b._followUpStatus && b._followUpStatus.isDueTodayOrOverdue ? 1 : 0;
       if (aDue !== bDue) return bDue - aDue;
       if (aDue === 1 && bDue === 1 && a.followUpAt !== b.followUpAt) {
         return a.followUpAt.localeCompare(b.followUpAt);
+      }
+
+      // Ưu tiên hiển thị theo Giờ Vàng Mỹ (mặc định tự động cho Kho Data Mới hoặc khi chọn chế độ Giờ Vàng)
+      if (useGoldenPrioritySort && window.NailAreaEngine && window.NailAreaEngine.compareGoldenPriority) {
+        const gDiff = window.NailAreaEngine.compareGoldenPriority(a._tzInfo, b._tzInfo);
+        if (gDiff !== 0) return gDiff;
       }
 
       if (sortMode === "recent") {
@@ -1067,7 +1106,19 @@
       el.activeStageBadge.textContent = `${cfg.step} • ${cfg.name}`;
       el.activeStageBadge.className = `stage-pill-badge stage-badge st-${cfg.key}`;
     }
-    el.activeStageHint.textContent = cfg.hint;
+    if (state.activeTab === "raw" && (state.sortBy === "default" || state.sortBy === "golden_first")) {
+      const gCnt = Number(state.lastGoldenCount) || 0;
+      const oCnt = Number(state.lastOpenCount) || 0;
+      if (gCnt > 0) {
+        el.activeStageHint.innerHTML = `<span class="raw-golden-pill is-live">✨ Đang ưu tiên <strong>${gCnt.toLocaleString("vi-VN")}</strong> SĐT trong Giờ Vàng Mỹ (9:30–11:30 AM &amp; 2:00–5:00 PM) lên đầu bảng</span>`;
+      } else if (oCnt > 0) {
+        el.activeStageHint.innerHTML = `<span class="raw-golden-pill is-open">🟢 Đang ưu tiên <strong>${oCnt.toLocaleString("vi-VN")}</strong> tiệm đang mở cửa lên đầu${state.nextGoldenHint ? ` • ${escapeHtml(state.nextGoldenHint)}` : ""}</span>`;
+      } else {
+        el.activeStageHint.innerHTML = `<span class="raw-golden-pill">⏳ Tự xếp múi giờ sắp vào Giờ Vàng Mỹ lên đầu${state.nextGoldenHint ? ` (${escapeHtml(state.nextGoldenHint)})` : " (ET → CT → MT → PT)"}</span>`;
+      }
+    } else {
+      el.activeStageHint.textContent = cfg.hint;
+    }
 
     const tabBtns = el.pipelineTabs.querySelectorAll(".pipe-tab");
     tabBtns.forEach((btn) => {
@@ -1121,6 +1172,7 @@
       if (fStatus.type === "today") trClasses.push("is-due-today");
       if (fStatus.type === "overdue") trClasses.push("is-overdue");
       if (l.dnc_or_invalid) trClasses.push("is-dnc-locked");
+      if (state.activeTab === "raw" && timeInfo.status === "golden" && !l.dnc_or_invalid) trClasses.push("is-golden-row");
 
       let slaRowBannerHtml = "";
       if ((state.activeTab === "warm" || state.activeTab === "hot") && (l.status === "warm" || l.status === "hot") && window.SimpleCRMSlaEngine) {
@@ -1286,9 +1338,9 @@
                 <span class="${stateClass}">${escapeHtml(l.stateCode || area.stateCode)}</span>
                 <span class="region-name" title="${escapeHtml(regionText)}">${escapeHtml(regionText)}</span>
               </div>
-              <div class="tz-badge">
+              <div class="tz-badge ${timeInfo.status === "golden" ? "is-golden" : ""}">
                 <span class="tz-dot ${timeInfo.status}"></span>
-                <span>${timeInfo.timeText} (${area.tzShort}) • ${timeInfo.label}</span>
+                <span>${timeInfo.status === "golden" ? "✨ " : ""}${timeInfo.timeText} (${area.tzShort}) • ${timeInfo.label}</span>
               </div>
             </div>
           </td>

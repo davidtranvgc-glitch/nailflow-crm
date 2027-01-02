@@ -560,11 +560,33 @@
 
   function getLocalTimeStatus(ianaTz, nowDate) {
     if (!ianaTz) {
-      return { timeText: "--:--", hour: -1, minute: 0, isOpenNow: false, status: "unknown", label: "Chưa rõ giờ" };
+      return {
+        timeText: "--:--",
+        hour: -1,
+        minute: 0,
+        totalMins: -1,
+        isOpenNow: false,
+        status: "unknown",
+        label: "Chưa rõ giờ",
+        goldenRank: 0,
+        goldenRemainingMins: 0,
+        minsToNextGolden: 9999
+      };
     }
     const fmt = getFormatter(ianaTz);
     if (!fmt) {
-      return { timeText: "--:--", hour: -1, minute: 0, isOpenNow: false, status: "unknown", label: "Chưa rõ giờ" };
+      return {
+        timeText: "--:--",
+        hour: -1,
+        minute: 0,
+        totalMins: -1,
+        isOpenNow: false,
+        status: "unknown",
+        label: "Chưa rõ giờ",
+        goldenRank: 0,
+        goldenRemainingMins: 0,
+        minsToNextGolden: 9999
+      };
     }
     const now = nowDate || new Date();
     const str = fmt.format(now); // e.g. "14:08" or "24:08"
@@ -579,20 +601,73 @@
     const timeText = `${h12}:${min} ${ampm}`;
 
     // Khung giờ mở cửa chuẩn Tiệm Nail tại Mỹ: 9:30 AM (570p) – 7:00 PM (1140p) giờ địa phương
-    const isOpenNow = totalMins >= 570 && totalMins <= 1140;
-
+    // Khung Giờ Vàng dễ gặp chủ nhất: Sáng 9:30–11:30 AM (570–689p) & Chiều 2:00–5:00 PM (840–1019p)
     if (totalMins >= 570 && totalMins < 690) {
-      return { timeText, hour: hr, minute: minNum, isOpenNow: true, status: "golden", label: "Đang mở • Giờ vàng sáng" };
+      return {
+        timeText, hour: hr, minute: minNum, totalMins, isOpenNow: true,
+        status: "golden", label: "Đang mở • Giờ vàng sáng",
+        goldenRank: 5, goldenRemainingMins: 690 - totalMins, minsToNextGolden: 0
+      };
     } else if (totalMins >= 690 && totalMins < 840) {
-      return { timeText, hour: hr, minute: minNum, isOpenNow: true, status: "open", label: "Đang mở cửa" };
+      return {
+        timeText, hour: hr, minute: minNum, totalMins, isOpenNow: true,
+        status: "open", label: "Đang mở cửa",
+        goldenRank: 4, goldenRemainingMins: 0, minsToNextGolden: 840 - totalMins
+      };
     } else if (totalMins >= 840 && totalMins < 1020) {
-      return { timeText, hour: hr, minute: minNum, isOpenNow: true, status: "golden", label: "Đang mở • Dễ gặp chủ" };
+      return {
+        timeText, hour: hr, minute: minNum, totalMins, isOpenNow: true,
+        status: "golden", label: "Đang mở • Giờ vàng chiều",
+        goldenRank: 5, goldenRemainingMins: 1020 - totalMins, minsToNextGolden: 0
+      };
     } else if (totalMins >= 1020 && totalMins <= 1140) {
-      return { timeText, hour: hr, minute: minNum, isOpenNow: true, status: "busy", label: "Đang mở (Cuối ngày)" };
+      return {
+        timeText, hour: hr, minute: minNum, totalMins, isOpenNow: true,
+        status: "busy", label: "Đang mở (Cuối ngày)",
+        goldenRank: 3, goldenRemainingMins: 0, minsToNextGolden: (1440 - totalMins) + 570
+      };
     } else if (totalMins >= 510 && totalMins < 570) {
-      return { timeText, hour: hr, minute: minNum, isOpenNow: false, status: "early", label: "Sắp mở (9:30 AM)" };
+      return {
+        timeText, hour: hr, minute: minNum, totalMins, isOpenNow: false,
+        status: "early", label: "Sắp vào giờ vàng (9:30 AM)",
+        goldenRank: 2, goldenRemainingMins: 0, minsToNextGolden: 570 - totalMins
+      };
     }
-    return { timeText, hour: hr, minute: minNum, isOpenNow: false, status: "closed", label: "Đã đóng cửa" };
+    const minsToMorning = totalMins < 570 ? (570 - totalMins) : ((1440 - totalMins) + 570);
+    return {
+      timeText, hour: hr, minute: minNum, totalMins, isOpenNow: false,
+      status: "closed", label: "Đã đóng cửa",
+      goldenRank: 1, goldenRemainingMins: 0, minsToNextGolden: minsToMorning
+    };
+  }
+
+  // So sánh ưu tiên Giờ Vàng giữa 2 tiệm:
+  //   1) Rank 5 (Giờ vàng 9:30–11:30 AM & 2:00–5:00 PM) -> Rank 4 (Đang mở) -> Rank 3 (Cuối ngày) -> Rank 2 (Sắp mở) -> Rank 1 (Đóng cửa) -> Rank 0 (Chưa rõ)
+  //   2) Cùng đang trong Giờ Vàng: ưu tiên múi giờ còn nhiều thời gian Giờ Vàng hơn (vừa mới mở cửa)
+  //   3) Cùng ngoài Giờ Vàng: ưu tiên múi giờ sắp chạm Giờ Vàng kế tiếp sớm nhất (ET -> CT -> MT -> PT)
+  function compareGoldenPriority(aInfo, bInfo) {
+    const ar = aInfo ? (aInfo.goldenRank || 0) : 0;
+    const br = bInfo ? (bInfo.goldenRank || 0) : 0;
+    if (ar !== br) return br - ar;
+    if (ar === 5) {
+      const aRem = aInfo ? (aInfo.goldenRemainingMins || 0) : 0;
+      const bRem = bInfo ? (bInfo.goldenRemainingMins || 0) : 0;
+      if (aRem !== bRem) return bRem - aRem;
+    } else if (ar > 0) {
+      const aWait = aInfo ? (aInfo.minsToNextGolden ?? 9999) : 9999;
+      const bWait = bInfo ? (bInfo.minsToNextGolden ?? 9999) : 9999;
+      if (aWait !== bWait) return aWait - bWait;
+    }
+    return 0;
+  }
+
+  function formatMinsUntilLabel(mins) {
+    const m = Math.max(0, Math.round(Number(mins) || 0));
+    const h = Math.floor(m / 60);
+    const r = m % 60;
+    if (h > 0 && r > 0) return `${h}g ${r}p`;
+    if (h > 0) return `${h} giờ`;
+    return `${r} phút`;
   }
 
   window.NailAreaEngine = {
@@ -601,6 +676,8 @@
     normalizeUSPhone,
     formatUSPhone,
     lookupAreaInfo,
-    getLocalTimeStatus
+    getLocalTimeStatus,
+    compareGoldenPriority,
+    formatMinsUntilLabel
   };
 })();
